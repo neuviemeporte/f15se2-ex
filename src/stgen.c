@@ -46,18 +46,17 @@ void missionGenerate() {
 }
 
 void runGenerator() {
-    int16 attempt, totalDist, bearing, missionBits, i, waypointIdx, baseBearing, randChoice;
-    int16 swapTmp, maxRange, minDist, unitType, randIdx;
-    int16 baseDist[4];
-    int16 randY, idx, matchCount, slot, retryCount;
+    int16 randChoice, homeAngle, waypointIdx, unusedL, dayBits, legBearing, sumDistance, passCount, tmp, maxRange, minDist, randIdx, threatType, retryCount, curDist, subIdx, candCount, item, gridY, unusedK, baseDist[2];
 
-    attempt = missionDistAccum = 0;
+    (void)unusedK;
+
+    passCount = missionDistAccum = 0;
     minDist = 250;
 restart_40a8:
     do {
-        Log(("runGenerator(): outer, %d", attempt));
-        attempt = attempt + 1;
-        if (999 < attempt) goto counterMore1k;
+        Log(("runGenerator(): outer, %d", passCount));
+        passCount = passCount + 1;
+        if (999 < passCount) goto counterMore1k;
         do {
             if (missionPick != -1) {
                 randIdx = randMul(targetCoordsCount[missionPick]);
@@ -67,9 +66,9 @@ restart_40a8:
                 do {
                     do {
                         randIdx = randMul(224) * 0x80 + 0x840;
-                        randY = randMul(224) * 0x80 + 0x840;
-                    } while ((terrainGrid[(randIdx >> 0xb) + ((randY >> 0xb) * 16)] & 3) != 0);
-                } while ((uint16)(targets[0].targetIdx = findOrPlaceItem(randIdx, randY, 1)) == 0xffffu);
+                        gridY = randMul(224) * 0x80 + 0x840;
+                    } while ((terrainGrid[(randIdx >> 0xb) + ((gridY >> 0xb) * 16)] & 3) != 0);
+                } while ((uint16)(targets[0].targetIdx = findOrPlaceItem(randIdx, gridY, 1)) == 0xffffu);
             }
             if (missionPick == 7) {
                 targets[1].targetIdx = findOrPlaceItem(targetCoordsXPtrs[missionPick][randIdx],
@@ -84,29 +83,28 @@ restart_40a8:
                 do {
                     do {
                         randIdx = randMul(224) * 0x80 + 0x840;
-                        randY = randMul(224) * 0x80 + 0x840;
-                    } while ((terrainGrid[(randIdx >> 0xb) + (randY >> 0xb) * 16] & 3) != 0);
-                    targets[1].targetIdx = findOrPlaceItem(randIdx, randY, 2);
+                        gridY = randMul(224) * 0x80 + 0x840;
+                    } while ((terrainGrid[(randIdx >> 0xb) + (gridY >> 0xb) * 16] & 3) != 0);
+                    targets[1].targetIdx = findOrPlaceItem(randIdx, gridY, 2);
                 } while ((targets[1].targetIdx == -1) || ((missionPick == 0 && (worldObjects[targets[1].targetIdx].unitType == 0))));
             }
         } while ((targets[0].targetIdx == targets[1].targetIdx) || (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) > 200);
     } while ((gameData->theater != THEATER_DESERT_STORM) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
-    for (slot = 0; slot < 2; slot++) {
-        baseDist[slot] = 0x7fff;
-        for (idx = worldObjectCount; idx < readItemSize; idx++) {
-            if (((worldObjects[idx].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0) && ((worldObjects[idx].targetFlags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0) && ((worldObjects[idx].targetFlags & TARGETF_AIRSTRIP) == 0)) {
-                // the original keeps this value at bp-0x1c; it looks like part of the array, sort out stack layout later
-                baseDist[2] = clampValue(itemDistance(targets[slot].targetIdx, idx) + ((worldObjects[idx].targetFlags & TARGETF_NEUTRAL) != 0 ? randMul(100) * 0x40 + 0xc80 : 0), 0, 0x7fff);
-                if ((baseDist[2] < 0x7000) && (randMul(0x500) + baseDist[2] < baseDist[slot])) {
-                    targets[slot].baseIdx = idx;
-                    baseDist[slot] = baseDist[2];
+    for (subIdx = 0; subIdx < 2; subIdx++) {
+        baseDist[subIdx] = 0x7fff;
+        for (item = worldObjectCount; item < readItemSize; item++) {
+            if (((worldObjects[item].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0) && ((worldObjects[item].targetFlags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0) && ((worldObjects[item].targetFlags & TARGETF_AIRSTRIP) == 0)) {
+                curDist = clampValue(itemDistance(targets[subIdx].targetIdx, item) + ((worldObjects[item].targetFlags & TARGETF_NEUTRAL) != 0 ? randMul(100) * 0x40 + 0xc80 : 0), 0, 0x7fff);
+                if ((curDist < 0x7000) && (randMul(0x500) + curDist < baseDist[subIdx])) {
+                    targets[subIdx].baseIdx = item;
+                    baseDist[subIdx] = curDist;
                 }
             }
         }
     }
     if (gameData->theater != THEATER_DESERT_STORM) {
-        totalDist = (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) + (baseDist[0] >> 6) + (baseDist[1] >> 6);
-        if (((attempt + 740 < totalDist) || (totalDist < minDist)) && ((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) == 0)) {
+        sumDistance = (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) + (baseDist[0] >> 6) + (baseDist[1] >> 6);
+        if (((passCount + 740 < sumDistance) || (sumDistance < minDist)) && ((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) == 0)) {
             minDist -= 5 - difficultySaved;
             goto restart_40a8;
         }
@@ -117,48 +115,48 @@ restart_40a8:
             targets[0].baseIdx = targets[1].baseIdx;
         }
     }
-    for (idx = 0; idx < 2; idx++) {
-        targets[idx].missionType = 0;
+    for (item = 0; item < 2; item++) {
+        targets[item].missionType = 0;
         for (retryCount = 0; retryCount < 2; retryCount++) {
-            matchCount = 0;
-            for (slot = 0; slot < 56; slot++) {
-                if (objectTypeTable[worldObjects[targets[idx].targetIdx].objectIdx & 0x7f] == missionTable[slot].tensionMask && strcmp(wldOffsets[targets[idx].targetIdx], "POW Camp") != 0) {
-                    if ((retryCount != 0) && (matchCount == randChoice)) {
-                        targets[idx].missionType = missionTable[slot].theaterMask;
-                        targets[idx].missionNum = slot;
-                        targets[idx].missionCode = missionTable[slot].missionType;
-                        if (missionTable[slot].objectFlag > 0) {
-                            targets[idx].missionCode += (missionTable[slot].objectFlag << 8);
+            candCount = 0;
+            for (subIdx = 0; subIdx < 56; subIdx++) {
+                if (objectTypeTable[worldObjects[targets[item].targetIdx].objectIdx & 0x7f] == missionTable[subIdx].tensionMask && strcmp(wldOffsets[targets[item].targetIdx], "POW Camp") != 0) {
+                    if ((retryCount != 0) && (candCount == randChoice)) {
+                        targets[item].missionType = missionTable[subIdx].theaterMask;
+                        targets[item].missionNum = subIdx;
+                        targets[item].missionCode = missionTable[subIdx].missionType;
+                        if (missionTable[subIdx].objectFlag > 0) {
+                            targets[item].missionCode += (missionTable[subIdx].objectFlag << 8);
                         }
                     }
-                    matchCount++;
+                    candCount++;
                 }
             }
-            randChoice = randMul(matchCount);
+            randChoice = randMul(candCount);
         }
     }
     if ((targets[0].missionType == 0) || (targets[1].missionType == 0)) {
         goto restart_40a8;
     }
     if ((baseDist[0] < baseDist[1]) && (missionPick == -1)) {
-        swapTmp = targets[0].targetIdx;
+        tmp = targets[0].targetIdx;
         targets[0].targetIdx = targets[1].targetIdx;
-        targets[1].targetIdx = swapTmp;
-        swapTmp = targets[0].missionType;
+        targets[1].targetIdx = tmp;
+        tmp = targets[0].missionType;
         targets[0].missionType = targets[1].missionType;
-        targets[1].missionType = swapTmp;
-        swapTmp = targets[0].baseIdx;
+        targets[1].missionType = tmp;
+        tmp = targets[0].baseIdx;
         targets[0].baseIdx = targets[1].baseIdx;
-        targets[1].baseIdx = swapTmp;
-        swapTmp = targets[0].missionNum;
+        targets[1].baseIdx = tmp;
+        tmp = targets[0].missionNum;
         targets[0].missionNum = targets[1].missionNum;
-        targets[1].missionNum = swapTmp;
-        swapTmp = targets[0].missionCode;
+        targets[1].missionNum = tmp;
+        tmp = targets[0].missionCode;
         targets[0].missionCode = targets[1].missionCode;
-        targets[1].missionCode = swapTmp;
-        swapTmp = baseDist[0];
+        targets[1].missionCode = tmp;
+        tmp = baseDist[0];
         baseDist[0] = baseDist[1];
-        baseDist[1] = swapTmp;
+        baseDist[1] = tmp;
     }
     if (targets[0].missionType == 4) {
         goto restart_40a8;
@@ -170,14 +168,14 @@ restart_40a8:
     if (escortMissionFlag == 0) {
         flightUnits[0].fuel = DEFAULT_FUEL;
     }
-    for (idx = 0; idx < 2; idx++) {
-        mystrcpy(targets[idx].coord, getItemCoordStr(targets[idx].targetIdx));
-        if (targets[idx].targetIdx < FIRST_REAL_ITEM) {
-            swapTmp = 0x7fff;
-            for (slot = FIRST_REAL_ITEM; slot < readItemSize; slot++) {
-                if ((worldObjects[slot].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) == 0 && itemDistance(slot, targets[idx].targetIdx) < swapTmp && worldObjects[slot].unitRef != 0) {
-                    swapTmp = itemDistance(slot, targets[idx].targetIdx);
-                    worldObjects[targets[idx].targetIdx].unitRef = worldObjects[slot].unitRef;
+    for (item = 0; item < 2; item++) {
+        mystrcpy(targets[item].coord, getItemCoordStr(targets[item].targetIdx));
+        if (targets[item].targetIdx < FIRST_REAL_ITEM) {
+            tmp = 0x7fff;
+            for (subIdx = FIRST_REAL_ITEM; subIdx < readItemSize; subIdx++) {
+                if ((worldObjects[subIdx].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) == 0 && itemDistance(subIdx, targets[item].targetIdx) < tmp && worldObjects[subIdx].unitRef != 0) {
+                    tmp = itemDistance(subIdx, targets[item].targetIdx);
+                    worldObjects[targets[item].targetIdx].unitRef = worldObjects[subIdx].unitRef;
                 }
             }
         }
@@ -204,51 +202,51 @@ counterMore1k:
         missionTargetX = ((missionTargetX >> 0xa) << 0xa) + 0x200;
         missionTargetY = ((missionTargetY >> 0xa) << 0xa) + 0x200;
     }
-    for (idx = 0; idx < flightUnitCount - 4; idx++) {
-        if ((flightUnits[idx].flags & AIRCRAFTF_PATROL) != 0) {
+    for (item = 0; item < flightUnitCount - 4; item++) {
+        if ((flightUnits[item].flags & AIRCRAFTF_PATROL) != 0) {
             maxRange = (baseDist[0] / 4) * (4 - difficultySaved);
-            if ((flightUnits[idx].flags & AIRCRAFTF_AWACS) != 0) {
+            if ((flightUnits[item].flags & AIRCRAFTF_AWACS) != 0) {
                 maxRange = baseDist[0] << 1;
             }
             do {
-                baseDist[2] = randMul(worldObjectCount - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
-            } while ((worldObjects[baseDist[2]].targetFlags & TARGETF_NEUTRAL) || approxDistance(missionMidX - worldObjects[baseDist[2]].x_coord, missionMidY - worldObjects[baseDist[2]].y_coord) > (maxRange += 0x10));
-            positionUnit(idx, baseDist[2]);
+                curDist = randMul(worldObjectCount - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
+            } while ((worldObjects[curDist].targetFlags & TARGETF_NEUTRAL) || approxDistance(missionMidX - worldObjects[curDist].x_coord, missionMidY - worldObjects[curDist].y_coord) > (maxRange += 0x10));
+            positionUnit(item, curDist);
             maxRange = 0x3000;
-            baseBearing = calcBearing(worldObjects[targets[0].baseIdx].x_coord - flightUnits[idx].x, flightUnits[idx].y - worldObjects[targets[0].baseIdx].y_coord);
-            for (slot = 0; slot < 8; slot++) {
+            homeAngle = calcBearing(worldObjects[targets[0].baseIdx].x_coord - flightUnits[item].x, flightUnits[item].y - worldObjects[targets[0].baseIdx].y_coord);
+            for (subIdx = 0; subIdx < 8; subIdx++) {
                 waypointIdx = randMul(worldObjectCount) + 1;
                 if ((worldObjects[waypointIdx].targetFlags & TARGETF_FRIENDLY) == 0) {
-                    bearing = calcBearing(worldObjects[waypointIdx].x_coord - flightUnits[idx].x, flightUnits[idx].y - worldObjects[waypointIdx].y_coord);
-                    if (abs(baseBearing - bearing) < maxRange) {
-                        maxRange = abs(baseBearing - bearing);
-                        flightUnits[idx].waypointIdx = waypointIdx;
+                    legBearing = calcBearing(worldObjects[waypointIdx].x_coord - flightUnits[item].x, flightUnits[item].y - worldObjects[waypointIdx].y_coord);
+                    if (abs(homeAngle - legBearing) < maxRange) {
+                        maxRange = abs(homeAngle - legBearing);
+                        flightUnits[item].waypointIdx = waypointIdx;
                         break;
                     }
                 }
             }
         }
-        if (((flightUnits[idx].flags & AIRCRAFTF_ESCORT) != 0) && (escortMissionFlag != -1)) {
-            positionUnit(idx, playerStartLoc);
-            flightUnits[idx].fuel = DEFAULT_FUEL;
+        if (((flightUnits[item].flags & AIRCRAFTF_ESCORT) != 0) && (escortMissionFlag != -1)) {
+            positionUnit(item, playerStartLoc);
+            flightUnits[item].fuel = DEFAULT_FUEL;
         }
-        if (idx != 0) {
-            baseDist[2] = 0;
+        if (item != 0) {
+            curDist = 0;
             do {
                 waypointIdx = randMul(worldObjectCount - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
-            } while ((((worldObjects[waypointIdx].targetFlags & (TARGETF_AIRFIELD | TARGETF_AIRSTRIP)) != TARGETF_AIRFIELD) || (worldObjects[waypointIdx].patrolCount != 0)) && baseDist[2]++ < 20);
-            worldObjects[waypointIdx].occupantType = flightUnits[idx].planeType;
+            } while ((((worldObjects[waypointIdx].targetFlags & (TARGETF_AIRFIELD | TARGETF_AIRSTRIP)) != TARGETF_AIRFIELD) || (worldObjects[waypointIdx].patrolCount != 0)) && curDist++ < 20);
+            worldObjects[waypointIdx].occupantType = flightUnits[item].planeType;
             worldObjects[waypointIdx].patrolCount = randMul(theaterSaved + 1) + 1;
         }
     }
-    for (idx = 0; idx < groundUnitCount; idx++) {
-        unitType = worldObjects[idx].unitType;
-        if ((unitType != 0) && (unitType != 21)) {
+    for (item = 0; item < groundUnitCount; item++) {
+        threatType = worldObjects[item].unitType;
+        if ((threatType != 0) && (threatType != 21)) {
             switch ((gameData->isCampaignMission != 0) + randMul(5) + difficultySaved) {
             case 0:
             case 1:
             case 3:
-                unitType = unitTypeRemapTable[unitType].downgrade;
+                threatType = unitTypeRemapTable[threatType].downgrade;
             case 2:
             case 4:
             case 6:
@@ -256,19 +254,19 @@ counterMore1k:
             case 5:
             case 7:
             case 8:
-                unitType = unitTypeRemapTable[unitType].upgrade;
+                threatType = unitTypeRemapTable[threatType].upgrade;
                 break;
             }
-            worldObjects[idx].unitType = unitType;
-            if (((worldObjects[idx].targetFlags & TARGETF_BOAT) != 0) && gameData->isCampaignMission + difficultySaved + 2 < randMul(10)) {
-                worldObjects[idx].unitType = 0;
+            worldObjects[item].unitType = threatType;
+            if (((worldObjects[item].targetFlags & TARGETF_BOAT) != 0) && gameData->isCampaignMission + difficultySaved + 2 < randMul(10)) {
+                worldObjects[item].unitType = 0;
             }
         }
     }
     for (randIdx = 0; randIdx < 16; randIdx++) {
-        for (randY = 0; randY < 16; randY++) {
-            if (((terrainGrid[randY + randIdx * 16] & 0x10) != 0) && randMul(5) >= difficultySaved) {
-                terrainGrid[randY + randIdx * 16] &= 0xef;
+        for (gridY = 0; gridY < 16; gridY++) {
+            if (((terrainGrid[gridY + randIdx * 16] & 0x10) != 0) && randMul(5) >= difficultySaved) {
+                terrainGrid[gridY + randIdx * 16] &= 0xef;
             }
         }
     }
@@ -281,20 +279,20 @@ counterMore1k:
             commData->weaponType[2] = missionPickType[missionPick];
         }
     }
-    i = 0;
-    for (idx = 0; idx < 3; idx++) {
-        commData->weaponCount[idx] = weaponLoadouts[commData->weaponType[idx]].qty;
+    unusedL = 0;
+    for (item = 0; item < 3; item++) {
+        commData->weaponCount[item] = weaponLoadouts[commData->weaponType[item]].qty;
     }
-    missionBits = targets[0].missionNum + targets[1].missionNum;
-    nightMissionFlag = ((uint8)missionBits & 3) == 0;
-    missionBits = (missionBits & 0xf) << 8;
+    dayBits = targets[0].missionNum + targets[1].missionNum;
+    nightMissionFlag = ((uint8)dayBits & 3) == 0;
+    dayBits = (dayBits & 0xf) << 8;
     if ((targets[0].missionType == 1) || (targets[1].missionType == 1)) {
         nightMissionFlag = 0;
     }
     if ((targets[0].missionType == 4) || (targets[1].missionType == 4)) {
         nightMissionFlag = 1;
     }
-    missionDistAccum -= (missionBits + missionDistAccum) % 150;
+    missionDistAccum -= (dayBits + missionDistAccum) % 150;
 }
 
 int16 findOrPlaceItem(int16 wx, int16 wy, int16 slot) {
@@ -397,9 +395,9 @@ void exportWorldToComm(const char *filename) {
 }
 
 int16 calcBearing(int16 dx, int16 dy) {
-    int16 angle, result;
-    int32 ratio;
-    int16 divisor, swapped, quotient;
+    int16 angle, bearing;
+    int32 scaled;
+    int16 isSteep, larger, ratio;
     if (dx == 0) {
         return (dy > 0) ? 0 : BEARING_SOUTH;
     }
@@ -407,30 +405,30 @@ int16 calcBearing(int16 dx, int16 dy) {
         return (dx > 0) ? BEARING_EAST : BEARING_WEST;
     }
     if (abs(dx) > abs(dy)) {
-        ratio = (int32)abs(dy) << 0xe;
-        divisor = abs(dx);
-        swapped = 1;
+        scaled = (int32)abs(dy) << 0xe;
+        larger = abs(dx);
+        isSteep = 1;
     } else {
-        ratio = (int32)abs(dx) << 0xe;
-        divisor = abs(dy);
-        swapped = 0;
+        scaled = (int32)abs(dx) << 0xe;
+        larger = abs(dy);
+        isSteep = 0;
     }
-    quotient = ratio / (int32)divisor;
-    angle = ((0x2800 - (((int32)abs((0x1333 - quotient)) * (int32)0xb00) >> 0xe)) * (int32)quotient) >> 0xe;
+    ratio = scaled / (int32)larger;
+    angle = ((0x2800 - (((int32)abs((0x1333 - ratio)) * (int32)0xb00) >> 0xe)) * (int32)ratio) >> 0xe;
     if (dx > 0) {
         if (dy > 0) {
-            result = swapped != 0 ? BEARING_EAST - angle : angle;
+            bearing = isSteep != 0 ? BEARING_EAST - angle : angle;
         } else {
-            result = (swapped != 0) ? angle + BEARING_EAST : BEARING_SOUTH - angle;
+            bearing = (isSteep != 0) ? angle + BEARING_EAST : BEARING_SOUTH - angle;
         }
     } else {
         if (dy > 0) {
-            result = (swapped != 0) ? angle + BEARING_WEST : -angle;
+            bearing = (isSteep != 0) ? angle + BEARING_WEST : -angle;
         } else {
-            result = (swapped != 0) ? BEARING_WEST - angle : angle + BEARING_SOUTH;
+            bearing = (isSteep != 0) ? BEARING_WEST - angle : angle + BEARING_SOUTH;
         }
     }
-    return result;
+    return bearing;
 }
 
 int16 setMoveDstComm7A(const char *filename, const char *mode) {

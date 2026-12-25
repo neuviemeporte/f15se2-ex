@@ -24,7 +24,7 @@
 void load15Flt3d3() {
     int16 bytesLeft, chunkSize;
     struct SREGS segs;
-    char FAR *dest;
+    char FAR *modelPtr;
     strcpyFromDot(a15flt_xxx, ".3D3");
     fileHandle = fopen(a15flt_xxx, "rb");
     if (fileHandle == NULL) {
@@ -36,49 +36,48 @@ void load15Flt3d3() {
     fread(flt15_buf1, 2, flt15_size, fileHandle);
     fread(&bytesLeft, 2, 1, fileHandle);
     segread(&segs);
-    dest = g_aircraftModels;
-    Log(("load15Flt3d3: DS=%04x dest=%04x:%04x", segs.ds, FP_SEG(dest), FP_OFF(dest)));
+    modelPtr = g_aircraftModels;
+    Log(("load15Flt3d3: DS=%04x dest=%04x:%04x", segs.ds, FP_SEG(modelPtr), FP_OFF(modelPtr)));
     while (bytesLeft > 0) {
         chunkSize = bytesLeft <= 0x800 ? bytesLeft : 0x800;
         fread(flt15_buf2, 1, chunkSize, fileHandle);
-        movedata(segs.ds, PTR_OFF(flt15_buf2), FP_SEG(dest), FP_OFF(dest), chunkSize);
+        movedata(segs.ds, PTR_OFF(flt15_buf2), FP_SEG(modelPtr), FP_OFF(modelPtr), chunkSize);
         bytesLeft -= 0x800;
-        FP_OFF(dest) += 0x800;
+        FP_OFF(modelPtr) += 0x800;
     }
     fclose(fileHandle);
 }
 
 void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, int16 objYaw, int16 objPitch, int16 objRoll, int16 scaleShift) {
-    int16 *drawPg;
-    int16 dataOff;
-    int32 relX, relY;
-    int16 altDiff, shiftAmt;
-
+    int16 dataOff, *drawPg;
+    int32 relX;
+    int16 rightShift, relHeight;
+    int32 relY;
     dataOff = shapeDataOffset(shapeId);
     drawPg = (g_drawPage == 0) ? g_pageFront : g_pageBack;
     relX = worldX - g_playerWorldX;
     relY = worldY + g_playerWorldY - 0x01000000L;
-    altDiff = altitude - g_playerViewAlt;
+    relHeight = altitude - g_playerViewAlt;
     if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
         relX += g_playerWorldX - g_camEyeX;
         relY += g_camEyeY - g_playerWorldY;
-        altDiff += g_playerViewAlt - g_camEyeZ;
+        relHeight += g_playerViewAlt - g_camEyeZ;
     }
     scaleShift = (g_halfScaleRender != 0) ? (scaleShift - 2) : (scaleShift - 3);
     if (scaleShift > 0) {
         shiftLongLeftInPlace(scaleShift, &relX);
         shiftLongLeftInPlace(scaleShift, &relY);
-        altDiff <<= (char)scaleShift;
+        relHeight <<= (char)scaleShift;
     }
     if (scaleShift < 0) {
-        *(char *)&shiftAmt = -scaleShift;
-        shiftLongRightInPlace(shiftAmt, &relX);
-        shiftLongRightInPlace(shiftAmt, &relY);
-        altDiff >>= (char)shiftAmt;
+        *(char *)&rightShift = -scaleShift;
+        shiftLongRightInPlace(rightShift, &relX);
+        shiftLongRightInPlace(rightShift, &relY);
+        relHeight >>= (char)rightShift;
     }
     if ((int32)(int16)labs(relX) < (int32)0x7FFF) {
         if ((int32)(int16)labs(relY) < (int32)0x7FFF) {
-            setViewPosition(0, 0, -altDiff);
+            setViewPosition(0, 0, -relHeight);
             g_curLod = 1;
             projectSceneObject(g_world3dData + dataOff, -objYaw, objPitch, objRoll, (int16)relX, -(int16)relY, altitude != 0);
         }
@@ -87,15 +86,18 @@ void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, 
 
 // ==== seg000:0xcb42 ====
 void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, int16 objYaw, int16 objPitch, int16 objRoll, int16 mode, int16 shift) {
-    int16 unused, horizonY, bearing, range, pitchDelta, category, pitch, dataOff, colorIdx, radius, bearingDelta, relX, relY, relZ;
-    char categoryLow;
+    int16 horizonY, radius, horizonColor, modelOffset, pitch, objGroup, vertOffset, viewRange, bearing, headingDelta, relX, relY, relZ;
+    char modelGroup;
+    int16 unusedL;
+
+    (void)unusedL;
 
     g_targetInHudFlag = 1;
     if (mode == 1 && g_detailLevel == DETAIL_LOW && *(char *)&gfxModeUnset != 0 && (frameTick & 3) != 0) {
         return;
     }
 
-    dataOff = shapeDataOffset(shapeId);
+    modelOffset = shapeDataOffset(shapeId);
     if (g_drawPage == 0) {
         *g_targetViewParams = 0;
     } else {
@@ -109,37 +111,37 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
         relZ = (altitude - g_playerViewAlt) >> 5;
         bearing = computeBearing(relX, -relY);
         pitch = computeBearing(relZ, rangeApprox(relX, relY));
-        range = rangeApprox(relZ, rangeApprox(relX, relY));
+        viewRange = rangeApprox(relZ, rangeApprox(relX, relY));
 
         if (mode == 1) {
-            g_trkRange = range;
-            g_trkSize = (range >> 4) + 400;
-            g_trkScale = (g_trkSize << 5) / (range + 1);
-            range = g_trkSize << 2;
+            g_trkRange = viewRange;
+            g_trkSize = (viewRange >> 4) + 400;
+            g_trkScale = (g_trkSize << 5) / (viewRange + 1);
+            viewRange = g_trkSize << 2;
             g_trkBearing = bearing;
             g_trkPitch = pitch;
         } else {
-            g_trkScale = (g_trkRange << 5) / (range + 1);
+            g_trkScale = (g_trkRange << 5) / (viewRange + 1);
             if (g_trkScale > 0x100) {
                 g_trkScale = 0x100;
             }
             if (g_trkScale < 4) {
                 g_trkScale = 4;
             }
-            bearingDelta = ((bearing - g_trkBearing) >> 5) * g_trkScale;
-            pitchDelta = ((pitch - g_trkPitch) >> 5) * g_trkScale;
-            if (abs(bearingDelta) > 0x1000) {
+            headingDelta = ((bearing - g_trkBearing) >> 5) * g_trkScale;
+            vertOffset = ((pitch - g_trkPitch) >> 5) * g_trkScale;
+            if (abs(headingDelta) > 0x1000) {
                 return;
             }
-            if (abs(pitchDelta) > 0x1000) {
+            if (abs(vertOffset) > 0x1000) {
                 return;
             }
-            bearing = (bearingDelta << 2) + g_trkBearing;
-            pitch = (pitchDelta << 2) + g_trkPitch;
-            range = (g_trkSize << 5) / g_trkScale << 2;
+            bearing = (headingDelta << 2) + g_trkBearing;
+            pitch = (vertOffset << 2) + g_trkPitch;
+            viewRange = (g_trkSize << 5) / g_trkScale << 2;
         }
 
-        radius = cosMul(pitch, range);
+        radius = cosMul(pitch, viewRange);
         g_extraScaleShift = 2;
         if (shift < 0) {
             g_extraScaleShift = (uint8)(shift + 2);
@@ -147,7 +149,7 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
         }
         relX = sinMul(bearing, radius) >> (char)shift;
         relY = -(cosMul(bearing, radius)) >> (char)shift;
-        relZ = sinMul(pitch, range) >> (char)shift;
+        relZ = sinMul(pitch, viewRange) >> (char)shift;
     } else {
         relX = (worldX - g_playerMapX) << 4;
         relY = (worldY - g_playerMapY) << 4;
@@ -170,16 +172,16 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
         if (horizonY != 128) {
             fillSpanRect(g_targetViewParams, 232, 128, 304, horizonY);
         }
-        colorIdx = g_world3dData[0x2f];
-        category = (int16)(signed char)g_shapeTargetCategory[shapeId & 0x7f];
-        if (category & 0x10) {
-            colorIdx = 8;
+        horizonColor = g_world3dData[0x2f];
+        objGroup = (int16)(signed char)g_shapeTargetCategory[shapeId & 0x7f];
+        if (objGroup & 0x10) {
+            horizonColor = 8;
         }
-        categoryLow = (char)(category & 0xf);
-        if (categoryLow == 12 || categoryLow == 9 || categoryLow == 11) {
-            colorIdx = 1;
+        modelGroup = (char)(objGroup & 0xf);
+        if (modelGroup == 12 || modelGroup == 9 || modelGroup == 11) {
+            horizonColor = 1;
         }
-        *(g_targetViewParams + 2) = colorLut[colorIdx];
+        *(g_targetViewParams + 2) = colorLut[horizonColor];
         if (horizonY != 184) {
             fillSpanRect(g_targetViewParams, 232, horizonY, 304, 184);
         }
@@ -187,7 +189,7 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
 
     g_offscreenRender = 1;
     setup3DTransform(g_targetViewParams, -g_trkBearing, g_trkPitch, g_trkRoll, 0, 0, 0, 0);
-    projectSceneObject(g_world3dData + dataOff, -objYaw, objPitch, objRoll, relX, -relY, relZ);
+    projectSceneObject(g_world3dData + modelOffset, -objYaw, objPitch, objRoll, relX, -relY, relZ);
     rasterize3DWorld();
     g_offscreenRender = 0;
 
@@ -252,10 +254,9 @@ int16 rangeApprox(int16 deltaX, int16 deltaY) { /* Original: xydist(x,y). Fast 2
 
 // ==== seg000:0xd008 ====
 int16 computeBearing(int16 deltaX, int16 deltaY) {
-    int16 angle, result;
-    int32 numer;
-    int16 denom, swapped, ratio;
-
+    int16 angle, bearing;
+    int32 scaled;
+    int16 isSteep, larger, ratio;
     if (deltaX == 0) {
         if (deltaY > 0) return 0;
         return BEARING_SOUTH;
@@ -265,28 +266,28 @@ int16 computeBearing(int16 deltaX, int16 deltaY) {
         return BEARING_WEST;
     }
     if (abs(deltaX) > abs(deltaY)) {
-        numer = (int32)abs(deltaY) << 0xe;
-        denom = abs(deltaX);
-        swapped = 1;
+        scaled = (int32)abs(deltaY) << 0xe;
+        larger = abs(deltaX);
+        isSteep = 1;
     } else {
-        numer = (int32)abs(deltaX) << 0xe;
-        denom = abs(deltaY);
-        swapped = 0;
+        scaled = (int32)abs(deltaX) << 0xe;
+        larger = abs(deltaY);
+        isSteep = 0;
     }
-    ratio = numer / (int32)denom;
+    ratio = scaled / (int32)larger;
     angle = ((0x2800L - (((int32)abs(0x1333 - ratio) * 0xB00L) >> 0xe)) * (int32)ratio) >> 0xe;
     if (deltaX > 0) {
         if (deltaY > 0)
-            result = swapped ? BEARING_EAST - angle : angle;
+            bearing = isSteep ? BEARING_EAST - angle : angle;
         else
-            result = swapped ? angle + BEARING_EAST : BEARING_SOUTH - angle;
+            bearing = isSteep ? angle + BEARING_EAST : BEARING_SOUTH - angle;
     } else {
         if (deltaY > 0)
-            result = swapped ? angle + BEARING_WEST : -angle;
+            bearing = isSteep ? angle + BEARING_WEST : -angle;
         else
-            result = swapped ? BEARING_WEST - angle : angle + BEARING_SOUTH;
+            bearing = isSteep ? BEARING_WEST - angle : angle + BEARING_SOUTH;
     }
-    return result;
+    return bearing;
 }
 
 // ==== seg000:0xd178 sinMul ====

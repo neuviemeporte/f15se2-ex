@@ -22,8 +22,9 @@ void parseGridTerrain(void) {
 }
 
 void parseTerrain(char *filename) {
-    int16 tileIdx, level, tileOffset, entry;
+    int16 tileIdx, level, dataPos;
     uint16 tileNum;
+    int16 tile;
     replaceExtension(filename, ".3dT");
     if ((fileHandle = fopen(filename, "rb")) == 0) {
         showMsgWaitKey("Open Error on *.3DT, assuming new file !");
@@ -40,21 +41,21 @@ void parseTerrain(char *filename) {
                 }
                 fread(&terrainTileCounts[level], 2, terrainBuf1[level], fileHandle);
             }
-            tileOffset = 0;
+            dataPos = 0;
             for (level = 0; level < 5; level = level + 1) {
-                for (entry = 0; terrainBuf1[level] > entry; entry++) {
-                    terrainTilePtrs[level].entries[entry] = (struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset);
-                    for (tileNum = 0; tileNum < terrainTileCounts[level].entries[entry]; tileNum++) {
-                        if (tileOffset > 3500) {
+                for (tile = 0; terrainBuf1[level] > tile; tile++) {
+                    terrainTilePtrs[level].entries[tile] = (struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos);
+                    for (tileNum = 0; tileNum < terrainTileCounts[level].entries[tile]; tileNum++) {
+                        if (dataPos > 3500) {
                             showMsgWaitKey("Too much tile data");
                             return;
                         }
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf3, 2, 1, fileHandle);
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf4, 2, 1, fileHandle);
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf5, 2, 1, fileHandle);
+                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf3, 2, 1, fileHandle);
+                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf4, 2, 1, fileHandle);
+                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf5, 2, 1, fileHandle);
                         fread(&tileIdx, 2, 1, fileHandle);
-                        ((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->idx = tileIdx;
-                        tileOffset += sizeof(struct TerrainTile);
+                        ((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->idx = tileIdx;
+                        dataPos += sizeof(struct TerrainTile);
                     }
                 }
             }
@@ -64,7 +65,11 @@ void parseTerrain(char *filename) {
 }
 
 void parseGrid() {
+    char unusedA[4];
     int16 idx;
+
+    (void)unusedA;
+
     replaceExtension(regnPlhPtr, ".3dG");
     if ((fileHandle = fopen(regnPlhPtr, "rb")) == 0) {
         showMsgWaitKey("Open Error on *.3DG, assuming new file !");

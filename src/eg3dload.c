@@ -32,10 +32,11 @@ void load3DAll() {
 
 // ==== seg000:0x2898 ====
 void load3D3(char *fileName) {
-    char FAR *objDataEnd;
-    char FAR *dstPtr;
+    int16 partIdx;
+    char FAR *writePos;
     struct SREGS sregs;
-    int16 slot, subCount, sub;
+    int16 targetIdx, photoIdx;
+    char FAR *objDataEnd;
     int16 chunk;
     strcpyFromDot(fileName, ".3D3");
     if ((fileHandle = fopen(fileName, "rb")) == NULL) {
@@ -59,10 +60,10 @@ void load3D3(char *fileName) {
     objDataEnd = g_world3dData + size3d3_2;
     buf3d3[size3d3] = size3d3_2;
     segread(&sregs);
-    for (dstPtr = g_world3dData; size3d3_2 != 0; size3d3_2 -= chunk, dstPtr += 0x800) {
+    for (writePos = g_world3dData; size3d3_2 != 0; size3d3_2 -= chunk, writePos += 0x800) {
         chunk = (size3d3_2 >= 0x800) ? 0x800 : size3d3_2;
         fread(flt15_buf2, 1, chunk, fileHandle);
-        movedata(sregs.ds, PTR_OFF(flt15_buf2), FP_SEG(dstPtr), FP_OFF(dstPtr), chunk);
+        movedata(sregs.ds, PTR_OFF(flt15_buf2), FP_SEG(writePos), FP_OFF(writePos), chunk);
     }
     fread(&size3d3_3, 1, 1, fileHandle);
     if (size3d3_3 != 0) {
@@ -85,16 +86,16 @@ void load3D3(char *fileName) {
         misc_getKey();
     }
     gfx_waitRetrace();
-    for (slot = 0; slot < 2; slot++) {
-        if ((subCount = g_targetSlots[slot].flags >> 8) != 0) {
+    for (targetIdx = 0; targetIdx < 2; targetIdx++) {
+        if ((photoIdx = g_targetSlots[targetIdx].flags >> 8) != 0) {
             fileHandle = fopen("photo.3d3", "rb");
             fread(&sign3d3, 2, 1, fileHandle);
             fread(&size3d3_7, 2, 1, fileHandle);
             fread(g_modelOffsetTable, 2, size3d3_7, fileHandle);
             fread(&size3d3_2, 2, 1, fileHandle);
             g_modelOffsetTable[size3d3_7] = size3d3_2;
-            for (sub = 0; sub <= subCount; sub++) {
-                chunk = g_modelOffsetTable[sub + 1] - g_modelOffsetTable[sub];
+            for (partIdx = 0; partIdx <= photoIdx; partIdx++) {
+                chunk = g_modelOffsetTable[partIdx + 1] - g_modelOffsetTable[partIdx];
                 while (chunk > 0x800) {
                     fread(flt15_buf2, 1, 0x800, fileHandle);
                     chunk -= 0x800;
@@ -104,7 +105,7 @@ void load3D3(char *fileName) {
                 movedata(sregs.ds, PTR_OFF(flt15_buf2), FP_SEG(objDataEnd), FP_OFF(objDataEnd), chunk);
             }
             objDataEnd += chunk;
-            if (slot == 0) {
+            if (targetIdx == 0) {
                 buf3d3[size3d3 + 1] = buf3d3[size3d3] + chunk;
             }
             fclose(fileHandle);
@@ -117,7 +118,7 @@ void load3D3(char *fileName) {
 
 // ==== seg000:0x2c82 ====
 void load3DT(char *fileName) {
-    int16 shape, cat, byteOff, tile, obj;
+    int16 shape, cat, dataPos, tile, itemNum;
     strcpyFromDot(fileName, ".3dT");
     if ((fileHandle = fopen(fileName, "rb")) == NULL) {
         printError("Open Error on *.3DT");
@@ -137,22 +138,22 @@ void load3DT(char *fileName) {
         }
         fread(matrix3dt[cat], 2, sizes3dt[cat], fileHandle);
     }
-    byteOff = 0;
+    dataPos = 0;
 #define GET_MATRIX(BYTE_OFFSET) ((struct TileSceneObject *)(buf_3dt + BYTE_OFFSET))
     for (cat = 0; cat < 5; cat++) {
         for (tile = 0; sizes3dt[cat] > tile; tile++) {
-            matrix3dt_2[cat][tile] = GET_MATRIX(byteOff);
-            for (obj = 0; matrix3dt[cat][tile] > obj; obj++) {
-                if (byteOff > MAX_TILE_DATA) {
+            matrix3dt_2[cat][tile] = GET_MATRIX(dataPos);
+            for (itemNum = 0; matrix3dt[cat][tile] > itemNum; itemNum++) {
+                if (dataPos > MAX_TILE_DATA) {
                     printError("Too much tile data");
                     return;
                 }
-                fread(&GET_MATRIX(byteOff)->x, 2, 1, fileHandle);
-                fread(&GET_MATRIX(byteOff)->y, 2, 1, fileHandle);
-                fread(&GET_MATRIX(byteOff)->z, 2, 1, fileHandle);
+                fread(&GET_MATRIX(dataPos)->x, 2, 1, fileHandle);
+                fread(&GET_MATRIX(dataPos)->y, 2, 1, fileHandle);
+                fread(&GET_MATRIX(dataPos)->z, 2, 1, fileHandle);
                 fread(&shape, 2, 1, fileHandle);
-                GET_MATRIX(byteOff)->shape = (uint8)shape;
-                byteOff += sizeof(struct TileSceneObject);
+                GET_MATRIX(dataPos)->shape = (uint8)shape;
+                dataPos += sizeof(struct TileSceneObject);
             }
         }
     }

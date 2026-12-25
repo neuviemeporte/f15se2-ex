@@ -18,48 +18,47 @@ uint32 scaleCoordByLevel(int16, uint32);
 int16 lookupGridCell(int16, int16, int16);
 
 struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
-    int16 tmp, dx, dist, rowOff, x1, level, dy, i, cellIdx, gridX, offsetY, y1, cell;
-    int16 sy;
-    int16 ty;
+    int16 offsetY, dist, stepX, stepY, level, cellX, i, cellY, objNum, distY, terrainX, tileNum;
     uint32 fx;
+    int16 offsetX, distX, terrainY;
     nearestTerrain.dist = 0x7fff;
     for (level = 1; level <= 2; level++) {
         for (i = 0; i < 9; i++) {
             fx = scaleCoordByLevel(level, worldX);
-            gridX = fx >> 0xc;
-            x1 = (int16)fx & 0xfff;
+            terrainX = fx >> 0xc;
+            cellX = (int16)fx & 0xfff;
             fx = scaleCoordByLevel(level, worldY);
-            y1 = fx >> 0xc;
-            dy = (int16)fx & 0xfff;
-            dx = dirDeltaX[i];
-            rowOff = dirDeltaY[i];
-            sy = gridLevelSize[dx] - x1 + 0x800;
-            tmp = gridLevelSize[rowOff] - dy + 0x800;
-            y1 += rowOff;
-            cell = lookupGridCell(level, gridX += dx, y1);
-            if (cell != -1) {
-                tileDataPtr = terrainTilePtrs[level].entries[cell];
-                for (cellIdx = 0; terrainTileCounts[level].entries[cell] > cellIdx; cellIdx++) {
+            terrainY = fx >> 0xc;
+            cellY = (int16)fx & 0xfff;
+            stepX = dirDeltaX[i];
+            stepY = dirDeltaY[i];
+            offsetX = gridLevelSize[stepX] - cellX + 0x800;
+            offsetY = gridLevelSize[stepY] - cellY + 0x800;
+            terrainY += stepY;
+            tileNum = lookupGridCell(level, terrainX += stepX, terrainY);
+            if (tileNum != -1) {
+                tileDataPtr = terrainTilePtrs[level].entries[tileNum];
+                for (objNum = 0; terrainTileCounts[level].entries[tileNum] > objNum; objNum++) {
                     if (objectTypeTable[tileDataPtr->idx] != 0) {
-                        ty = tileDataPtr->buf3 + sy;
-                        offsetY = tileDataPtr->buf4 + tmp;
-                        dist = abs(ty) + abs(offsetY);
+                        distX = tileDataPtr->buf3 + offsetX;
+                        distY = tileDataPtr->buf4 + offsetY;
+                        dist = abs(distX) + abs(distY);
                         if (level == 1) {
                             dist >>= 2;
                         } else {
-                            ty <<= 2;
-                            offsetY <<= 2;
+                            distX <<= 2;
+                            distY <<= 2;
                         }
                         if (dist < nearestTerrain.dist) {
                             nearestTerrain.level = (int8)level;
-                            nearestTerrain.cellIdx = (int8)cellIdx;
-                            nearestTerrain.gridX = (int8)gridX;
-                            nearestTerrain.gridY = (int8)y1;
+                            nearestTerrain.cellIdx = (int8)objNum;
+                            nearestTerrain.gridX = (int8)terrainX;
+                            nearestTerrain.gridY = (int8)terrainY;
                             nearestTerrain.tilePtr = tileDataPtr;
                             nearestTerrain.objectType = nearestTerrain.tilePtr->idx;
                             nearestTerrain.dist = dist;
-                            nearestTerrain.worldX = ty + worldX;
-                            nearestTerrain.worldY = offsetY + worldY;
+                            nearestTerrain.worldX = distX + worldX;
+                            nearestTerrain.worldY = distY + worldY;
                         }
                     }
                     tileDataPtr++;

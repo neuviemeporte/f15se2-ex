@@ -19,24 +19,32 @@
 #include <dos.h>
 
 int main(void) {
-    uint8 unused[14];
-    uint8 introStage;
-    uint16 FAR *commPtr;
-    uint16 difficulty;
-    int16 theater;
-    uint16 bufSize;
+    char unusedK[6];
+    int16 unusedI0;
+    uint16 FAR *sharedPtr;
+    int16 initialTheater;
+    uint16 spritesSize;
     register bool isPcSpeaker;
+    int16 unused, unusedF, unusedI;
+    uint16 initialDifficulty;
+    uint8 waitLoop;
+
+    (void)unused;
+    (void)unusedF;
+    (void)unusedI;
+    (void)unusedI0;
+    (void)unusedK;
 
     log_set_app("start");
     FP_SEG(needSplash) = SEG_LOWMEM;
     FP_OFF(needSplash) = OFF_IACA_NEEDSPLASH;
     FP_SEG(gfxModeSetPtr) = SEG_LOWMEM;
     FP_OFF(gfxModeSetPtr) = OFF_IACA_FLAG2;
-    FP_SEG(commPtr) = SEG_LOWMEM;
-    FP_OFF(commPtr) = OFF_IACA_START;
-    FP_SEG(commData) = *commPtr;
+    FP_SEG(sharedPtr) = SEG_LOWMEM;
+    FP_OFF(sharedPtr) = OFF_IACA_START;
+    FP_SEG(commData) = *sharedPtr;
     FP_OFF(commData) = 0;
-    FP_SEG(gameData) = *commPtr;
+    FP_SEG(gameData) = *sharedPtr;
     FP_OFF(gameData) = COMM_GAMEDATA_OFFSET;
     installCBreakHandler();
     setupOverlaySlots(commData->miscOvlAddr);
@@ -68,7 +76,7 @@ int main(void) {
             openShowPic("adv.pic", 0);
             gfx_commitPage();
             gfx_flipPage();
-            for (introStage = 0; introStage < 2; introStage++) {
+            for (waitLoop = 0; waitLoop < 2; waitLoop++) {
                 for (timerCounter = 0; timerCounter < ADV_TIMEOUT;) {
                     if (misc_checkKeyBuf() == 0) {
                         misc_getKey();
@@ -126,8 +134,8 @@ int main(void) {
     srand(gameData->rand);
     missionGenerate();
 #else
-    difficulty = gameData->difficulty;
-    theater = gameData->theater;
+    initialDifficulty = gameData->difficulty;
+    initialTheater = gameData->theater;
     if (commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
         ++(gameData->theater) == NUM_THEATERS) {
         gameData->theater = THEATER_LIBYA;
@@ -146,8 +154,8 @@ int main(void) {
         joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
     joyReady[0] = 1;
-    bufSize = gfx_getBufSize();
-    menuSprites = allocBuffer(bufSize);
+    spritesSize = gfx_getBufSize();
+    menuSprites = allocBuffer(spritesSize);
     pilotSelect(*needSplash);
     missionSelect();
     gameData->missionReady = 1;
@@ -155,7 +163,7 @@ int main(void) {
     gameData->campaignProgress = 0;
     commData->startDone = 1;
     /* Check if same diff and thea picked as last time */
-    if (gameData->difficulty == difficulty && gameData->theater == theater && missionPick == -1 && askRepeatMission() != 0)
+    if (gameData->difficulty == initialDifficulty && gameData->theater == initialTheater && missionPick == -1 && askRepeatMission() != 0)
         goto doSrand;
     gameData->rand = rand();
 doSrand:

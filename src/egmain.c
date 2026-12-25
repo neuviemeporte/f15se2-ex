@@ -30,6 +30,10 @@ void gfxInit();
 // ==== seg000:0x10 ====
 int main(void) {
     uint16 FAR *commPtr;
+    int16 unused;
+
+    (void)unused;
+
     log_set_app("egame");
     FP_SEG(commPtr) = SEG_LOWMEM;
     FP_OFF(commPtr) = OFF_IACA_START;

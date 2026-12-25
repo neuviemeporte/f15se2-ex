@@ -147,7 +147,7 @@ selectTheater:
 }
 
 int16 missionMenuSelect(const char **names, const char **desc, const char *title, int16 selection) {
-    int16 yPos, row, action;
+    int16 yPos, row, input;
     Log(("missionMenuSelect(): entering, selection %d", selection));
     enableHighlight = 1;
     page1Desc.color = COLOR_TITLE;
@@ -176,14 +176,14 @@ int16 missionMenuSelect(const char **names, const char **desc, const char *title
     }
     do {
     again:
-        if ((action = pollMenuInput()) != KEYCODE_ENTER) {
-            if (action == KEYCODE_UPARROW) {
+        if ((input = pollMenuInput()) != KEYCODE_ENTER) {
+            if (input == KEYCODE_UPARROW) {
                 if (selection > 0) {
                     timerCounter3 = 6;
                     animateArm(selection, selection - 1);
                     selection--;
                 }
-            } else if (action == KEYCODE_DNARROW && selection < 4) {
+            } else if (input == KEYCODE_DNARROW && selection < 4) {
                 timerCounter3 = 6;
                 animateArm(selection, selection + 1);
                 selection++;
@@ -356,8 +356,11 @@ printMissionAgain:
 
 int16 pollMenuInput() {
     uint16 key;
+    int16 unusedD, joy1, joy0;
     char repeatHold;
-    int16 joy1, joy0;
+
+    (void)unusedD;
+
     joy0 = joy1 = 0;
     repeatHold = 0;
     if (joyRepeatFlag == 1) {

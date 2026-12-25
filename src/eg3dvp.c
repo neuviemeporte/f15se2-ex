@@ -5,18 +5,18 @@
 
 // ==== seg000:0x39c0 ====
 void setupViewport(const int16 *rect) {
-    int16 height, width;
-    width = rect[10] - rect[9] + 1;
-    height = rect[8] - rect[7] + 1;
-    g_viewCenterX = ((width + 1) >> 1) - 1;
-    g_viewCenterY = ((height + 1) >> 1) - 1;
+    int16 viewHeight, viewWidth;
+    viewWidth = rect[10] - rect[9] + 1;
+    viewHeight = rect[8] - rect[7] + 1;
+    g_viewCenterX = ((viewWidth + 1) >> 1) - 1;
+    g_viewCenterY = ((viewHeight + 1) >> 1) - 1;
     if (rect[7] == 0) {
         g_viewCenterY = rect[8] == 199 ? 100 : 56;
     }
-    gfx_setOvlVal2(width - 1);
+    gfx_setOvlVal2(viewWidth - 1);
     gfx_setBlitOffset(gfx_calcRowAddr(rect[9], rect[7]));
-    g_clipMaxX = width - 1;
-    g_clipMaxY = height - 1;
+    g_clipMaxX = viewWidth - 1;
+    g_clipMaxY = viewHeight - 1;
     g_overlayCenterX = g_overlayBaseX;
     g_overlayCenterY = g_overlayBaseY;
     if (g_halfScaleRender != 0) {

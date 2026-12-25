@@ -28,104 +28,103 @@ void projectMapPoint(int16 mapX, int16 mapY);
 void blitGaugeSprite(int16 srcCol, int16 srcRow, int16 destX, int16 destY);
 
 void drawTacticalMap(char page) {
-    int16 startX, code, startY, altBand, altDiff, gridX, i, gridY, radius, gridLo, gridStep;
-
-    radius = g_radarScopeRange + 1;
+    int16 symbolNum, startX, altClass, startY, altDiff, n, gridX, gridCount, minLo, scopeZoom, gridY;
+    scopeZoom = g_radarScopeRange + 1;
     setDrawColor(0);
     fillSpanRect(page == 0 ? g_pageFront : g_pageBack, 120, 104, 199, 175);
     setDrawColor(8);
-    gridStep = 1;
+    gridCount = 1;
     if (g_radarScopeRange < 2 && g_detailLevel != 0) {
-        gridStep = (1 << (2 - (uint8)g_radarScopeRange)) + 1;
+        gridCount = (1 << (2 - (uint8)g_radarScopeRange)) + 1;
     }
-    gridLo = 1 - gridStep;
+    minLo = 1 - gridCount;
     gridX = g_playerMapX & 0xf800;
     gridY = g_playerMapY & 0xf800;
-    i = gridLo * 2;
-    while (gridStep * 2 >= i) {
-        projectMapPoint(i * 0x400 + gridX, gridY + 0x1c00);
+    n = minLo * 2;
+    while (gridCount * 2 >= n) {
+        projectMapPoint(n * 0x400 + gridX, gridY + 0x1c00);
         startX = vtxScratch.vproj.x.lo;
         startY = vtxScratch.vproj.y.lo;
-        projectMapPoint(i * 0x400 + gridX, gridY - 0x1800);
+        projectMapPoint(n * 0x400 + gridX, gridY - 0x1800);
         drawClippedLineRegion(startX, startY, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 120, 199, 104, 175, 0);
-        i += 2;
+        n += 2;
     }
-    i = gridLo * 2;
-    while (gridStep * 2 >= i) {
-        projectMapPoint(gridX + 0x1c00, i * 0x400 + gridY);
+    n = minLo * 2;
+    while (gridCount * 2 >= n) {
+        projectMapPoint(gridX + 0x1c00, n * 0x400 + gridY);
         startX = vtxScratch.vproj.x.lo;
         startY = vtxScratch.vproj.y.lo;
-        projectMapPoint(gridX - 0x1800, i * 0x400 + gridY);
+        projectMapPoint(gridX - 0x1800, n * 0x400 + gridY);
         drawClippedLineRegion(startX, startY, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 120, 199, 104, 175, 0);
-        i += 2;
+        n += 2;
     }
-    for (i = 0; i < g_groundUnitCount; i++) {
-        if ((g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) && g_simObjects[i].speed != 0) {
-            projectMapPoint(g_simObjects[i].posX, g_simObjects[i].posY);
+    for (n = 0; n < g_groundUnitCount; n++) {
+        if ((g_simObjects[n].flags.b[0] & AIRCRAFTF_PRESENT) && g_simObjects[n].speed != 0) {
+            projectMapPoint(g_simObjects[n].posX, g_simObjects[n].posY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && i == g_airTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && n == g_airTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
-                if (g_scopeSweepTimer > 0 && i == 0xffff - g_threatLabelTarget) {
+                if (g_scopeSweepTimer > 0 && n == 0xffff - g_threatLabelTarget) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, g_scopeArcColor);
                 }
-                code = g_simObjects[i].heading.w - g_ourHead + 0x800;
-                altDiff = g_simObjects[i].alt - g_playerViewAlt;
-                altBand = 0;
+                symbolNum = g_simObjects[n].heading.w - g_ourHead + 0x800;
+                altDiff = g_simObjects[n].alt - g_playerViewAlt;
+                altClass = 0;
                 if (altDiff < -1000) {
-                    altBand = 1;
+                    altClass = 1;
                 }
                 if (altDiff > 1000) {
-                    altBand = 2;
+                    altClass = 2;
                 }
-                blitGaugeSprite((code >> 12) & 0xf, altBand, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
+                blitGaugeSprite((symbolNum >> 12) & 0xf, altClass, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
             }
         }
     }
-    for (i = 0; i < 12; i++) {
-        if (g_projectiles[i].ttl != 0) {
-            projectMapPoint(g_projectiles[i].mapX, g_projectiles[i].mapY);
+    for (n = 0; n < 12; n++) {
+        if (g_projectiles[n].ttl != 0) {
+            projectMapPoint(g_projectiles[n].mapX, g_projectiles[n].mapY);
             if (g_projDepth != -1) {
-                if (sams[g_projectiles[i].specIdx].weaponClass <= WCLASS_HEAT_REAR) {
+                if (sams[g_projectiles[n].specIdx].weaponClass <= WCLASS_HEAT_REAR) {
                     setDrawColor(0x0c);
                 } else {
                     setDrawColor(0x0e);
                 }
-                if (sams[g_projectiles[i].specIdx].weaponClass == WCLASS_RADAR_3) {
+                if (sams[g_projectiles[n].specIdx].weaponClass == WCLASS_RADAR_3) {
                     setDrawColor(*(char *)&gfxModeUnset != 0 ? 8 : 0x0d);
                 }
-                if (!(g_projectiles[i].alt & 1)) {
+                if (!(g_projectiles[n].alt & 1)) {
                     setDrawColor(7);
                 }
-                if (i >= 8) {
+                if (n >= 8) {
                     setDrawColor(0x0f);
                 }
-                code = g_projectiles[i].heading - g_ourHead;
-                drawScreenLineOnePage(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, vtxScratch.vproj.x.lo - sinMul(code, radius), cosMul(code, radius) + vtxScratch.vproj.y.lo);
+                symbolNum = g_projectiles[n].heading - g_ourHead;
+                drawScreenLineOnePage(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, vtxScratch.vproj.x.lo - sinMul(symbolNum, scopeZoom), cosMul(symbolNum, scopeZoom) + vtxScratch.vproj.y.lo);
             }
         }
     }
-    for (i = 0; i < g_mapTargetCount; i++) {
-        if (!(g_mapTargets.targets[i].flags & TARGETF_DESTROYED)) {
-            projectMapPoint(g_mapTargets.targets[i].mapX, g_mapTargets.targets[i].mapY);
+    for (n = 0; n < g_mapTargetCount; n++) {
+        if (!(g_mapTargets.targets[n].flags & TARGETF_DESTROYED)) {
+            projectMapPoint(g_mapTargets.targets[n].mapX, g_mapTargets.targets[n].mapY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && i == g_groundTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && n == g_groundTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
-                code = 5;
-                if (g_mapTargets.targets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) {
-                    code = (((-g_ourHead + 0x1000) >> 13) & 3) + 8;
+                symbolNum = 5;
+                if (g_mapTargets.targets[n].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) {
+                    symbolNum = (((-g_ourHead + 0x1000) >> 13) & 3) + 8;
                 }
-                if (g_mapTargets.targets[i].active != 0) {
-                    code = 1;
+                if (g_mapTargets.targets[n].active != 0) {
+                    symbolNum = 1;
                 }
-                if (g_mapTargets.targets[i].flags & TARGETF_BOAT) {
-                    code = 7;
+                if (g_mapTargets.targets[n].flags & TARGETF_BOAT) {
+                    symbolNum = 7;
                 }
-                if (i == g_targetSlots[0].targetIndex || i == g_targetSlots[1].targetIndex) {
-                    code = 6;
+                if (n == g_targetSlots[0].targetIndex || n == g_targetSlots[1].targetIndex) {
+                    symbolNum = 6;
                 }
-                blitGaugeSprite(code, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
+                blitGaugeSprite(symbolNum, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
             }
         }
     }
@@ -133,11 +132,11 @@ void drawTacticalMap(char page) {
     if (g_projDepth != -1) {
         blitGaugeSprite(0, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
     }
-    for (i = 0; i < 4; i++) {
-        if (mapEvents[i].ttl != 0) {
-            projectMapPoint(mapEvents[i].mapX, mapEvents[i].mapY);
+    for (n = 0; n < 4; n++) {
+        if (mapEvents[n].ttl != 0) {
+            projectMapPoint(mapEvents[n].mapX, mapEvents[n].mapY);
             if (g_projDepth != -1) {
-                switch (mapEvents[i].type) {
+                switch (mapEvents[n].type) {
                 case DECOY_FLARE:
                     blitGaugeSprite(2, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
                     break;

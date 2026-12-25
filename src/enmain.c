@@ -21,13 +21,13 @@ void initGraphics(void);
 void checkQuitFlag(void);
 
 int main(void) {
-    int16 spriteBufSize, a, auxBufSize;
+    int16 spriteSize, unused, auxBufSize;
     uint16 FAR *lowmemPtr;
-    int16 e;
     register int16 commSeg;
+    int16 unusedI;
 
-    (void)a;
-    (void)e;
+    (void)unused;
+    (void)unusedI;
 
     log_set_app("end");
     FP_SEG(lowmemPtr) = SEG_LOWMEM;
@@ -51,14 +51,14 @@ int main(void) {
     }
     loadWorldStrings();
     auxBufSize = gfx_getAuxBufSize();
-    spriteBufSize = gfx_getBufSize();
+    spriteSize = gfx_getBufSize();
     gfxBufSeg = allocBuffer(auxBufSize);
     if (hasVgaMode == 1) {
         vgaBufSeg = allocBuffer(VGA_BUF_SIZE);
         vgaBufSeg2 = vgaBufSeg;
         vgaBufOffset = 0;
     }
-    spriteBufSeg = allocBuffer(spriteBufSize);
+    spriteBufSeg = allocBuffer(spriteSize);
     missionResult = 3;
     if (commData->setupDone == 2) {
         computeMissionResult();

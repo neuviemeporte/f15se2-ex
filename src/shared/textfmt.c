@@ -35,77 +35,77 @@ int16 stringWidth(int16 *page, const char *str) {
 void my_ltoa(int32 value, char *buf) {
     int8 i, k;
 #ifdef BUGFIX
-    char *p;
+    char *out;
 #else
-    int8 *p;
+    int8 *out;
 #endif
-    int8 n[6];
-    p = buf;
+    int8 digits[6];
+    out = buf;
     if (value < 0) {
         value = -value;
-        *p = '-';
-        p++;
+        *out = '-';
+        out++;
     }
-    n[0] = value % 0xa;
+    digits[0] = value % 0xa;
     value /= 0xa;
-    n[1] = value % 0xa;
+    digits[1] = value % 0xa;
     value /= 0xa;
-    n[2] = value % 0xa;
+    digits[2] = value % 0xa;
     value /= 0xa;
-    n[3] = value % 0xa;
+    digits[3] = value % 0xa;
     value /= 0xa;
-    n[4] = value % 0xa;
+    digits[4] = value % 0xa;
     value /= 0xa;
-    n[5] = value % 0xa;
+    digits[5] = value % 0xa;
     i = 0;
     for (k = 5; k > 0; k--) {
-        if (n[k] != 0) break;
+        if (digits[k] != 0) break;
     }
     do {
         if (k == 2 && i == 1) {
-            *p = ',';
-            p++;
+            *out = ',';
+            out++;
         }
-        *p = n[k] + '0';
+        *out = digits[k] + '0';
         i = 1;
-        p++;
+        out++;
     } while (--k >= 0);
-    *p = '\0';
+    *out = '\0';
 }
 
 void my_itoa(int16 value, char *buf) {
-    int8 n[6];
+    int8 digits[6];
     int8 i, k;
-    char *p;
-    p = buf;
+    char *out;
+    out = buf;
     if (value < 0) {
         value = -value;
-        *p = 0x2d;
-        p++;
+        *out = 0x2d;
+        out++;
     }
-    n[0] = value % 0xa;
+    digits[0] = value % 0xa;
     value /= 0xa;
-    n[1] = value % 0xa;
+    digits[1] = value % 0xa;
     value /= 0xa;
-    n[2] = value % 0xa;
+    digits[2] = value % 0xa;
     value /= 0xa;
-    n[3] = value % 0xa;
+    digits[3] = value % 0xa;
     value /= 0xa;
-    n[4] = value % 0xa;
+    digits[4] = value % 0xa;
     value /= 0xa;
-    n[5] = value % 0xa;
+    digits[5] = value % 0xa;
     i = 0;
     for (k = 5; k > 0; k--) {
-        if (n[k] != 0) break;
+        if (digits[k] != 0) break;
     }
     do {
         if (k == 2 && i == 1) {
-            *p = 0x2c;
-            p++;
+            *out = 0x2c;
+            out++;
         }
-        *p = n[k] + 0x30;
+        *out = digits[k] + 0x30;
         i = 1;
-        p++;
+        out++;
     } while (--k >= 0);
-    *p = 0;
+    *out = 0;
 }

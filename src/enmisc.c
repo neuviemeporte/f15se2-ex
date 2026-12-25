@@ -20,16 +20,16 @@ void restoreInterrupts(void);
 void setupWorldBufPtr(void);
 
 void loadWorldStrings(void) {
-    int16 strIdx, pos;
+    int16 pos, strCount;
     setupWorldBufPtr();
     worldDataReady = 1;
     readWorldData();
     worldStrings[0] = worldStringBuf;
-    strIdx = 1;
+    strCount = 1;
     pos = 0;
     while (pos < 750) {
-        if (worldStringBuf[pos] == '\0' && strIdx < 100) {
-            worldStrings[strIdx++] = &worldStringBuf[pos + 1];
+        if (worldStringBuf[pos] == '\0' && strCount < 100) {
+            worldStrings[strCount++] = &worldStringBuf[pos + 1];
         }
         pos++;
     }

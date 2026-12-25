@@ -1,4 +1,4 @@
-/* enworld.c — world data reading, compiled with /Gs /Os */
+/* enworld.c — world data reading, compiled with /Gs /Oas */
 #include <dos.h>
 #include <memory.h>
 #include "endata.h"
@@ -38,18 +38,14 @@ void loadWorldData(void *destOffset, int16 size) {
 
 void readFromWorldBuf(void *dest, int16 size, int16 count, FILE *bufHandle) {
     char FAR *farDest;
-    register int16 totalSize;
     farDest = (char FAR *)dest;
-    totalSize = size * count;
-    movedata(worldBufSegment, worldBufOffset, FP_SEG(farDest), FP_OFF(farDest), totalSize);
-    worldBufOffset += totalSize;
+    movedata(worldBufSegment, worldBufOffset, FP_SEG(farDest), FP_OFF(farDest), size * count);
+    worldBufOffset += size * count;
 }
 
 void writeToWorldBuf(void *dest, int16 size, int16 count, FILE *bufHandle) {
     char FAR *farDest;
-    register int16 totalSize;
     farDest = (char FAR *)dest;
-    totalSize = size * count;
-    movedata(FP_SEG(farDest), FP_OFF(farDest), worldBufSegment, worldBufOffset, totalSize);
-    worldBufOffset += totalSize;
+    movedata(FP_SEG(farDest), FP_OFF(farDest), worldBufSegment, worldBufOffset, size * count);
+    worldBufOffset += size * count;
 }

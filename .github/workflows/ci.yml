@@ -72,6 +72,9 @@ jobs:
           command -v python3 || (apt-get update && apt-get install -y python3)
           make verify-strict
 
+      - name: Check how close the rebuild is to byte-identical
+        run: make verify-exact
+
   build-64bit:
     runs-on: ubuntu-latest
 

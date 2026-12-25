@@ -126,6 +126,10 @@ def decode(addr, text):
     return Insn(addr, text, shape, operands, None)
 
 
+def frame_size(insns):
+    return next((int(i.text.split(',')[1], 16) for i in insns[:4] if i.shape == 'sub sp,N'), 0)
+
+
 def plain(name):
     """Library names are spelled differently in the two maps."""
     return name.lstrip('_').lower()
@@ -192,6 +196,7 @@ class Checker:
         self.globals, self.calls = Mapping(), Mapping()
         self.problems = []
         self.same_slots, self.moved_slots = [], []
+        self.local_pairs, self.frames = {}, {}
 
     def problem(self, where, text):
         self.problems.append(f'{where}: {text}')
@@ -263,6 +268,8 @@ class Checker:
         for side, value, clash in local.conflicts():
             self.problem(name, f'local bp{value:+#x} in the {("original", "rebuild")[side]} is ' + '; '.join(
                 f'bp{p[1 - side]:+#x} at {", ".join(local.pairs[p][:3])}' for p in clash))
+        self.local_pairs[name] = set(local.pairs)
+        self.frames[name] = frame_size(ref), frame_size(tgt)
         if local.pairs:
             (self.same_slots if all(r == t for r, t in local.pairs) else self.moved_slots).append(name)
 

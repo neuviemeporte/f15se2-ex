@@ -24,8 +24,12 @@
 int16 FAR transformAndCullObjectFar(int16, int16, int16);
 
 void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, int32 worldZ) {
-    int16 gridX, gridY, dirSector, fracX, subIdx, fracY, sampleIdx, tmp0, tileX, tileY, tmp1, cell;
+    int16 ofsX, facingOctant, ofsY, itemIdx, fracX, unusedA, ringIdx, tileX, tileY, unusedJ;
     int32 scaled;
+    int16 fracY, tileNum;
+
+    (void)unusedA;
+    (void)unusedJ;
 
     g_proj3d.x = worldX;
     g_proj3d.y = worldY;
@@ -33,7 +37,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
     worldX = g_proj3d.x;
     worldY = g_proj3d.y;
     worldZ = g_proj3d.z;
-    dirSector = (uint16)(-heading + 0x1000) >> 13;
+    facingOctant = (uint16)(-heading + 0x1000) >> 13;
     g_curLod = (g_detailLevel != DETAIL_LOW) ? 4 : 3;
     goto outer_test;
     do {
@@ -54,47 +58,47 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
         scaled = scaleCoordToLod(g_curLod, worldZ);
         if ((uint32)scaled < 0x7FFFUL) {
             g_objLocalZ = (int16)(((uint32)scaled < 2UL) ? 2UL : (uint32)scaled);
-            for (sampleIdx = 0;; sampleIdx++) {
+            for (ringIdx = 0;; ringIdx++) {
                 if (g_curLod == 4 && g_detailLevel >= DETAIL_HIGH) {
-                    if (sampleIdx == 15) {
+                    if (ringIdx == 15) {
                         break;
                     }
-                    gridX = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)dirSector);
-                    gridY = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)((dirSector + 2) & 7));
-                    g_objLocalX = fracX - (gridX << 12) - 0x800;
-                    g_objLocalY = fracY - (gridY << 12) - 0x800;
+                    ofsX = *(const int16 *)((const char *)g_dirGridOffsets + ringIdx * 2 + (uint16)18 * (uint16)facingOctant);
+                    ofsY = *(const int16 *)((const char *)g_dirGridOffsets + ringIdx * 2 + (uint16)18 * (uint16)((facingOctant + 2) & 7));
+                    g_objLocalX = fracX - (ofsX << 12) - 0x800;
+                    g_objLocalY = fracY - (ofsY << 12) - 0x800;
                     g_objRenderMode = 7;
                     if (transformAndCullObjectFar(-g_objLocalX, -g_objLocalY, -g_objLocalZ) != 0) {
                         goto next_iter;
                     }
                 } else {
-                    if (sampleIdx == 9) {
+                    if (ringIdx == 9) {
                         break;
                     }
-                    if (g_curLod != 4 && g_detailLevel < DETAIL_HIGH && sampleIdx < 4) {
+                    if (g_curLod != 4 && g_detailLevel < DETAIL_HIGH && ringIdx < 4) {
                         goto next_iter;
                     }
                     if (rangeGate < (int16)0xd555) {
-                        gridX = g_neighborSampling.gridX[sampleIdx];
-                        gridY = g_neighborSampling.gridY[sampleIdx];
+                        ofsX = g_neighborSampling.gridX[ringIdx];
+                        ofsY = g_neighborSampling.gridY[ringIdx];
                     } else {
-                        gridX = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)dirSector);
-                        gridY = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)((dirSector + 2) & 7));
+                        ofsX = *(const int16 *)((const char *)g_dirGridOffsets + ringIdx * 2 + (uint16)18 * (uint16)facingOctant);
+                        ofsY = *(const int16 *)((const char *)g_dirGridOffsets + ringIdx * 2 + (uint16)18 * (uint16)((facingOctant + 2) & 7));
                     }
-                    g_objLocalX = fracX - (gridX << 12) - 0x800;
-                    g_objLocalY = fracY - (gridY << 12) - 0x800;
+                    g_objLocalX = fracX - (ofsX << 12) - 0x800;
+                    g_objLocalY = fracY - (ofsY << 12) - 0x800;
                 }
                 setViewPosition(g_objLocalX, g_objLocalY, g_objLocalZ);
-                cell = process3dg(g_curLod, tileX + gridX, tileY + gridY);
-                if (cell == -1) {
+                tileNum = process3dg(g_curLod, tileX + ofsX, tileY + ofsY);
+                if (tileNum == -1) {
                     goto next_iter;
                 }
-                if (sampleIdx >= 4 || g_detailLevel >= DETAIL_HIGH) {
+                if (ringIdx >= 4 || g_detailLevel >= DETAIL_HIGH) {
                     g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((uint8)g_curLod << 8);
-                    g_curTileEntry = matrix3dt_2[g_curLod][cell];
-                    for (subIdx = 0; subIdx < matrix3dt[g_curLod][cell]; subIdx++) {
+                    g_curTileEntry = matrix3dt_2[g_curLod][tileNum];
+                    for (itemIdx = 0; itemIdx < matrix3dt[g_curLod][tileNum]; itemIdx++) {
                         if (g_curTileEntry->shape & 0x80) {
-                            g_modelStreamPtr = g_world3dData + lookupTileEntry(g_curLod, subIdx, tileX + gridX, tileY + gridY);
+                            g_modelStreamPtr = g_world3dData + lookupTileEntry(g_curLod, itemIdx, tileX + ofsX, tileY + ofsY);
                             if (g_modelStreamPtr == (char FAR *)g_world3dData) {
                                 g_modelStreamPtr = g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f];
                             }
@@ -110,7 +114,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                     }
                 } else {
                     if (g_curLod == 4) {
-                        g_curTileEntry = matrix3dt_2[g_curLod][cell];
+                        g_curTileEntry = matrix3dt_2[g_curLod][tileNum];
                         g_modelStreamPtr = g_world3dData + buf3d3[g_curTileEntry->shape];
                         g_objColorBase = 0x400;
                         projectSceneObject(g_modelStreamPtr, 0, 0, 0,

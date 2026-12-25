@@ -41,10 +41,13 @@ int16 setCommWorldbufPtr();
 
 // ==== seg000:0x0720 ====
 void updateFrame(void) {
-    int16 tmp, unused;
+    int16 unusedM;
     uint16 val;
+    int16 i;
     uint16 screenY;
-    int16 i, objIdx;
+    int16 unitNo, tmp;
+
+    (void)unusedM;
 #ifdef DEBUG
     {
         static int16 sig_was_ok = 1;
@@ -240,38 +243,38 @@ void updateFrame(void) {
             g_simObjects[g_groundUnitCount - i].objType = g_closestThreatIndex;
         }
         for (i = 3; i <= 4; i++) {
-            objIdx = g_groundUnitCount - i;
-            g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_PRESENT;
-            g_simObjects[objIdx].posX = g_mapTargets.targets[g_closestThreatIndex].mapX;
-            g_simObjects[objIdx].posY = g_mapTargets.targets[g_closestThreatIndex].mapY;
+            unitNo = g_groundUnitCount - i;
+            g_simObjects[unitNo].flags.b[0] |= AIRCRAFTF_PRESENT;
+            g_simObjects[unitNo].posX = g_mapTargets.targets[g_closestThreatIndex].mapX;
+            g_simObjects[unitNo].posY = g_mapTargets.targets[g_closestThreatIndex].mapY;
             if ((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) != 0) {
-                g_simObjects[objIdx].posX += g_northSouthSign * 5;
-                g_simObjects[objIdx].posY += (i & 1) * g_northSouthSign * 0x10;
-                g_simObjects[objIdx].alt = 132;
+                g_simObjects[unitNo].posX += g_northSouthSign * 5;
+                g_simObjects[unitNo].posY += (i & 1) * g_northSouthSign * 0x10;
+                g_simObjects[unitNo].alt = 132;
             } else {
-                g_simObjects[objIdx].posX += 10;
-                g_simObjects[objIdx].posY += ((i + g_closestThreatIndex) & 3) * 0x10;
-                g_simObjects[objIdx].alt = 4;
+                g_simObjects[unitNo].posX += 10;
+                g_simObjects[unitNo].posY += ((i + g_closestThreatIndex) & 3) * 0x10;
+                g_simObjects[unitNo].alt = 4;
             }
-            g_simObjects[objIdx].worldX = (int32)g_simObjects[objIdx].posX << 5;
-            g_simObjects[objIdx].worldY = (int32)g_simObjects[objIdx].posY << 5;
-            g_simObjects[objIdx].heading.w = -randomRange(0x4000);
-            g_simObjects[objIdx].spec = g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
+            g_simObjects[unitNo].worldX = (int32)g_simObjects[unitNo].posX << 5;
+            g_simObjects[unitNo].worldY = (int32)g_simObjects[unitNo].posY << 5;
+            g_simObjects[unitNo].heading.w = -randomRange(0x4000);
+            g_simObjects[unitNo].spec = g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
             if (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_NEUTRAL) {
-                g_simObjects[objIdx].spec = 9;
+                g_simObjects[unitNo].spec = 9;
             }
         }
     }
 
     if ((frameTick & 0x7f) == 0) {
         if ((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_AIRSTRIP) == 0) {
-            objIdx = frameTick & 0x80 ? g_groundUnitCount - 1 : g_groundUnitCount - 2;
-            if ((g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PRESENT) == 0) {
-                spawnEnemyAircraft(objIdx, g_closestThreatIndex);
-                g_simObjects[objIdx].flags.w = AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
-                g_simObjects[objIdx].alt = 1000;
-                g_simObjects[objIdx].speed = 250;
-                g_simObjects[objIdx].worldY += g_northSouthSign * 0x3000;
+            unitNo = frameTick & 0x80 ? g_groundUnitCount - 1 : g_groundUnitCount - 2;
+            if ((g_simObjects[unitNo].flags.b[0] & AIRCRAFTF_PRESENT) == 0) {
+                spawnEnemyAircraft(unitNo, g_closestThreatIndex);
+                g_simObjects[unitNo].flags.w = AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
+                g_simObjects[unitNo].alt = 1000;
+                g_simObjects[unitNo].speed = 250;
+                g_simObjects[unitNo].worldY += g_northSouthSign * 0x3000;
             }
         }
         g_unusedEventHist2 = g_unusedEventHist1;
@@ -458,22 +461,21 @@ void dispatchKeyScancode(void) {
 // ==== seg000:0x14fc ====
 void countermeasures(int16 eventType) {
     const char *name;
-    int16 i, slot;
-
-    slot = -1;
+    int16 decoyIdx, i;
+    decoyIdx = -1;
     if ((g_decoyCount[eventType])-- <= 0) {
         g_decoyCount[eventType] = 0;
         hudMessage("Stores exhausted");
     } else {
         for (i = 1; i < 4; i++) {
             if (mapEvents[i].ttl == 0)
-                slot = i;
+                decoyIdx = i;
         }
-        if (slot != -1) {
-            mapEvents[slot].mapX = g_playerMapX;
-            mapEvents[slot].mapY = g_playerMapY;
-            mapEvents[slot].type = eventType;
-            mapEvents[slot].ttl =
+        if (decoyIdx != -1) {
+            mapEvents[decoyIdx].mapX = g_playerMapX;
+            mapEvents[decoyIdx].mapY = g_playerMapY;
+            mapEvents[decoyIdx].type = eventType;
+            mapEvents[decoyIdx].ttl =
                 -(g_difficulty * 3 - 15) * g_frameRateScaling;
             switch (eventType) {
             case DECOY_FLARE:
@@ -509,11 +511,14 @@ void tickMessageTimers(void) {
 }
 
 void updateBulletsAndFire(void) {
+    int16 k, triggerPressed;
     register int16 off;
-    int16 firing, unused, i, mag, slot;
+    int16 bulletIdx, shotVelocity, unused;
 
-    for (i = 0; i < g_bulletTrackCount + 4; i++) {
-        off = i * 12;
+    (void)unused;
+
+    for (k = 0; k < g_bulletTrackCount + 4; k++) {
+        off = k * 12;
         if (*((int16 *)((char *)&bulletTracks[0].posX + off)) != 0) {
             *((int16 *)((char *)&bulletTracks[0].posX + off)) += *((int16 *)((char *)&bulletTracks[0].velX + off));
             *((int16 *)((char *)&bulletTracks[0].posY + off)) += *((int16 *)((char *)&bulletTracks[0].velY + off));
@@ -523,29 +528,29 @@ void updateBulletsAndFire(void) {
     if (!(frameTick & 1)) {
         return;
     }
-    slot = (frameTick >> 1) % g_bulletTrackCount;
-    firing = readAxisInput(0);
-    if (!firing) goto no_fire;
+    bulletIdx = (frameTick >> 1) % g_bulletTrackCount;
+    triggerPressed = readAxisInput(0);
+    if (!triggerPressed) goto no_fire;
     if (g_gunAmmo <= 0) goto no_fire;
     if (g_ejectState != 0) goto no_fire;
     g_gunAmmo = clampRange(g_gunAmmo - 40 / g_frameRateScaling, 0, 1000);
     makeSound(SOUND_GUN, 2);
-    mag = 186 / g_frameRateScaling;
-    *((int16 *)((char *)&bulletTracks[0].velZ + slot * 12)) = sinMul(g_ourPitch, mag) << 5;
-    mag = cosMul(g_ourPitch, mag);
-    *((int16 *)((char *)&bulletTracks[0].velX + slot * 12)) = sinMul(g_ourHead, mag);
-    *((int16 *)((char *)&bulletTracks[0].velY + slot * 12)) = -cosMul(g_ourHead, mag);
-    off = slot * 12;
+    shotVelocity = 186 / g_frameRateScaling;
+    *((int16 *)((char *)&bulletTracks[0].velZ + bulletIdx * 12)) = sinMul(g_ourPitch, shotVelocity) << 5;
+    shotVelocity = cosMul(g_ourPitch, shotVelocity);
+    *((int16 *)((char *)&bulletTracks[0].velX + bulletIdx * 12)) = sinMul(g_ourHead, shotVelocity);
+    *((int16 *)((char *)&bulletTracks[0].velY + bulletIdx * 12)) = -cosMul(g_ourHead, shotVelocity);
+    off = bulletIdx * 12;
     *((int16 *)((char *)&bulletTracks[0].posX + off)) = *((int16 *)((char *)&bulletTracks[0].velX + off)) + g_playerMapX;
     *((int16 *)((char *)&bulletTracks[0].posY + off)) = *((int16 *)((char *)&bulletTracks[0].velY + off)) + g_playerMapY;
     *((int16 *)((char *)&bulletTracks[0].alt + off)) = *((int16 *)((char *)&bulletTracks[0].velZ + off)) + g_playerViewAlt - 2;
     g_gunFiredFlag = 1;
     goto done_fire;
 no_fire:
-    *((int16 *)((char *)&bulletTracks[0].posX + slot * 12)) = 0;
+    *((int16 *)((char *)&bulletTracks[0].posX + bulletIdx * 12)) = 0;
     g_gunFiredFlag = 0;
 done_fire:
-    if (firing) {
+    if (triggerPressed) {
         strcpy(strBuf, "GUN:");
         strcat(strBuf, itoa(g_gunAmmo, g_itoaScratch, 10));
         setTimedMessage(strBuf);
@@ -554,8 +559,7 @@ done_fire:
 
 // ==== seg000:0x1841 ====
 void updateTracerParticles() {
-    int16 i, slot;
-
+    int16 particleIdx, i;
     if (g_smokeSourceIdx != -1) {
         for (i = 0; i < 8; i++) {
             g_particles[i].alt += 10;
@@ -563,12 +567,12 @@ void updateTracerParticles() {
             *(((char *)&g_particles[i].spin) + 1) += 6;
         }
         if (!((char)frameTick & 0x0f)) {
-            slot = (frameTick >> 4) & 7;
-            g_particles[slot].posX = g_mapTargets.targets[g_smokeSourceIdx].mapX;
-            g_particles[slot].posY = g_mapTargets.targets[g_smokeSourceIdx].mapY;
-            g_particles[slot].alt = 0x80;
-            g_particles[slot].spin = randomRange(0x100) << 8;
-            g_smokeParticleSlot = slot;
+            particleIdx = (frameTick >> 4) & 7;
+            g_particles[particleIdx].posX = g_mapTargets.targets[g_smokeSourceIdx].mapX;
+            g_particles[particleIdx].posY = g_mapTargets.targets[g_smokeSourceIdx].mapY;
+            g_particles[particleIdx].alt = 0x80;
+            g_particles[particleIdx].spin = randomRange(0x100) << 8;
+            g_smokeParticleSlot = particleIdx;
         }
     }
 }
@@ -585,7 +589,10 @@ void applyGravityFall() {
 
 // ==== seg000:0x18f6 ====
 void initFrameRandom(void) {
-    int16 seedSum, unused0, unused1, unused2;
+    char unusedB[6];
+    int16 seedSum;
+
+    (void)unusedB;
 
     seedRng();
     clearStatusPanel();

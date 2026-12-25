@@ -34,13 +34,12 @@ int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ);
 
 // ==== seg000:0xc488 ====
 void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
+    int32 eyeX;
     int16 relX;
-    int32 camX;
+    int32 eyeY;
     int16 relY;
-    int32 camY;
+    int32 eyeZ;
     int16 relZ;
-    int32 camDepth;
-
     relX = g_playerMapX - worldX;
     relY = worldY - g_playerMapY;
     relZ = (worldZ - g_playerViewAlt) >> 5;
@@ -51,31 +50,31 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
         relZ -= (int16)((-((int32)(uint16)g_playerViewAlt - (int32)g_camEyeZ)) >> 5);
     }
 
-    camX = rotateVectorComponent(0, relX, relY, relZ);
-    camY = rotateVectorComponent(1, relX, relY, relZ);
-    camDepth = rotateVectorComponent(2, relX, relY, relZ);
+    eyeX = rotateVectorComponent(0, relX, relY, relZ);
+    eyeY = rotateVectorComponent(1, relX, relY, relZ);
+    eyeZ = rotateVectorComponent(2, relX, relY, relZ);
 
-    if (camDepth >= 0) {
+    if (eyeZ >= 0) {
         vtxScratch.vproj.x.lo = -1;
         return;
     }
 
     if (g_halfScaleRender) {
-        camX >>= 1;
-        camY >>= 1;
+        eyeX >>= 1;
+        eyeY >>= 1;
     }
 
-    if (-camDepth < camX || camX < camDepth) {
+    if (-eyeZ < eyeX || eyeX < eyeZ) {
         vtxScratch.vproj.x.lo = -1;
         return;
     }
 
-    vtxScratch.vproj.x.lo = (int16)((camX << 8) / camDepth) + 160;
-    vtxScratch.vproj.y.lo = (int16)((camY << 8) / camDepth);
+    vtxScratch.vproj.x.lo = (int16)((eyeX << 8) / eyeZ) + 160;
+    vtxScratch.vproj.y.lo = (int16)((eyeY << 8) / eyeZ);
     vtxScratch.vproj.y.lo -= vtxScratch.vproj.y.lo >> 1 >> 1;
     vtxScratch.vproj.y.lo += (g_pageFront[8] == 199) ? 100 : 56;
 
-    g_projDepth = (int16)(camDepth >> 3);
+    g_projDepth = (int16)(eyeZ >> 3);
 
     if (vtxScratch.vproj.x.lo < 0 || vtxScratch.vproj.x.lo > 319) {
         g_offscreenProjX = vtxScratch.vproj.x.lo;

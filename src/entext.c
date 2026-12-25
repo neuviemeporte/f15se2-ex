@@ -8,49 +8,51 @@
 #include "entext.h"
 
 void drawWrappedText(int16 *page, char *str, uint16 maxWidth, int16 x, int16 y, int16 lineHeight) {
-    int16 font;
+    int16 fontId;
     char *lineStart;
+    char *strStart;
+    int16 unusedC, charCount;
 #ifdef BUGFIX
-    char *scan;
+    char *scanPos;
 #else
-    uint8 *scan;
+    uint8 *scanPos;
 #endif
-    int16 charCount, d;
-    char *strBegin;
-    int8 running;
-    uint16 pixWidth;
+    uint16 lineWidth;
+    int8 moreText;
     char buf[1000];
 
-    strBegin = str;
+    (void)unusedC;
+
+    strStart = str;
     lineStart = str;
-    scan = str;
-    font = page[6];
+    scanPos = str;
+    fontId = page[6];
     page[5] = y;
-    running = 1;
+    moreText = 1;
     do {
-        if (running == 0) {
+        if (moreText == 0) {
             return;
         }
-        pixWidth = charCount = 0;
-        while (pixWidth < maxWidth && *scan != '\0' && *scan != '\r' && *scan != '\n') {
-            pixWidth += gfx_setFont(*scan++, font);
+        lineWidth = charCount = 0;
+        while (lineWidth < maxWidth && *scanPos != '\0' && *scanPos != '\r' && *scanPos != '\n') {
+            lineWidth += gfx_setFont(*scanPos++, fontId);
             charCount++;
         }
-        if (pixWidth >= maxWidth) {
-            scan--;
+        if (lineWidth >= maxWidth) {
+            scanPos--;
             charCount--;
         }
-        while (*scan != ' ' && *scan != '\0' &&
-               *scan != '\r' && *scan != '\n' && *scan != '-' &&
-               scan > strBegin) {
-            scan--;
+        while (*scanPos != ' ' && *scanPos != '\0' &&
+               *scanPos != '\r' && *scanPos != '\n' && *scanPos != '-' &&
+               scanPos > strStart) {
+            scanPos--;
             charCount--;
         }
-        if (*scan == '-') {
+        if (*scanPos == '-') {
             charCount++;
         }
-        if (*scan == '\0') {
-            running = 0;
+        if (*scanPos == '\0') {
+            moreText = 0;
         }
         if (charCount != 0) {
             memcpy(buf, lineStart, charCount);
@@ -58,11 +60,11 @@ void drawWrappedText(int16 *page, char *str, uint16 maxWidth, int16 x, int16 y, 
             page[4] = x;
             gfx_drawString(page, buf);
             page[5] += lineHeight;
-            if (*scan == '\r') {
+            if (*scanPos == '\r') {
                 page[5] += 2;
             }
         }
-        scan++;
-        lineStart = scan;
+        scanPos++;
+        lineStart = scanPos;
     } while (1);
 }
