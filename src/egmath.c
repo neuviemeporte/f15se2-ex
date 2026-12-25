@@ -264,7 +264,7 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
             if (g_trkScale < 4) {
                 g_trkScale = 4;
             }
-            bearingDelta = ((bearing - g_trkBearing) >> 5) * g_trkScale;
+            bearingDelta = ((int16)(bearing - g_trkBearing) >> 5) * g_trkScale;
             pitchDelta = ((pitch - g_trkPitch) >> 5) * g_trkScale;
             if (abs(bearingDelta) > 0x1000) {
                 return;

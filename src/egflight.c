@@ -625,56 +625,59 @@ void applyRotationDelta(const int16 *matA, const int16 *matB) {
     memcpy(g_orientMatrix, g_matrixScratch, 18);
 }
 
-void computeAttitudeAngles(void) {
-    int16 cosPitch;
+/* Q15 length of the 2D vector (x, y). */
+static int q15Length(int x, int y) {
+    uint32 square = (uint32)(x * x) + (uint32)(y * y);
+    uint32 root = 0, bit;
+    for (bit = 0x8000; bit != 0; bit >>= 1) {
+        if ((root + bit) * (root + bit) <= square) root += bit;
+    }
+    return root > 0x7fff ? 0x7fff : (int)root;
+}
 
-    g_ourPitch = valueToAngle(-g_orientMatrix[5]);
-    cosPitch = cosine(g_ourPitch);
-    if (cosPitch != 0) {
-        /* signedRatio16 returns the DOS 16-bit word pattern; the sign lives in
-         * bit 15, so recover it as int16 before abs (a plain (int) leaves a
-         * negative ratio as a huge positive and garbles the decoded angle). */
-        if (abs(g_orientMatrix[2]) < 0x5a81) {
-            g_ourHead = valueToAngle(abs((int16)signedRatio16(g_orientMatrix[2], cosPitch)));
-        } else {
-            g_ourHead = complementAngle(abs((int16)signedRatio16(g_orientMatrix[8], cosPitch)));
-        }
-        if (g_orientMatrix[2] <= 0 && g_orientMatrix[8] < 0) {
-            (*((char *)&g_ourHead + 1)) += 0x80;
-        }
-        if (g_orientMatrix[2] > 0 && g_orientMatrix[8] < 0) {
-            g_ourHead = 0x8000 - g_ourHead;
-        }
-        if (g_orientMatrix[2] < 0 && g_orientMatrix[8] > 0) {
-            g_ourHead = -g_ourHead;
-        }
-        if (abs(g_orientMatrix[3]) < 0x5a81) {
-            g_ourRoll = valueToAngle(abs((int16)signedRatio16(g_orientMatrix[3], cosPitch)));
-        } else {
-            g_ourRoll = complementAngle(abs((int16)signedRatio16(g_orientMatrix[4], cosPitch)));
-        }
-        if (g_orientMatrix[3] <= 0 && g_orientMatrix[4] < 0) {
-            *((char *)&g_ourRoll + 1) += 0x80;
-        }
-        if (g_orientMatrix[3] > 0 && g_orientMatrix[4] < 0) {
-            g_ourRoll = 0x8000 - g_ourRoll;
-        }
-        if (g_orientMatrix[3] < 0 && g_orientMatrix[4] > 0) {
-            /* Force MSC to emit sub ax, ax; sub ax, g_ourRoll. */
-            g_ourRoll = 0x10000 - g_ourRoll;
-        }
+/* Full-circle angle whose sine and cosine are sinTerm/length and cosTerm/length.
+ * Diverges from the original where it returned the opposite direction: a cosine
+ * of exactly 0 with a negative sine (due west, or rolled -90deg), and a ratio of
+ * exactly 1.0, whose Q15 word 0x8000 reads as negative. */
+static int16 angleFromSinCos(int sinTerm, int cosTerm, int length, int useSine) {
+    int angle;
+    uint16 ratio = signedRatio16(abs(useSine ? sinTerm : cosTerm), length);
+    if (ratio > 0x7fff) ratio = 0x7fff;
+    angle = useSine ? valueToAngle(ratio) : complementAngle(ratio);
+    if (cosTerm < 0) angle = 0x8000 - angle;
+    if (sinTerm < 0) angle = -angle;
+    return (int16)angle;
+}
+
+void computeAttitudeAngles(void) {
+    enum { Q15_SIN_45 = 0x5a81 };
+    const int16 *m = g_orientMatrix;
+
+    if (abs(m[5]) < Q15_SIN_45) {
+        int cosPitch;
+        g_ourPitch = valueToAngle(-m[5]);
+        cosPitch = cosine(g_ourPitch);
+        g_ourHead = angleFromSinCos(m[2], m[8], cosPitch, abs(m[2]) < Q15_SIN_45);
+        g_ourRoll = angleFromSinCos(m[3], m[4], cosPitch, abs(m[3]) < Q15_SIN_45);
     } else {
-        g_ourRoll = 0;
-        g_ourHead = valueToAngle(g_orientMatrix[1]);
-        if (g_orientMatrix[3] <= 0 && g_orientMatrix[4] < 0) {
-            (*((char *)&g_ourHead + 1)) += 0x80;
+        /* Diverges from the original, which divided by a near-zero cosPitch here
+         * and lost or mirrored the attitude around the vertical. The horizontal
+         * part of the nose vector still resolves small tilts, and the roll is
+         * read relative to the chosen heading, so an imprecise heading cancels
+         * out. Exactly vertical, any heading is valid: keep the current one. */
+        int length = q15Length(m[2], m[8]);
+        int sinHead, cosHead, sinRoll, cosRoll;
+        g_ourPitch = complementAngle(length);
+        if (m[5] > 0) g_ourPitch = -g_ourPitch;
+        if (length != 0) {
+            g_ourHead = angleFromSinCos(m[2], m[8], length, abs(m[2]) < abs(m[8]));
         }
-        if (g_orientMatrix[3] > 0 && g_orientMatrix[4] < 0) {
-            g_ourHead = 0x8000 - g_ourHead;
-        }
-        if (g_orientMatrix[3] < 0 && g_orientMatrix[4] > 0) {
-            g_ourHead = -g_ourHead;
-        }
+        sinHead = sine(g_ourHead);
+        cosHead = cosine(g_ourHead);
+        sinRoll = (sinHead * m[7] - cosHead * m[1]) / 0x8000;
+        cosRoll = (cosHead * m[0] - sinHead * m[6]) / 0x8000;
+        length = q15Length(sinRoll, cosRoll);
+        g_ourRoll = length == 0 ? 0 : angleFromSinCos(sinRoll, cosRoll, length, abs(sinRoll) < abs(cosRoll));
     }
     if (g_ourPitch > 0x38e3 && g_ourPitch < 0x4001) {
         g_orientationDirty = 1;
@@ -797,6 +800,58 @@ void computeTrackingCameraAngles(int32 targetX, int32 targetY, int16 targetAlt,
     *pitch = -computeBearing32((int32)targetAlt - viewAlt, range);
 }
 
+int16 followCameraHeading(int16 current, int16 target, int maxStep) {
+    int delta = (int16)(target - current);
+    if (delta > maxStep) delta = maxStep;
+    if (delta < -maxStep) delta = -maxStep;
+    return (int16)(current + delta);
+}
+
+int16 nearestSideHeading(int16 current, int16 aircraftHeading) {
+    int16 side = (int16)(aircraftHeading - 0x4000);
+    if (abs((int16)(side - current)) > 0x4000) side = (int16)(side + 0x8000);
+    return side;
+}
+
+int sideCameraTurnLimit(int maxStep, int16 pitch) {
+    enum { FULL_TURN_PITCH = 0x2000, HOLD_PITCH = 0x2aab };
+    int steepness = abs(pitch);
+    if (steepness <= FULL_TURN_PITCH) return maxStep;
+    if (steepness >= HOLD_PITCH) return 0;
+    return maxStep * (HOLD_PITCH - steepness) / (HOLD_PITCH - FULL_TURN_PITCH);
+}
+
+/* Heading for the chase and side views. The aircraft heading reverses when the
+ * nose passes vertical in a loop; following it directly, as the original did,
+ * throws the camera to the opposite side of the aircraft. The side view keeps
+ * the side it is on, and holds still near vertical, where the heading spins
+ * without the aircraft turning. The chase view swings round. Entering a view
+ * snaps. */
+static ViewMode s_externalCamMode = VIEW_COCKPIT; /* view the followed heading belongs to */
+
+static int16 externalCameraHeading(void) {
+    enum { TURN_PER_SECOND = 0x8000, MAX_FRAME_MS = 100 }; /* 180deg/s, above any flown turn rate */
+    static int16 heading;
+    static uint64 lastNs;
+    uint64 nowNs = timerNowNs();
+    uint64 frameNs = nowNs - lastNs;
+    int side = g_viewMode == VIEW_EXT_SIDE;
+    int turn;
+
+    lastNs = nowNs;
+    if (g_viewMode != s_externalCamMode) {
+        s_externalCamMode = g_viewMode;
+        heading = side ? (int16)(g_ourHead - 0x4000) : g_ourHead;
+    } else {
+        if (frameNs > MAX_FRAME_MS * 1000000ULL) frameNs = MAX_FRAME_MS * 1000000ULL;
+        turn = (int)(frameNs * TURN_PER_SECOND / 1000000000ULL);
+        heading = side ? followCameraHeading(heading, nearestSideHeading(heading, g_ourHead),
+                                             sideCameraTurnLimit(turn, g_ourPitch))
+                       : followCameraHeading(heading, g_ourHead, turn);
+    }
+    return heading;
+}
+
 // something to do with view switching?
 void renderFrame() {
     int16 camDist, savedCamDist, camOffset, tmp;
@@ -807,6 +862,7 @@ void renderFrame() {
     g_camEyeFracX = g_camEyeFracY = g_camEyeFracZ = 0;
     g_viewTargetAlt = g_viewZ;
     camDist = g_externalCamDist = clampRange(g_externalCamDist, 2, 8);
+    if (g_viewMode != s_externalCamMode) s_externalCamMode = VIEW_COCKPIT;
     switch (g_viewMode) {
     case VIEW_COCKPIT:
     case VIEW_FORWARD:
@@ -855,13 +911,13 @@ void renderFrame() {
         break;
     }
     case VIEW_EXT_SIDE:
-        g_viewHeading = g_ourHead - 0x4000;
+        g_viewHeading = externalCameraHeading();
         g_viewPitch = 0;
         g_viewRoll = 0;
         /* Q8 eye: a whole-fine-unit eye position lurches visibly at close cam
          * distance as the offset rotates with the (smoothly interpolated) heading. */
-        g_camEyeX = eyeFromQ8(sinMulQ8(g_ourHead + 0x4000, 0x18 << camDist) + ((long)g_ViewX << 8), &g_camEyeFracX);
-        g_camEyeY = eyeFromQ8(cosMulQ8(g_ourHead + 0x4000, 0x18 << camDist) + ((long)g_ViewY << 8), &g_camEyeFracY);
+        g_camEyeX = eyeFromQ8(sinMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_ViewX << 8), &g_camEyeFracX);
+        g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_ViewY << 8), &g_camEyeFracY);
         break;
     case VIEW_EXT_UNUSED:
         g_viewHeading = 0x8000;
@@ -870,11 +926,11 @@ void renderFrame() {
         g_camEyeY = (0x18 << camDist) + g_ViewY;
         break;
     case VIEW_EXT_FOLLOW:
-        g_viewHeading = g_ourHead;
+        g_viewHeading = externalCameraHeading();
         g_viewPitch = 0;
         g_viewRoll = 0;
-        g_camEyeX = eyeFromQ8(sinMulQ8(g_ourHead + 0x8000, 0x18 << camDist) + ((long)g_ViewX << 8), &g_camEyeFracX);
-        g_camEyeY = eyeFromQ8(cosMulQ8(g_ourHead + 0x8000, 0x18 << camDist) + ((long)g_ViewY << 8), &g_camEyeFracY);
+        g_camEyeX = eyeFromQ8(sinMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_ViewX << 8), &g_camEyeFracX);
+        g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_ViewY << 8), &g_camEyeFracY);
         g_camEyeZ = (4 << camDist) + g_viewZ;
         break;
     case VIEW_EXT_TARGET:

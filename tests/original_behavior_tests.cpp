@@ -56,7 +56,6 @@ enum OriginalMathConstant : int {
     kRotationDirtyPeriod = 8,
     kAttitudeWideComponent = 0x6000,
     kAttitudeNarrowComponent = 0x0400,
-    kAttitudePitchQuarterTurnInput = -32767,
 };
 
 void require(bool condition, const char *message) {
@@ -64,6 +63,21 @@ void require(bool condition, const char *message) {
         std::cerr << "failed: " << message << '\n';
         std::exit(1);
     }
+}
+
+// Largest matrix-entry change after decoding a pose to angles and rebuilding it.
+int attitudeDecodeError(int head, int pitch, int roll) {
+    int16 pose[9], rebuilt[9];
+    buildRotationMatrixFar(pose, head, pitch, roll);
+    std::memcpy(g_orientMatrix, pose, sizeof(pose));
+    computeAttitudeAngles();
+    buildRotationMatrixFar(rebuilt, g_ourHead, g_ourPitch, g_ourRoll);
+    int worst = 0;
+    for (int i = 0; i < 9; ++i) {
+        const int diff = std::abs(pose[i] - rebuilt[i]);
+        if (diff > worst) worst = diff;
+    }
+    return worst;
 }
 
 int sar32(int32 value, int count) {
@@ -355,16 +369,6 @@ int main() {
             "computeAttitudeAngles preserves original negative/positive quadrant folding");
 
     std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[1] = kAttitudeNarrowComponent;
-    g_orientMatrix[3] = kAttitudeNarrowComponent;
-    g_orientMatrix[4] = -kAttitudeNarrowComponent;
-    g_orientMatrix[5] = kAttitudePitchQuarterTurnInput;
-    computeAttitudeAngles();
-    require(g_ourRoll == 0 &&
-                g_ourHead == 0x8000 - valueToAngle(kAttitudeNarrowComponent),
-            "computeAttitudeAngles preserves original vertical-pitch heading quadrant fallback");
-
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
     g_orientMatrix[2] = 0;
     g_orientMatrix[3] = 0;
     g_orientMatrix[4] = -kAttitudeNarrowComponent;
@@ -374,26 +378,6 @@ int main() {
     require(static_cast<uint16>(g_ourHead) == kAngleHalfTurn &&
                 static_cast<uint16>(g_ourRoll) == kAngleHalfTurn,
             "computeAttitudeAngles preserves original high-byte quadrant add for zero/negative axes");
-
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[1] = kAttitudeNarrowComponent;
-    g_orientMatrix[3] = 0;
-    g_orientMatrix[4] = -kAttitudeNarrowComponent;
-    g_orientMatrix[5] = kAttitudePitchQuarterTurnInput;
-    computeAttitudeAngles();
-    require(static_cast<uint16>(g_ourHead) ==
-                static_cast<uint16>(valueToAngle(kAttitudeNarrowComponent) + kAngleHalfTurn),
-            "computeAttitudeAngles preserves original vertical-pitch high-byte quadrant add");
-
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[1] = kAttitudeNarrowComponent;
-    g_orientMatrix[3] = -kAttitudeNarrowComponent;
-    g_orientMatrix[4] = kAttitudeNarrowComponent;
-    g_orientMatrix[5] = kAttitudePitchQuarterTurnInput;
-    computeAttitudeAngles();
-    require(static_cast<uint16>(g_ourHead) ==
-                static_cast<uint16>(-valueToAngle(kAttitudeNarrowComponent)),
-            "computeAttitudeAngles preserves original vertical-pitch negative heading fallback");
 
     std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
     g_orientMatrix[5] = kQ15Identity; /* +1.0 sine input maps pitch to the -90 degree dirty band. */
@@ -410,6 +394,30 @@ int main() {
     require(g_ourRoll == 0 && g_orientationDirty == 1,
             "computeAttitudeAngles preserves original roll-was-nonzero dirty guard");
     g_rollWasNonzero = 0;
+
+    // --- attitude decode never changes the orientation ----------------------
+    // Diverges from the original, which flipped or mirrored some of these poses:
+    // due west, rolled -90deg, exact unit ratios and anything near vertical. The
+    // angles may differ from the input (vertical has no unique heading), but must
+    // rebuild the same matrix. 160 is about 0.3deg.
+    for (int head = 0; head < 0x10000; head += 0x400) {
+        for (int pitch = -0x4000; pitch <= 0x4000; pitch += 0x40) {
+            for (int roll = 0; roll < 0x10000; roll += 0x800) {
+                require(attitudeDecodeError(head, pitch, roll) < 160,
+                        "computeAttitudeAngles keeps the orientation it decodes");
+            }
+        }
+    }
+
+    // Matrix entries that round past +-1.0 must not wrap to the opposite sign.
+    for (int angle = 0; angle < 0x10000; angle += 0x10) {
+        int16 turn[9], back[9], product[9];
+        buildRotationMatrixFar(turn, 0, 0, angle);
+        buildRotationMatrixFar(back, 0, 0, -angle);
+        multiplyMatrix3x3Far(turn, back, product);
+        require(product[0] > 32700 && product[4] > 32700 && product[8] > 32700,
+                "a rotation and its inverse cancel without an axis flipping");
+    }
 
     // --- applyRotationDelta matrix product + periodic dirty flag ------------
     int16 identityA[9] = {};

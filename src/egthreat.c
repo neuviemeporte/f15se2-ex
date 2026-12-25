@@ -274,8 +274,8 @@ void updateObjects(void) {
                             if (!(g_planeTable.planes[tgtIdx].flags & 0x400)) {
                                 candBearing = computeBearing(g_planeTable.planes[tgtIdx].mapX - g_simObjects[objIdx].posX,
                                                              g_simObjects[objIdx].posY - g_planeTable.planes[tgtIdx].mapY);
-                                if (abs(viewBearing - candBearing) < best) {
-                                    best = abs(viewBearing - candBearing);
+                                if (abs((int16)(viewBearing - candBearing)) < best) {
+                                    best = abs((int16)(viewBearing - candBearing));
                                     g_simObjects[objIdx].objType = tgtIdx;
                                     if (-(g_missionStatus * 0x1000 - 0x4000) > best) break;
                                 }
@@ -336,7 +336,7 @@ void updateObjects(void) {
                     g_activeThreatCount++;
                     if ((uint16)range >= 0x400) goto after_missile_table;
                     if (frameTick & 3) goto after_missile_table;
-                    if (abs(g_simObjects[objIdx].heading.w - bearing) >= 0x800) goto after_missile_table;
+                    if (abs((int16)(g_simObjects[objIdx].heading.w - bearing)) >= 0x800) goto after_missile_table;
                     if (abs(g_simObjects[objIdx].pitch - pitchCmd) >= 0x800) goto after_missile_table;
 
                     trackSlot = ((frameTick >> 2) & 3) + g_bulletTrackCount;

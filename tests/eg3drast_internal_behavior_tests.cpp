@@ -324,8 +324,9 @@ int main() {
             "local sine/cosine table helper matches cardinal angles");
     require(q15hi(kIdentityQ15, kIdentityQ15) == kQ15ZeroAngleProduct,
             "q15hi keeps the high word of the doubled Q15 product");
-    require(q15sum(kIdentityQ15, kIdentityQ15, kIdentityQ15, kIdentityQ15, 0) == -4,
-            "q15sum keeps DOS high-word wraparound for product sums");
+    require(q15sum(kIdentityQ15, kIdentityQ15, kIdentityQ15, kIdentityQ15, 0) == kIdentityQ15 &&
+                q15sum(-kIdentityQ15, kIdentityQ15, kIdentityQ15, kIdentityQ15, 1) == -kIdentityQ15,
+            "q15sum limits product sums to +-1.0 instead of flipping their sign");
 
     std::memset(matrixR, 0, sizeof(matrixR));
     require(buildRotationMatrixFar(matrixR, 0, 0, 0) == 0 &&

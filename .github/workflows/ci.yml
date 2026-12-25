@@ -56,6 +56,37 @@ jobs:
       - name: Test
         run: ${{ matrix.test }}
 
+  sanitizers:
+    name: Sanitizers (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
+            libxrandr-dev libxss-dev libxtst-dev \
+            libwayland-dev wayland-protocols \
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
+
+      - name: Configure CMake (sanitizers)
+        run: cmake -S . -B build -DASAN=ON -DUBSAN=ON
+
+      - name: Build
+        run: cmake --build build -j$(nproc)
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+        env:
+          # The game keeps its buffers until exit, so leak reports are noise.
+          ASAN_OPTIONS: detect_leaks=0
+          # UBSan only prints by default; make findings fail the test.
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
   coverage:
     name: Coverage
     runs-on: ubuntu-latest

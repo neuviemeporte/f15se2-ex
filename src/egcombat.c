@@ -62,7 +62,7 @@ void fireAirThreat(int16 objIdx) {
             if (g_missionStatus * 2 >= g_enemyThreatCount &&
                 g_projectiles[slot].ttl == 0 &&
                 acqRange > 8 &&
-                abs(bearing - g_simObjects[objIdx].heading.w) < 0x1800) {
+                abs16Compat((int16)(bearing - g_simObjects[objIdx].heading.w)) < 0x1800) {
 
                 idx = g_simObjects[objIdx].weaponType;
 
@@ -280,7 +280,7 @@ void updateThreatTargeting(void) {
             }
 
             if (locked != 0 && slot < 8 &&
-                abs(g_acqAimY - g_projectiles[slot].worldX) < 0x1000 && mapEvents[0].ttl == 0) {
+                abs16Compat((int16)(g_acqAimY - g_projectiles[slot].worldX)) < 0x1000 && mapEvents[0].ttl == 0) {
                 if (mode <= 0 && (frameTick & 2))
                     switchIndicatorColor(1, 0xc);
                 if (mode != 0 && !(frameTick & 2))

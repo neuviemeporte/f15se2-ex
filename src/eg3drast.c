@@ -231,16 +231,22 @@ static int16 q15hi(int a, int b) {
     return HI16(p);
 }
 
-/* HI16 of the sum/difference of two doubled Q15 products (the matrix-builder's
- * `ADD/ADC` or `SUB/SBB` accumulate-then-take-high-word sequences). */
+/* High word of a doubled Q15 product sum, limited to +-1.0. Diverges from the
+ * original, where a rotation-matrix entry that rounded just past 1.0 wrapped to
+ * the opposite sign and flipped that axis. */
+static int16 q15Saturate(long sum) {
+    long v = sum >> 15;
+    if (v > 0x7fff) return 0x7fff;
+    if (v < -0x7fff) return -0x7fff;
+    return (int16)v;
+}
+
+/* Sum/difference of two Q15 products (the matrix-builder's `ADD/ADC` or
+ * `SUB/SBB` sequences). */
 static int16 q15sum(int a, int b, int c, int d, int sub) {
-    long t, u, r;
-    t = imul16(a, b);
-    t <<= 1;
-    u = imul16(c, d);
-    u <<= 1;
-    r = sub ? (t - u) : (t + u);
-    return HI16(r);
+    long t = imul16(a, b);
+    long u = imul16(c, d);
+    return q15Saturate(sub ? (t - u) : (t + u));
 }
 
 /* ===================================================================== */
@@ -1837,8 +1843,9 @@ static void multiplyMatrix3x3(const int16 *A, const int16 *B, int16 *R) {
     int row, col;
     for (row = 0; row < 3; row++) {
         for (col = 0; col < 3; col++) {
-            long acc = (imul16(A[row * 3 + 0], B[0 * 3 + col]) << 1) + (imul16(A[row * 3 + 1], B[1 * 3 + col]) << 1) + (imul16(A[row * 3 + 2], B[2 * 3 + col]) << 1);
-            R[row * 3 + col] = HI16(acc);
+            R[row * 3 + col] = q15Saturate(imul16(A[row * 3 + 0], B[0 * 3 + col]) +
+                                           imul16(A[row * 3 + 1], B[1 * 3 + col]) +
+                                           imul16(A[row * 3 + 2], B[2 * 3 + col]));
         }
     }
 }

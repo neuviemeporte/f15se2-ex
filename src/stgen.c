@@ -53,6 +53,7 @@ restart_40a8:
         attempt = attempt + 1;
         if (999 < attempt) goto counterMore1k;
         do {
+            /* Not every preset site has a target in the terrain data; draw again if it's missing. */
             if (missionPick != -1) {
                 randIdx = randMul(targetCoordsCount[missionPick]);
                 targets[0].targetIdx = findOrPlaceItem(targetCoordsXPtrs[missionPick][randIdx],
@@ -83,7 +84,8 @@ restart_40a8:
                     targets[1].targetIdx = findOrPlaceItem(randIdx, randY, 2);
                 } while ((targets[1].targetIdx == -1) || ((missionPick == 0 && (worldObjects[targets[1].targetIdx].unitType == 0))));
             }
-        } while ((targets[0].targetIdx == targets[1].targetIdx) || (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) > 200);
+        } while (targets[0].targetIdx == -1 || targets[1].targetIdx == -1 ||
+                 (targets[0].targetIdx == targets[1].targetIdx) || (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) > 200);
     } while ((gameData->theater != THEATER_DS) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
     for (slot = 0; slot < 2; slot++) {
         baseDist[slot] = 0x7fff;
@@ -223,8 +225,8 @@ counterMore1k:
                 waypointIdx = randMul(worldObjectCount) + 1;
                 if ((worldObjects[waypointIdx].targetFlags & 0x400) == 0) {
                     bearing = calcBearing(worldObjects[waypointIdx].x_coord - flightUnits[idx].x, flightUnits[idx].y - worldObjects[waypointIdx].y_coord);
-                    if (abs(baseBearing - bearing) < maxRange) {
-                        maxRange = abs(baseBearing - bearing);
+                    if (abs((int16)(baseBearing - bearing)) < maxRange) {
+                        maxRange = abs((int16)(baseBearing - bearing));
                         flightUnits[idx].waypointIdx = waypointIdx;
                         break;
                     }
