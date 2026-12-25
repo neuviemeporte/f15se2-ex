@@ -17,17 +17,13 @@
 #include "egtypes.h"
 #include "egcode.h"
 #include "egdata.h"
+#include "egflight.h"
+#include "egframe.h"
+#include "egtacmap.h"
 #include "inttype.h"
 #include "pointers.h"
 #include "slot.h"
 #include <dos.h>
-
-/* per-frame work reconstructed in their own TUs (egflight/egtacmap/egframe),
- * not surfaced in a header; declared here for the game loop below. */
-void renderFrame(void);
-void renderHudFrame(int16 unused);
-void stepFlightModel(void);
-void updateFrame(void);
 
 /* gameMainLoop / runGameLoop (egcode.asm). Each iteration composites a frame
  * into the back buffer (renderFrame = 3D world, renderHudFrame = tac map / 2D

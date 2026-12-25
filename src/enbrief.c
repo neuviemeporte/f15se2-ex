@@ -612,8 +612,6 @@ int16 drawEventSprite(int16 recordIdx) {
     }
 }
 
-void waitForKeyOrJoy(void);
-
 void animateFlightPath(int16 *gfxPage) {
     char numBuf[22];
     int16 pad;

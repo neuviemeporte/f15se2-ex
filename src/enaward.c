@@ -9,7 +9,6 @@
 #include "shared/common.h"
 
 /* Private helpers for this translation unit. */
-int16 dos_free(int16 segment);
 void loadPicFromFile(const char *name, uint16 segment);
 void loadPicFromFileAt(const char *name, uint16 segment, int16 off, int16 whence);
 

@@ -95,7 +95,7 @@ restart_40a8:
         baseDist[slot] = 0x7fff;
         for (idx = worldObjectCount; idx < readItemSize; idx++) {
             if (((worldObjects[idx].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0) && ((worldObjects[idx].targetFlags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0) && ((worldObjects[idx].targetFlags & TARGETF_AIRSTRIP) == 0)) {
-                // placed in var_1C in IDA, but this looks like an array, sort out stack layout later
+                // the original keeps this value at bp-0x1c; it looks like part of the array, sort out stack layout later
                 baseDist[2] = clampValue(itemDistance(targets[slot].targetIdx, idx) + ((worldObjects[idx].targetFlags & TARGETF_NEUTRAL) != 0 ? randMul(100) * 0x40 + 0xc80 : 0), 0, 0x7fff);
                 if ((baseDist[2] < 0x7000) && (randMul(0x500) + baseDist[2] < baseDist[slot])) {
                     targets[slot].baseIdx = idx;
@@ -185,17 +185,8 @@ restart_40a8:
     targets[0].distance = missionDistAccum >> 4;
 counterMore1k:
     baseXPrecise = (uint32)(worldObjects[targets[0].baseIdx].x_coord) << WORLD_COORD_SHIFT;
-    /*
-    Assigns the following values to made-up stack variables:
-    var_34 = (int32)((word_1C830 & 0x200) ? 0 : 0x708);
-    var_30 = 0x8000 - (int32)word_1C82C;
-    example step-through values:
-    1) DX:AX = 0:0708 (1800)
-       BX:CX = 0:42c0 (17088)
-    2) BX:CX = 0:3d40 (15680 = 32768 - 17088)
-    6) DX:AX = 7:a800 (501760 = 15680 << 5)
-    7) DX:AX = 7:a0f8 (499960 = 501760 - 1800)
-    */
+    /* Flip y, scale it up, and subtract 1800 unless the base is a carrier.
+     * Example: y_coord 17088 -> 32768 - 17088 = 15680 -> 15680 << 5 = 501760 -> 501760 - 1800 = 499960 */
     baseYPrecise = ((0x8000 - (int32)(worldObjects[targets[0].baseIdx].y_coord)) << WORLD_COORD_SHIFT) - (int32)((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) ? 0 : 0x708);
     missionTargetX = worldObjects[targets[0].targetIdx].x_coord;
     missionTargetY = worldObjects[targets[0].targetIdx].y_coord;

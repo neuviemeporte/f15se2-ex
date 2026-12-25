@@ -140,11 +140,11 @@ void runGameSession() {
     audio_shutdown();
 }
 
-// ==== seg000:0x0294 routine_6 ====
+// ==== seg000:0x0294 ====
 void doNothing3() {
 }
 
-// ==== seg000:0x0297 routine_5 ====
+// ==== seg000:0x0297 ====
 void doNothing4() {
 }
 

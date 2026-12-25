@@ -177,6 +177,8 @@ void updateThreatTargeting(void) {
 
             if (slot < 8) {
                 slot = slot; /* needed to match */
+                // BUGFIX: the original leaves out the last argument, so whether the missile is plotted as
+                // one pixel or as a 2x2 block depends on what happens to be on the stack.
 #ifdef BUGFIX
                 plotMapObject(g_projectiles[slot].mapX, g_projectiles[slot].mapY, g_projectiles[slot].targetLock, 0);
 #else
@@ -448,6 +450,7 @@ void updateThreatTargeting(void) {
                 g_projectiles[slot].targetLock =
                     readMapPixelColor(g_projectiles[slot].mapX, g_projectiles[slot].mapY);
                 if (frameTick & 1)
+                    // BUGFIX: the last argument is missing here too, see above.
 #ifdef BUGFIX
                     plotMapObject(g_projectiles[slot].mapX, g_projectiles[slot].mapY, 0xe, 0);
 #else
@@ -612,7 +615,6 @@ int16 markTargetReached(int16 targetIdx) {
     return 1;
 }
 
-extern int16 randomRange(int16);
 void bombTarget(void) {
     int16 hit;
     if (!(g_playerPlaneFlags & PLAYERF_TRAINING) && g_autopilotEngaged != -1) {

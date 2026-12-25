@@ -93,7 +93,6 @@ void showPic640(const char *filename) {
     closeFileWrapper(fileHandle);
 }
 
-/* ---- merged from stmissn.c ---- */
 void missionSelect() {
     int16 index, count;
     gfx_setDac(1);
@@ -372,9 +371,9 @@ int16 pollMenuInput() {
     }
     while ((misc_checkKeyBuf() != 0 && joy0 == 0 && joy1 == 0 && joyAxes[0] >= JOY_DEADZONE_LO && joyAxes[0] <= JOY_DEADZONE_HI && joyAxes[1] >= JOY_DEADZONE_LO && joyAxes[1] <= JOY_DEADZONE_HI) || repeatHold == 1) {
         // XXX: case study for instruction skipping in mzdiff, change above while condition to true and uncomment, run mzdiff with refskip 1 tgtskip 2 to repro
-        // if ((((((misc_checkKeyBuf() == 0) || (var_2 != 0)) || (var_4 != 0)) ||
-        //     ((joyAxes[0] < 0x4e || (joyAxes[0] > 0xb2)))) ||
-        //     ((joyAxes[1] < 0x4e || (joyAxes[1] > 0xb2)))) && (var_6 != 1)) break;
+        // if ((((((misc_checkKeyBuf() == 0) || (joy0 != 0)) || (joy1 != 0)) ||
+        //     ((joyAxes[0] < JOY_DEADZONE_LO || (joyAxes[0] > JOY_DEADZONE_HI)))) ||
+        //     ((joyAxes[1] < JOY_DEADZONE_LO || (joyAxes[1] > JOY_DEADZONE_HI)))) && (repeatHold != 1)) break;
         if ((joyRepeatFlag == 1) && (15 < timerCounter)) { // 113f
             repeatHold = 0;
             joyRepeatFlag = 0;

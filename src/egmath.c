@@ -37,7 +37,7 @@ void load15Flt3d3() {
     fread(&bytesLeft, 2, 1, fileHandle);
     segread(&segs);
     dest = g_aircraftModels;
-    Log(("load15Flt3d3: DS=%04x var_10=%04x:%04x", segs.ds, FP_SEG(dest), FP_OFF(dest)));
+    Log(("load15Flt3d3: DS=%04x dest=%04x:%04x", segs.ds, FP_SEG(dest), FP_OFF(dest)));
     while (bytesLeft > 0) {
         chunkSize = bytesLeft <= 0x800 ? bytesLeft : 0x800;
         fread(flt15_buf2, 1, chunkSize, fileHandle);
@@ -207,7 +207,7 @@ int16 shapeDataOffset(int16 shapeId) {
     return (int16)(&g_aircraftModels[((int16 *)flt15_buf1)[shapeId]] - g_world3dData);
 }
 
-// ==== seg000:0xcf64 clamp ====
+// ==== seg000:0xcf64 ====
 int16 clampRange(int16 value, int16 minVal, int16 maxVal) { /* Original: rng(x,a,b). Clamp value, preserving the <= -0x4000 wrap-to-max case. */
     enum { RNG_WRAP_FLOOR = -0x4000 };
     /* Unlike a plain clamp, very negative wrapped angles select the high end. */

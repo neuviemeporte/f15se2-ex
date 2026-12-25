@@ -25,14 +25,12 @@
 #include <string.h>
 
 /* Private helpers for this translation unit. */
-void stepFlightModel();
 void applyRotationDelta(const int16 *matA, const int16 *matB);
 void computeAttitudeAngles(void);
 void rebuildOrientation();
 uint16 signedRatio16(int16, int16);
 int16 valueToAngle(int16 value);
 int16 complementAngle(int16 value);
-void renderFrame();
 void drawVectorShape(const int16 *shapeData);
 void waitForKeyPress(void);
 
@@ -42,20 +40,20 @@ void stepFlightModel(void) {
     // Dummies fill gaps to achieve sub sp, 0x3E (31 word slots)
     int16 p;                                // dummy:  bp-0x02 (bucket 0)
     int16 a, q;                             // dummies: bp-0x04, bp-0x06 (bucket 1)
-    int16 prevAlt, aa, r;                   // var_C=prevAlt at bp-0x0c, dummies at bp-0x0a,bp-0x08 (bucket 2)
-    int16 ab, tgtIdx, bearing;              // dummy=ab at bp-0x12, var_10=tgtIdx at bp-0x10, var_E=bearing at bp-0x0e (bucket 3)
-    int16 yaw, yawAngle, tmpVal;            // var_18=yaw at bp-0x18, var_16=yawAngle at bp-0x16, var_14=tmpVal at bp-0x14 (bucket 4)
-    int16 ad, u, targetVel;                 // dummies at bp-0x1e,bp-0x1c, var_1A=targetVel at bp-0x1a (bucket 5)
-    int16 turbulence, horizVel, pitchAngle; // var_24=turbulence at bp-0x24, var_22=horizVel at bp-0x22, var_20=pitchAngle at bp-0x20 (bucket 6)
-    int16 rollAngle, w;                     // var_28=rollAngle at bp-0x28, dummy=w at bp-0x26 (bucket 7)
-    int16 headingErr, dx;                   // var_2C=headingErr at bp-0x2c, var_2A=dx at bp-0x2a (bucket 8)
+    int16 prevAlt, aa, r;                   // prevAlt at bp-0x0c, dummies at bp-0x0a,bp-0x08 (bucket 2)
+    int16 ab, tgtIdx, bearing;              // dummy=ab at bp-0x12, tgtIdx at bp-0x10, bearing at bp-0x0e (bucket 3)
+    int16 yaw, yawAngle, tmpVal;            // yaw at bp-0x18, yawAngle at bp-0x16, tmpVal at bp-0x14 (bucket 4)
+    int16 ad, u, targetVel;                 // dummies at bp-0x1e,bp-0x1c, targetVel at bp-0x1a (bucket 5)
+    int16 turbulence, horizVel, pitchAngle; // turbulence at bp-0x24, horizVel at bp-0x22, pitchAngle at bp-0x20 (bucket 6)
+    int16 rollAngle, w;                     // rollAngle at bp-0x28, dummy=w at bp-0x26 (bucket 7)
+    int16 headingErr, dx;                   // headingErr at bp-0x2c, dx at bp-0x2a (bucket 8)
     int16 i, y;                             // dummies: bp-0x2e, bp-0x30 (bucket 9)
-    int16 dy, speedCalc;                    // var_34=dy at bp-0x34, var_32=speedCalc at bp-0x32 (bucket 10)
+    int16 dy, speedCalc;                    // dy at bp-0x34, speedCalc at bp-0x32 (bucket 10)
     int16 k;                                // dummy:  bp-0x36 (bucket 11)
-    int16 idx;                              // var_38: bp-0x38 (bucket 12)
+    int16 idx;                              // bp-0x38 (bucket 12)
     int16 m;                                // dummy:  bp-0x3a (bucket 13)
-    int16 knotsScale;                       // var_3C: bp-0x3c (bucket 14)
-    int16 nsSign;                           // var_3E: bp-0x3e (bucket 15)
+    int16 knotsScale;                       // bp-0x3c (bucket 14)
+    int16 nsSign;                           // bp-0x3e (bucket 15)
 
     if (g_initPhase == 0) {
         // (MSC stores chained assignments right-to-left:

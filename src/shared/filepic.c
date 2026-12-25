@@ -6,7 +6,6 @@
 #include "common.h"
 #include "../log.h"
 
-int16 openFile(const char *name, int16 mode);
 void fileClose(int16 handle);
 void decodePic(int16 handle, int16 segment);
 

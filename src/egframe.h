@@ -3,6 +3,7 @@
 /* public interface of egframe.c */
 #include "inttype.h"
 
+void updateFrame(void);
 void countermeasures(int16 eventType);
 void resetSimObjectLocks();
 void initWeaponLoadout(void);

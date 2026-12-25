@@ -6,6 +6,7 @@
 
 void decodePic(int16 handle, int16 segment);
 uint16 dos_alloc(int16 size);
+int16 dos_free(int16 segment);
 void dos_printstring(const char *str);
 int16 createFile(const char *name, int16 mode);
 int16 readFileAt(int16 handle, int16 a, int16 b, int16 c);

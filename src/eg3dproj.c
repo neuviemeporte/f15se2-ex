@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Private helpers for this translation unit. */
+/* From egseg1.asm. Declaring it in egcode.h changes the order of uninitialised variables. */
 int16 FAR transformAndCullObjectFar(int16, int16, int16);
 
 void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, int32 worldZ) {

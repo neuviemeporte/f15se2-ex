@@ -26,9 +26,8 @@
 
 /* Private helpers for this translation unit. */
 void drawStringCentered(int16 *, const char *, int16, int16, int16);
-void renderHudFrame();
-int16 mapXToScreen();
-int16 mapYToScreen();
+int16 mapXToScreen(int16 mapX);
+int16 mapYToScreen(int16 mapY);
 void drawMapLine(int16 x1, int16 y1, int16 x2, int16 y2);
 void drawColorPoint(int16, int16, int16);
 void drawPanelText(int16, const char *, int16);
@@ -155,7 +154,7 @@ void renderHudFrame(int16 unused) {
     }
 }
 
-// ==== seg000:0x94d0 routine_189 ====
+// ==== seg000:0x94d0 ====
 void setActivePanel(int16 panelId) {
     int16 p, a, b, c, d, e, f, g, h, i;
     if (g_hudVisible == 0) {
@@ -330,9 +329,6 @@ int16 objectToScreen(int16 mapX, int16 mapY, int16 *outScreenX, int16 *outScreen
 }
 
 // ==== seg000:0x9a4d ====
-extern int16 mapXToScreen(int16);
-extern int16 mapYToScreen(int16);
-
 int16 readMapPixelColor(int16 mapX, int16 mapY) {
     int16 screenX, screenY, color;
     if (g_mapMode != MAPMODE_MAP) return 0;

@@ -27,7 +27,6 @@
 #include <string.h>
 
 /* Private helpers for this translation unit. */
-void updateFrame(void);
 void dispatchKeyScancode();
 void tickMessageTimers();
 void updateBulletsAndFire();
@@ -627,7 +626,7 @@ void initWeaponLoadout() {
     UpdateThrottleState();
 }
 
-// ==== seg000:0x1a18 routine_131 ====
+// ==== seg000:0x1a18 ====
 void drawWeaponAmmo() {
     int16 x, i;
 
@@ -656,7 +655,7 @@ void drawWeaponSelectMarker(int16 weaponIdx) {
     g_weaponMarkerSel = weaponIdx;
 }
 
-// ==== seg000:0x1b37 routine_148 ====
+// ==== seg000:0x1b37 ====
 void finalizeMission(int16 outcome) {
     LogInfo(("DEATH/END finalizeMission: outcome=%d, g_ejectState=%d, tick=%d", outcome, g_ejectState, frameTick));
     if (g_ejectState != 0 && outcome != 0) {
@@ -693,7 +692,7 @@ void scheduleTimedEvent(ViewMode viewMode, int16 delay) {
     g_directorEventDeadline = delay * g_frameRateScaling + frameTick;
 }
 
-// ==== seg000:0x1c21 routine_180 ====
+// ==== seg000:0x1c21 ====
 void generateRandomRadioMessage(void) {
     int16 idx;
 

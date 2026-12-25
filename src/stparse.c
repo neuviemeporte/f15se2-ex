@@ -63,7 +63,6 @@ void parseTerrain(char *filename) {
     }
 }
 
-/* ---- merged from stgrid.c ---- */
 void parseGrid() {
     int16 idx;
     replaceExtension(regnPlhPtr, ".3dG");

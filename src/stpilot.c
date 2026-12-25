@@ -139,7 +139,6 @@ void printPilot(int16 pilotIdx) {
     } while (++medalIdx < 7);
 }
 
-/* ---- merged from stpinp.c ---- */
 void processPilotInput() {
     int16 prevIdx, xPos, shiftIdx, yPos;
     pilotSelectFlag = 1;
@@ -205,7 +204,6 @@ void blinkPilot() {
 }
 
 void gameDataToPilot(struct Pilot *pilot) {
-    // uint16 var_4;
     int16 charIdx;
     for (charIdx = 0; (pilot->name[charIdx] = gameData->pilotName[charIdx]); charIdx++) {
     }
@@ -293,7 +291,7 @@ void pilotNameInput(int16 *page, int16 a, int16 b, int16 c, struct Pilot *pilot)
         if ((keyCode & 0xff) != 0) {
             keyCode &= 0xff;
         }
-        Log(("pilotNameInput(): after sub_125e4, keyCode = 0x%x", keyCode));
+        Log(("pilotNameInput(): after readInputKey, keyCode = 0x%x", keyCode));
         if (keyCode == KEYCODE_ENTER) {
             screenBuf[3] = 0;
             clearRect(page, 15, 192, 303, 197);
@@ -341,7 +339,6 @@ int16 getJoyKey() {
     return misc_checkKeyBuf() == 0;
 }
 
-/* ---- merged from stinkey.c ---- */
 int16 readInputKey() {
     int16 key;
     if (commData->setupUseJoy == 1) {

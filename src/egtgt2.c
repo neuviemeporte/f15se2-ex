@@ -30,21 +30,7 @@
 #include <memory.h>
 
 /* Private helpers for this translation unit. */
-void drawTargetBox(int16, int16, int16, int16);
-void drawMissileLock(void);
-void drawTargetLabel(const char *, int16, int16);
-void buildRangeString(int16 rangeRaw);
-void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ);
 int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ);
-int16 computeMapTargetRange(int16 targetIdx);
-int16 computeSimObjectRange(int16 objIdx);
-int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing);
-
-void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ);
-int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ);
-int16 computeMapTargetRange(int16 targetIdx);
-int16 computeSimObjectRange(int16 objIdx);
-int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing);
 
 // ==== seg000:0xc488 ====
 void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {

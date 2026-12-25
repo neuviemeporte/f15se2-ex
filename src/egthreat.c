@@ -83,7 +83,6 @@ void updateThreatSites() {
     g_scopeSweepTimer--;
 }
 
-/* ---- merged from egflt.c ---- */
 void fireGroundThreat(int16 targetIdx) {
     int16 bearing[11];
     uint16 range[4];
@@ -174,7 +173,7 @@ void fireGroundThreat(int16 targetIdx) {
     }
 }
 
-// ==== seg000:0x660e routine_324 ====
+// ==== seg000:0x660e ====
 int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange) {
     int16 p, a, bearing, range, deltaX, deltaY;
     uint16 score;

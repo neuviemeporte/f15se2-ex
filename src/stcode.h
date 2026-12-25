@@ -5,7 +5,7 @@
 #include "pointers.h"
 #include <dos.h>
 
-int16 checkQuitFlag();
+uint16 dos_alloc(int16 size);
 void picBlit(int16 handle, int16 unk);
 void mystrcat(char *dst, const char *src);
 void nearmemset(void *dst, char value, int16 count);
