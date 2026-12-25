@@ -604,11 +604,11 @@ origCBreakOfs: Data1 VAR 10b1
 errorCodeStr: Data1 VAR 10b4
 fileReadPos: Data1 VAR 131e
 tmpFileHandle: Data1 VAR 1320
-screenBufSize: Data1 VAR 1462
-tmpPageIndex: Data1 VAR 1464
-rowOffset: Data1 VAR 1466
-row: Data1 VAR 146a
-readFromFilePtr: Data1 VAR 146c
+picScreenBufSize: Data1 VAR 1462
+picPageIndex: Data1 VAR 1464
+picRowOffset: Data1 VAR 1466
+picRow: Data1 VAR 146a
+picReadFromFilePtr: Data1 VAR 146c
 terrainSignature: Data1 VAR 14e6
 terrainDirtyFlag: Data1 VAR 1636
 gridValidFlag: Data1 VAR 1638
@@ -665,7 +665,7 @@ targets: Data1 VAR 628e
 playerStartLoc: Data1 VAR 64ba
 hercFlag: Data1 VAR 678c
 baseXPrecise: Data1 VAR 6a80
-nearestObjectType: Data1 VAR 6a84
+nearestTerrain: Data1 VAR 6a84
 nearestDist: Data1 VAR 6a86
 nearestWorldX: Data1 VAR 6a88
 nearestWorldY: Data1 VAR 6a8c

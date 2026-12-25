@@ -407,9 +407,8 @@ $(END_NOASM): $(NOASM_END_OBJ)
 # unit test executable
 #
 TEST_EXE := $(DEBUGDIR)/test.exe
-TEST_SRCS := test.c stinit.c stsprit.c strand.c stpilot.c stalloc.c stterr.c stparse.c stgen.c stdata.c
-TEST_ASMS := stcode.asm stslots.asm
-TEST_OBJS := $(call cobj,$(DEBUGDIR),$(TEST_SRCS)) $(call asmobj,$(DEBUGDIR),$(TEST_ASMS)) $(DEBUGDIR)/cleanup.obj $(DEBUGDIR)/drawstr.obj $(DEBUGDIR)/textfmt.obj $(DEBUGDIR)/filepic.obj $(DEBUGDIR)/log.obj
+TEST_SRCS := test.c log.c
+TEST_OBJS := $(call cobj,$(DEBUGDIR),$(TEST_SRCS))
 TEST_LIBS := slibce.lib
 
 $(TEST_EXE): MSC_CFLAGS := /Gs /w /Id:\f15-se2 /DDEBUG
@@ -474,8 +473,14 @@ clean:
 	-rm -rf $(DEBUGDIR)
 	-rm -rf $(NOASMDIR)
 
+# The emulator doesn't pass on the exit code, so look for the final message instead.
+TEST_OUT := $(DEBUGDIR)/TEST.OUT
 test: $(TEST_EXE)
-	@$(DOSBUILD) test -i $<
+	@: > $(TEST_OUT)
+	@SDL_VIDEODRIVER=dummy $(DOSBOX) -conf conf/toolchain.conf -c "mount d $(DEBUGDIR)" -c "d:" \
+		-c "$(notdir $(TEST_EXE)) > $(notdir $(TEST_OUT))" -c "exit" > /dev/null 2>&1
+	@cat $(TEST_OUT)
+	@grep -q "All tests passed" $(TEST_OUT)
 
 f15-se2-test: $(BUILDDIR) $(MAIN_EXE)
 	$(DOSTEST) $(MAIN_EXE)

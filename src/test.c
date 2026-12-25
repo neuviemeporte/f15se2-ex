@@ -98,5 +98,6 @@ int main() {
     testGame();
     testStruct();
     testTrace();
+    printf("All tests passed\n");
     return 0;
 }

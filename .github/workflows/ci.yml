@@ -27,6 +27,9 @@ jobs:
       - name: Build debug
         run: make -j$(nproc) debug
 
+      - name: Run unit tests
+        run: make -j$(nproc) test
+
       - name: Build noasm
         run: make -j$(nproc) noasm
 
