@@ -90,9 +90,7 @@ void stepFlightModel(void) {
     if (kbhit()) {
         keyScancode = _bios_keybrd(0);
         if (g_autopilotEngaged == 1) {
-            g_directorMode =
-                g_autopilotEngaged =
-                    g_viewMode = VIEW_COCKPIT;
+            g_viewMode = (ViewMode)(g_autopilotEngaged = g_directorMode = VIEW_COCKPIT);
         }
     }
 
@@ -493,7 +491,7 @@ switch_break:
 
     rollAngle = (((int32)g_rollInput) << 7) / ((int32)g_frameRateScaling);
     if (rollAngle != 0) {
-        g_rollMatrix[4] = g_rollMatrix[0] = cosine(rollAngle);
+        g_rollMatrix[0] = g_rollMatrix[4] = cosine(rollAngle);
         g_rollMatrix[1] = sine(rollAngle);
         g_rollMatrix[3] = -g_rollMatrix[1];
         applyRotationDelta(g_orientMatrix, g_rollMatrix);
@@ -501,7 +499,7 @@ switch_break:
 
     pitchAngle = (int16)((int32)g_pitchInput << 7) / g_frameRateScaling;
     if (pitchAngle != 0) {
-        g_pitchMatrix[8] = g_pitchMatrix[4] = cosine(pitchAngle);
+        g_pitchMatrix[4] = g_pitchMatrix[8] = cosine(pitchAngle);
         g_pitchMatrix[7] = sine(pitchAngle);
         g_pitchMatrix[5] = -g_pitchMatrix[7];
         applyRotationDelta(g_orientMatrix, g_pitchMatrix);
@@ -509,7 +507,7 @@ switch_break:
 
     yawAngle = yaw / g_frameRateScaling;
     if (yawAngle != 0) {
-        g_yawMatrix[8] = g_yawMatrix[0] = cosine(yawAngle);
+        g_yawMatrix[0] = g_yawMatrix[8] = cosine(yawAngle);
         g_yawMatrix[2] = sine(yawAngle);
         g_yawMatrix[6] = -g_yawMatrix[2];
         applyRotationDelta(g_yawMatrix, g_orientMatrix);

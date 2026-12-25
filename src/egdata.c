@@ -496,7 +496,7 @@ uint16 g_frameRateAccum = 0;
 /* g_timeAccelMode: time-compression toggle (ALT+A). 1 = real time,
    2 = accelerated (halves g_frameRateScaling so mission time advances
    twice as fast; the tac map shows "ACCEL"). */
-int16 g_timeAccelMode = 1;
+uint16 g_timeAccelMode = 1;
 int16 g_directorEventDeadline = -1;
 int16 g_directorMode = 0;
 int16 g_resupplyCount = 1;

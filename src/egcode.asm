@@ -99,7 +99,6 @@ EXTRN _drawTargetBox:PROC
 EXTRN _drawMissileLock:PROC
 EXTRN _projectWorldToHud:PROC
 EXTRN _rotateVectorComponent:PROC
-EXTRN _drawMapPoint:PROC
 EXTRN _missileTargetCompat:PROC
 EXTRN _plotMapObject:PROC
 EXTRN _objectToScreen:PROC
@@ -1085,7 +1084,6 @@ drawScreenLineOnePage equ _drawScreenLineOnePage
 ; ------------------------------seg000:0x9daf------------------------------
 ; ------------------------------seg000:0x9db0------------------------------
 drawHudViewLine equ _drawHudViewLine
-drawMapPoint equ _drawMapPoint
 switchIndicatorColor equ _switchIndicatorColor
 ; ------------------------------seg000:0x9f46------------------------------
 ; ------------------------------seg000:0xa030------------------------------

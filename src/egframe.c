@@ -188,7 +188,7 @@ void updateFrame(void) {
     g_unusedViewXSnap = g_viewX_;
     g_unusedViewYSnap = g_viewY_;
 
-    if (g_directorEventDeadline == frameTick) {
+    if (frameTick == g_directorEventDeadline) {
         if (g_autopilotEngaged == 0) {
             g_viewMode = VIEW_COCKPIT;
         }

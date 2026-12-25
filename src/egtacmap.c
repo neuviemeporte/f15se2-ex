@@ -30,8 +30,7 @@ void renderHudFrame();
 int16 mapXToScreen();
 int16 mapYToScreen();
 void drawMapLine(int16 x1, int16 y1, int16 x2, int16 y2);
-void drawColorPoint();
-void drawMapPoint(int16, int16, int16);
+void drawColorPoint(int16, int16, int16);
 void drawPanelText(int16, const char *, int16);
 int16 readScreenPixel(int16 screenX, int16 screenY);
 
@@ -125,7 +124,7 @@ void renderHudFrame(int16 unused) {
             if (g_altitude <= 20000) {
                 drawNumber(g_altitude < 100 ? g_altitude : (g_altitude / 5) * 5, 228, 54, 0xf);
             }
-            if (g_timeAccelMode > 1) {
+            if ((int16)g_timeAccelMode > 1) {
                 drawStringBothPages("ACCEL", 150, 4, 0xf);
             }
             if (g_playerPlaneFlags & 0x1000) {
@@ -304,11 +303,11 @@ int16 plotMapObject(int16 mapX, int16 mapY, int16 color, int16 big) {
     screenX = mapXToScreen(mapX);
     screenY = mapYToScreen(mapY);
     if (color != -1 && screenX >= g_scopeClipLeft && screenX < g_scopeClipRight - 1 && screenY >= g_scopeClipTop && screenY < g_scopeClipBottom - 1) {
-        drawMapPoint(screenX, screenY, color);
+        drawColorPoint(screenX, screenY, color);
         if (big != 0) {
-            drawMapPoint(screenX + 1, screenY, color);
-            drawMapPoint(screenX, screenY + 1, color);
-            drawMapPoint(screenX + 1, screenY + 1, color);
+            drawColorPoint(screenX + 1, screenY, color);
+            drawColorPoint(screenX, screenY + 1, color);
+            drawColorPoint(screenX + 1, screenY + 1, color);
         }
         return 0;
     } else {
@@ -474,12 +473,6 @@ void fillRectBoth(int16 x1, int16 y1, int16 x2, int16 y2) {
 void drawColorPoint(int16 screenX, int16 screenY, int16 color) {
     setDrawColor(color);
     drawFullscreenLine(screenX, screenY, screenX, screenY);
-}
-
-// ==== seg000:0x9ea0 ====
-void drawMapPoint(int16 x, int16 y, int16 color) {
-    setDrawColor(color);
-    drawFullscreenLine(x, y, x, y);
 }
 
 // ==== seg000:0x9eb6 ====

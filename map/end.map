@@ -48,7 +48,7 @@ my_itoa: Code1 NEAR 08b6-098f R08b6-098f complete
 seedRandom: Code1 NEAR 09ae-09be R09ae-09be complete
 mystrcpy: Code1 NEAR 0a42-0a5c R0a42-0a5c complete
 mystrcat: Code1 NEAR 0aab-0ad2 R0aab-0ad2 assembly
-memcopy: Code1 NEAR 0b22-0b3f R0b22-0b3f ignore
+memcpy: Code1 NEAR 0b22-0b3f R0b22-0b3f ignore
 intDispatch: Code1 NEAR 0b87-0beb R0b87-0bbf U0bc0-0bc2 R0bc3-0beb assembly
 myItoa: Code1 NEAR 0bec-0c28 R0bec-0c28 ignore
 base10_itoa: Code1 NEAR 0c29-0c53 R0c29-0c53 ignore

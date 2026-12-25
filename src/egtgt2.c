@@ -165,8 +165,9 @@ int16 computeLoftAngle() {
 int16 getTargetSymbol(int16 wpIdx) {
     if (g_planeTable.planes[wpIdx].flags & 0x80) {
         return (isTargetOverWater(wpIdx) ? (int16)(char)g_waterTargetId[0] : (int16)(char)g_landTargetId[0]) + 0x100;
+    } else {
+        return g_planeTable.planes[wpIdx].nameIndex;
     }
-    return g_planeTable.planes[wpIdx].nameIndex;
 }
 
 // ==== seg000:0xc8a4 ====

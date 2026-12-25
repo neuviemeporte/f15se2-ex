@@ -67,6 +67,11 @@ jobs:
       - name: Verify end.exe
         run: make verify-end
 
+      - name: Check for wrong variables
+        run: |
+          command -v python3 || (apt-get update && apt-get install -y python3)
+          make verify-strict
+
   build-64bit:
     runs-on: ubuntu-latest
 

@@ -124,41 +124,41 @@ int16 selectMenuItem(MenuItem *items, int16 unused, int16 itemCount, int16 *inpu
             }
             // 23bc
             goto done;
-            continue;
-        } // 23c2
-        curIdx = 0;
-        while (isPointInRect(&items[curIdx]) == 0 && curIdx < itemCount)
-            curIdx++;
-        if (curIdx != selectedMenuItem) {
-            if ((items[curIdx].flags & MENUITEM_SELECTABLE) != 0) {
-                for (groupIdx = 0; groupIdx < itemCount; groupIdx++) {
-                    if (items[groupIdx].state != 0 &&
-                        items[curIdx].groupId == items[groupIdx].groupId) {
-                        blinkWidget(&items[groupIdx], gfxPage);
+        } else { // 23c2
+            curIdx = 0;
+            while (isPointInRect(&items[curIdx]) == 0 && curIdx < itemCount)
+                curIdx++;
+            if (curIdx != selectedMenuItem) {
+                if ((items[curIdx].flags & MENUITEM_SELECTABLE) != 0) {
+                    for (groupIdx = 0; groupIdx < itemCount; groupIdx++) {
+                        if (items[groupIdx].state != 0 &&
+                            items[curIdx].groupId == items[groupIdx].groupId) {
+                            blinkWidget(&items[groupIdx], gfxPage);
+                        }
                     }
+                    if (items[selectedMenuItem].colorTableIdx == 0) {
+                        fromColor = 9;
+                        toColor = 6;
+                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 9, 6);
+                        fromColor = 3;
+                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 3, toColor);
+                        fromColor = 0x0d;
+                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0d, toColor);
+                        fromColor = 0x0b;
+                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0b, toColor);
+                    }
+                    if (items[selectedMenuItem].colorTableIdx == 1) {
+                        fromColor = 8;
+                        toColor = 7;
+                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 8, 7);
+                    }
+                    blinkWidget(&items[curIdx], gfxPage);
                 }
-                if (items[selectedMenuItem].colorTableIdx == 0) {
-                    fromColor = 9;
-                    toColor = 6;
-                    gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 9, 6);
-                    fromColor = 3;
-                    gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 3, toColor);
-                    fromColor = 0x0d;
-                    gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0d, toColor);
-                    fromColor = 0x0b;
-                    gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0b, toColor);
-                }
-                if (items[selectedMenuItem].colorTableIdx == 1) {
-                    fromColor = 8;
-                    toColor = 7;
-                    gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 8, 7);
-                }
-                blinkWidget(&items[curIdx], gfxPage);
-            }
-            selectedMenuItem = curIdx;
-            // 256f
-            drawMenuItem(items, curIdx, gfxPage);
-        } // 2575
+                selectedMenuItem = curIdx;
+                // 256f
+                drawMenuItem(items, curIdx, gfxPage);
+            } // 2575
+        }
     }
 done:
     return curIdx;
@@ -589,14 +589,14 @@ int16 drawEventSprite(int16 recordIdx) {
             spriteAir->srcX = 301;
         }
         return gfx_blitSprite(spriteAir);
-    case EVENT_GROUND_KILL:
-        spriteGround->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
-        spriteGround->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
-        return gfx_blitSprite(spriteGround);
     case EVENT_SAM_KILL:
         spriteSam->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
         spriteSam->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
         return gfx_blitSprite(spriteSam);
+    case EVENT_GROUND_KILL:
+        spriteGround->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
+        spriteGround->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
+        return gfx_blitSprite(spriteGround);
     case EVENT_BOMB_HIT:
         spriteWaypoint->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1;
         spriteWaypoint->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1;

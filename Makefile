@@ -48,7 +48,7 @@ HDRS := $(addprefix $(SRCDIR)/,$(HDRFILES))
 asmobj = $(addprefix $(1)/,$(2:.asm=.obj))
 cobj = $(addprefix $(1)/,$(2:.c=.obj))
 
-.PHONY: f15-se2 clean f15-se2-test verify verify-start verify-egame verify-end test start-gen-asm start hello debug debug-start debug-end debug-egame tools noasm noasm-f15 noasm-start noasm-egame noasm-end release
+.PHONY: f15-se2 clean f15-se2-test verify verify-start verify-egame verify-end verify-strict test start-gen-asm start hello debug debug-start debug-end debug-egame tools noasm noasm-f15 noasm-start noasm-egame noasm-end release
 all: f15-se2
 
 #
@@ -510,7 +510,7 @@ $(DEBUGDIR)/%.obj: $(SRCDIR)/%.asm | $(DEBUGDIR) $(ASM)
 	$(ASM) $(ASMFLAGS) -Fo$@ $<
 #	@$(DOSBUILD) as $(ASM_TOOLCHAIN) -i $< -o $@ -f "$(ASFLAGS)"
 
-verify: verify-start verify-egame verify-end
+verify: verify-start verify-egame verify-end verify-strict
 verify-debug: VERIFY_FLAGS += --debug
 verify-debug: verify-start
 
@@ -534,6 +534,13 @@ $(END_VRF_REF):
 
 verify-end: $(MZDIFF) $(END_EXE) $(END_VRF_REF)
 	$(MZDIFF) $(END_VRF_REF):$(END_VRF_REFEP) $(END_EXE):$(END_VRF_TGTEP) $(VERIFY_FLAGS) --asm $(V) --map $(END_MAP) --tmap $(END_LINKMAP)
+
+# mzdiff --loose accepts the wrong variable, this doesn't. Lower --max-moved when
+# more functions get their locals into the original stack slots.
+verify-strict: $(START_EXE) $(EGAME_EXE) $(END_EXE) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF)
+	$(TOOLDIR)/strict_check.py start --max-moved 14
+	$(TOOLDIR)/strict_check.py egame --max-moved 42
+	$(TOOLDIR)/strict_check.py end --max-moved 15
 
 # this does not work yet because the noasm build does not use correct cflags
 verify-noasm: $(MZDIFF) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF) $(START_NOASM) $(EGAME_NOASM) $(END_NOASM)
