@@ -573,10 +573,10 @@ switch_break:
             makeSound(SOUND_TOUCHDOWN, 2);
             // temp_bx = g_closestThreatIndex << 4;
 
-            if (((((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_missionStatus) / 2))) ||
+            if (((((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_difficulty) / 2))) ||
                 ((gameData->unk4 != 0 &&
                   (((g_playerPlaneFlags & PLAYERF_GEAR_UP) != 0) ||
-                   (((int16)abs(g_ourRoll)) > (int16)((0x30 / (g_missionStatus + 1)) << 8)))))) {
+                   (((int16)abs(g_ourRoll)) > (int16)((0x30 / (g_difficulty + 1)) << 8)))))) {
                 makeSound(SOUND_BIG_EXPLOSION, 2);
                 waitFrameSync(60);
                 finalizeMission(5);
@@ -593,7 +593,7 @@ switch_break:
     *(int32 *)&g_viewSnapshotRing[idx].worldY = g_playerWorldY;
     g_viewSnapshotRing[idx].alt = g_playerViewAlt;
 
-    if (g_currentWeaponType == 1) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
         if (g_airTargetLock >= 0) {
             idx = clampRange((rangeApprox(g_playerMapX - g_simObjects[g_airTargetLock].posX, g_playerMapY - g_simObjects[g_airTargetLock].posY) * g_frameRateScaling) >> 8, 0, 12);
 
@@ -810,7 +810,7 @@ void renderFrame() {
     case VIEW_MISSILE:
     case VIEW_TARGET:
         if (g_viewMode != VIEW_MISSILE) {
-            if (g_currentWeaponType == 1) {
+            if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
                 // XXX: test byte ptr g_airTargetLock, 80h -> check which byte is tested, other byte ptr instructions in this routine
                 if (!(g_airTargetLock & 0x80)) g_viewTargetObj = g_airTargetLock + VIEWOBJ_AIRCRAFT;
             } else {
@@ -969,7 +969,7 @@ void renderFrame() {
         g_drawPage = tmp;
     }
     gfx_flipPage();
-    g_hudBottomY = (g_activePanelMode == 0x13 || g_mapMode == MAPMODE_RADAR || g_hudVisible == 0) ? 200 : 97;
+    g_hudBottomY = (g_activePanelMode == PANEL_TRACKCAM || g_mapMode == MAPMODE_RADAR || g_hudVisible == 0) ? 200 : 97;
 }
 
 void UpdateThrottleState(void) {

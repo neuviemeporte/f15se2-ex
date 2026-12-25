@@ -63,10 +63,10 @@ void keyDispatch(uint16 scanCode) {
         zoomOut();
         break;
     case SCAN_F:
-        countermeasures(1);
+        countermeasures(DECOY_FLARE);
         break;
     case SCAN_C:
-        countermeasures(2);
+        countermeasures(DECOY_CHAFF);
         break;
     case SCAN_L:
         if (g_playerViewAlt != g_groundAltitude) {
@@ -138,25 +138,25 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_S:
         missileSpecIndex = 0;
-        if (g_currentWeaponType != 1)
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
             g_lockedTargetKilled = 0;
-        g_currentWeaponType = 1;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
         selectMissile();
         break;
     case SCAN_M:
         missileSpecIndex = 1;
         // BUGFIX: the type is set before it is checked, so g_lockedTargetKilled is never reset here.
         // The check should come first, as in SCAN_S and SCAN_G.
-        g_currentWeaponType = 1;
-        if (g_currentWeaponType != 1)
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
             g_lockedTargetKilled = 0;
         selectMissile();
         break;
     case SCAN_G:
         missileSpecIndex = 2;
-        if (g_currentWeaponType != 2)
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_GROUND)
             g_lockedTargetKilled = 0;
-        g_currentWeaponType = 2;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_GROUND;
         selectMissile();
         break;
     case SCAN_D:

@@ -573,7 +573,7 @@ struct MapEvent {
     int16 mapX;    /* +0x00 */
     int16 mapY;    /* +0x02 */
     int16 unused4; /* +0x04 never written/read */
-    int16 type;    /* +0x06 marker type */
+    int16 type;    /* +0x06 DECOY_*, 0 once expired */
     int16 ttl;     /* +0x08 countdown; 0 = slot free */
     int16 unusedA; /* +0x0A never written/read */
 };

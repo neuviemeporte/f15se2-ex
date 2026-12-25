@@ -93,14 +93,14 @@ void renderHudFrame(int16 unused) {
             if (g_knots < g_cornerSpeed && g_groundAltitude != g_playerViewAlt && frameTick & 1) {
                 drawStringActivePage("stall warning", 132, 30, 0xf);
             }
-            if (g_currentWeaponType == 0 || g_currentWeaponType == 2) {
+            if (g_currentWeaponType == WEAPONTYPE_UNUSED || g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND) {
                 setDrawColor(7);
                 g_flightPathMarkerY = (g_rollPitchTrim >> 6) + 56;
                 if (g_flightPathMarkerY > 10 && g_flightPathMarkerY < 111) {
                     blitSprite(154, g_flightPathMarkerY - 4, 0x94, 21, 11, 7, 0xf);
                 }
             }
-            if (g_currentWeaponType == 1) {
+            if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
                 seekerShift = g_halfScaleRender + 4;
                 markerX = (g_aamSeekerX >> seekerShift) + 159;
                 markerY = (g_aamSeekerY >> seekerShift) + 56;
@@ -162,7 +162,7 @@ void setActivePanel(int16 panelId) {
         return;
     }
     switch (panelId) {
-    case 0x13:
+    case PANEL_TRACKCAM:
         strcpy(strBuf, "TrackCam ");
         switch (g_viewHeadingOffset) {
         case 0:
@@ -449,7 +449,7 @@ void drawHudViewLine(int16 x1, int16 y1, int16 x2, int16 y2) {
         } else {
             drawClippedLineRegion(x1, y1, x2, y2, 104, 216, 62, 96, 0);
         }
-    } else if (g_missionStatus != DIFFICULTY_ROOKIE) {
+    } else if (g_difficulty != DIFFICULTY_ROOKIE) {
         drawClippedLineRegion(x1, y1, x2, y2, 48, 271, 15, 96, 0);
     } else {
         drawViewportLine(x1, y1, x2, y2);

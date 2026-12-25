@@ -81,6 +81,20 @@ typedef enum {
 #define MAPMODE_MAP 0
 #define MAPMODE_RADAR 1 /* never set; zooming changes the radar range instead */
 
+/* Values of g_currentWeaponType: what the selected weapon is aimed at. */
+#define WEAPONTYPE_UNUSED 0 /* never set, though a few places check for it */
+#define WEAPONTYPE_AIR_TO_AIR 1
+#define WEAPONTYPE_AIR_TO_GROUND 2
+
+/* Values of g_activePanelMode: what the right cockpit display shows. */
+#define PANEL_TRACKCAM 0x13 /* the only one ever set */
+#define PANEL_WEAPONS 0x15  /* never set; would be redrawn when a weapon is fired */
+#define PANEL_DAMAGE 0x16   /* never set; would be redrawn when the plane is damaged */
+
+/* What countermeasures() releases. Also the index into g_decoyCount[]. */
+#define DECOY_FLARE 1 /* draws off heat-seeking missiles */
+#define DECOY_CHAFF 2 /* draws off radar-guided missiles */
+
 /* Sounds for makeSound(). The values are byte offsets into the sound driver's table of
  * 18 words, so they are always even. Named after where the game plays them. */
 #define SOUND_BIG_EXPLOSION 0 /* player hit or crashed, mission target destroyed */

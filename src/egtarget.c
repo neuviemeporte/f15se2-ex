@@ -69,9 +69,9 @@ void updateTargetLock(void) {
         if (frameTick & 0x0f) goto skip_aam;
         if (g_aamLockActive != 0) goto skip_aam;
     }
-    if (g_activePanelMode != 0x13) goto skip_aam;
+    if (g_activePanelMode != PANEL_TRACKCAM) goto skip_aam;
     if (g_aamLockCooldown != 0) goto skip_aam;
-    if (g_currentWeaponType == 1) goto skip_aam;
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) goto skip_aam;
     if (g_viewMode & VIEWF_EXTERNAL) goto skip_aam;
 
     if (!(g_groundTargetLock & 0x80)) {
@@ -335,13 +335,13 @@ void drawHudWorldOverlay(void) {
                                            g_simObjects[objIdx].posY);
                                 dist = abs(dist);
 
-                                if (dist < gunRadius / (g_missionStatus + 1)) {
+                                if (dist < gunRadius / (g_difficulty + 1)) {
 
                                     hitFlag = 1;
                                     g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
                                     g_hitEffectTimer = 1;
 
-                                    if (dist * 2 < gunRadius / (g_missionStatus + 1)) {
+                                    if (dist * 2 < gunRadius / (g_difficulty + 1)) {
                                         destroyAircraft(objIdx);
                                         strcat(strBuf, " destroyed by gunfire");
                                         hudMessage(strBuf);
@@ -357,7 +357,7 @@ void drawHudWorldOverlay(void) {
                         if (dist < 0x20) {
                             hitFlag = 1;
                             hudMessage("Hit by gunfire");
-                            if (0x20 / (4 - g_missionStatus) > dist) {
+                            if (0x20 / (4 - g_difficulty) > dist) {
                                 bombTarget();
                             }
                         }
@@ -384,7 +384,7 @@ void drawHudWorldOverlay(void) {
                             pointX = (int16)(g_nearestTileObj->x >> 5);
                             pointY = 0x8000 - (int16)(g_nearestTileObj->y >> 5);
 
-                            if (rangeApprox(g_hitMapX - pointX, g_hitMapY - pointY) < 24 / (g_missionStatus + 2) &&
+                            if (rangeApprox(g_hitMapX - pointX, g_hitMapY - pointY) < 24 / (g_difficulty + 2) &&
                                 (g_mapTargets.targets[wpEntry].nameIndex & 0x7f) != *(uint8 *)g_landTargetId) {
                                 destroyGroundTarget(wpEntry);
                                 strcat(strBuf, " destroyed by gunfire");
@@ -437,7 +437,7 @@ void drawHudWorldOverlay(void) {
     drawFullscreenLine(319, 199, 319, 199);
     g_lockToneFlag = 0;
 
-    if (g_currentWeaponType == 2) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND) {
         if (g_viewMode == VIEW_COCKPIT) {
             if (g_groundTargetLock >= 0) {
 
@@ -498,8 +498,8 @@ void drawHudWorldOverlay(void) {
     g_pageFront[1] = 4;
     g_pageBack[1] = 4;
 
-    if (g_activePanelMode == 0x13) {
-        if (g_currentWeaponType == 2 || g_currentWeaponType == 0) {
+    if (g_activePanelMode == PANEL_TRACKCAM) {
+        if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND || g_currentWeaponType == WEAPONTYPE_UNUSED) {
             if (g_groundTargetLock != -1) {
 
                 wpIdx = g_groundTargetLock & 0x7f;
@@ -520,7 +520,7 @@ void drawHudWorldOverlay(void) {
                     drawStringActivePage(strBuf, -((int16)strlen(strBuf) * 2 - 268), 136, 0x0f);
                 }
 
-                if (g_currentWeaponType == 0) {
+                if (g_currentWeaponType == WEAPONTYPE_UNUSED) {
                     projectWorldToHud(g_mapTargets.targets[g_groundTargetLock].mapX, g_mapTargets.targets[g_groundTargetLock].mapY, 0);
                     setDrawColor(0x0f);
                     drawTargetBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 8, 0);
@@ -546,7 +546,7 @@ void drawHudWorldOverlay(void) {
 
     g_axisInput1 = readAxisInput(1);
 
-    if (g_currentWeaponType == 1) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
         if (g_viewMode == VIEW_COCKPIT) {
             if (!(g_airTargetLock & 0x80)) {
 
@@ -579,7 +579,7 @@ void drawHudWorldOverlay(void) {
         }
     }
 
-    if (g_activePanelMode == 0x13 && g_currentWeaponType == 1 && g_airTargetLock != -1) {
+    if (g_activePanelMode == PANEL_TRACKCAM && g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && g_airTargetLock != -1) {
         wpIdx = g_airTargetLock & 0x7f;
 
         drawTargetView(aircraftTypes[g_simObjects[wpIdx].spec].viewModelId,
@@ -624,7 +624,7 @@ void drawHudWorldOverlay(void) {
                         g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
-    if (g_currentWeaponType == 2 && g_viewMode == VIEW_COCKPIT) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && g_viewMode == VIEW_COCKPIT) {
         missileSpecD = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
         if (missileSpecD == SAM_IDX_FFBOMB && abs((int16)g_ourRoll) < 0x2000) {
@@ -672,11 +672,11 @@ void drawHudWorldOverlay(void) {
         }
     }
 
-    if (g_hitEffectTimer != 0 && g_activePanelMode == 0x13 && g_lockedTargetKilled != 0 && g_targetInHudFlag != 0) {
+    if (g_hitEffectTimer != 0 && g_activePanelMode == PANEL_TRACKCAM && g_lockedTargetKilled != 0 && g_targetInHudFlag != 0) {
         blitSprite(252, 140, (abs(g_hitEffectTimer) - 8) * -32, 0x3f, 32, 32, 0);
     }
 
-    if (g_activePanelMode == 0x13 && g_prevKillMarker != 0 && g_targetInHudFlag == 0) {
+    if (g_activePanelMode == PANEL_TRACKCAM && g_prevKillMarker != 0 && g_targetInHudFlag == 0) {
         fillPanelBox(3, 3);
     }
 }

@@ -79,14 +79,13 @@ int16 g_unusedWaypointTail = 0;
 
 int16 g_bombDamageMask = 4;
 int16 g_fuelRemaining = 5000;
-/* Countermeasure ammo counters, indexed by kind in countermeasures():
- * [1] = flare, [2] = chaff. g_eventTimers[0] is unused. */
-int16 g_eventTimers[3] = {0, 12, 18};
+/* Countermeasure ammo counters, indexed by DECOY_*. g_decoyCount[0] is unused. */
+int16 g_decoyCount[3] = {0, 12, 18};
 int16 missileSpecIndex = 0;
 
 int16 g_gunAmmo = 650;
 int16 g_autopilotAltitude = 0;
-int16 g_missionStatus = 1;
+int16 g_difficulty = 1;
 int16 g_difficultyTier = 1;
 int16 g_nightMode = 0;
 int16 g_inputDisabled = 0;

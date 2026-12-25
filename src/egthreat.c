@@ -118,7 +118,7 @@ void fireGroundThreat(int16 targetIdx) {
         }
     }
     if (score > range[0]) {
-        g_mapTargets.targets[targetIdx].alertLevel += (g_difficultyTier + g_missionStatus) * 32 + 32;
+        g_mapTargets.targets[targetIdx].alertLevel += (g_difficultyTier + g_difficulty) * 32 + 32;
         if (g_mapTargets.targets[targetIdx].alertLevel > 255) {
             g_mapTargets.targets[targetIdx].alertLevel = 255;
         }
@@ -126,14 +126,14 @@ void fireGroundThreat(int16 targetIdx) {
             g_mapTargets.targets[targetIdx].alertLevel > 0x7f) {
             updateThreatAlert();
         }
-        if (g_enemyThreatCount <= g_missionStatus) {
+        if (g_enemyThreatCount <= g_difficulty) {
             if (g_mapTargets.targets[targetIdx].alertLevel > 0xc0) {
                 if (threatType != 21) {
                     if (g_nearestThreatRange > 0x500) {
-                        if ((uint16) - (g_missionStatus * 3 - 20) < range[0]) {
+                        if ((uint16) - (g_difficulty * 3 - 20) < range[0]) {
                             g_enemyAlertFlag++;
                             if (g_mapTargets.targets[targetIdx].alertLevel >= 250) {
-                                slot = (g_missionStatus != 0) ? targetIdx % g_missionStatus : 0;
+                                slot = (g_difficulty != 0) ? targetIdx % g_difficulty : 0;
                                 if (g_projectiles[slot].ttl == 0) {
                                     if (sams[threatType].lockRange > (uint16)range[0]) {
                                         threatType = threatType;
@@ -186,7 +186,7 @@ int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, i
     deltaY = g_playerMapY - threatY;
     range = (uint16)rangeApprox(deltaX, deltaY) >> 6;
     bearing = computeBearing(deltaX, -deltaY);
-    score = (score = (g_threatTypes[threatType].dangerTier + g_missionStatus * 2 + 3) * g_threatTypes[threatType].lethality / 16) * (((uint16)g_playerViewAlt >> 6) + 0x40) >> 7;
+    score = (score = (g_threatTypes[threatType].dangerTier + g_difficulty * 2 + 3) * g_threatTypes[threatType].lethality / 16) * (((uint16)g_playerViewAlt >> 6) + 0x40) >> 7;
     *outBearing = bearing;
     *outRange = range;
     return score;
@@ -208,7 +208,7 @@ void updateThreatAlert(void) {
     g_unusedEventHist0 = 0xFF;
     for (planeIdx = 0; planeIdx < g_mapTargetScanCount; planeIdx++) {
         if (g_mapTargets.targets[planeIdx].active != 0) {
-            g_mapTargets.targets[planeIdx].alertLevel = clampRange(g_mapTargets.targets[planeIdx].alertLevel, ((g_missionStatus + g_difficultyTier) << 4) - 16, 0xFF);
+            g_mapTargets.targets[planeIdx].alertLevel = clampRange(g_mapTargets.targets[planeIdx].alertLevel, ((g_difficulty + g_difficultyTier) << 4) - 16, 0xFF);
         }
     }
 }
@@ -221,7 +221,7 @@ int16 computeThreatScore(void) {
     for (idx = 0; idx < g_targetEntityCount; idx++) {
         threatType = g_mapTargets.targets[idx].active;
         if (threatType != 0) {
-            score += g_threatTypes[threatType].lethality * g_threatTypes[threatType].dangerTier * (g_missionStatus + 2) / 64;
+            score += g_threatTypes[threatType].lethality * g_threatTypes[threatType].dangerTier * (g_difficulty + 2) / 64;
         }
     }
     score /= 100;
@@ -284,7 +284,7 @@ void updateObjects(void) {
                                 if (abs(viewBearing - candBearing) < best) {
                                     best = abs(viewBearing - candBearing);
                                     g_simObjects[objIdx].objType = tgtIdx;
-                                    if (-(g_missionStatus * 0x1000 - 0x4000) > best) break;
+                                    if (-(g_difficulty * 0x1000 - 0x4000) > best) break;
                                 }
                             }
                         }
@@ -358,7 +358,7 @@ void updateObjects(void) {
                     bulletTracks[trackSlot].alt = g_simObjects[objIdx].alt;
 
                 after_missile_table:
-                    aggrIdx = clampRange((objIdx & 3) + g_missionStatus, 0, 2);
+                    aggrIdx = clampRange((objIdx & 3) + g_difficulty, 0, 2);
                     if (objIdx == 0) aggrIdx = 1;
                     hdg = g_simObjects[objIdx].heading.w;
                     if (abs(g_simObjects[objIdx].bank.w) < 0x4000) {
@@ -395,7 +395,7 @@ void updateObjects(void) {
                 }
 
                 rollCmd = clampRange(bearing - g_simObjects[objIdx].heading.w, -0x3000, 0x3000) << 1;
-                if (mode == 1 && g_missionStatus + 1 <= g_enemyThreatCount) {
+                if (mode == 1 && g_difficulty + 1 <= g_enemyThreatCount) {
                     rollCmd = 0x3000;
                 }
 
@@ -449,7 +449,7 @@ void updateObjects(void) {
 
                 {
                     register int16 u = objIdx * (int16)sizeof(struct SimObject);
-                    g_simObjects[objIdx].bank.w += (rollCmd * (g_missionStatus + 2)) / g_frameRateScaling;
+                    g_simObjects[objIdx].bank.w += (rollCmd * (g_difficulty + 2)) / g_frameRateScaling;
                     g_simObjects[objIdx].heading.w += (g_simObjects[objIdx].bank.w >> 3) / g_frameRateScaling;
 
                     pitchDelta = pitchCmd - g_simObjects[objIdx].pitch;
@@ -576,12 +576,12 @@ void updateObjects(void) {
                 if (((uint8)objIdx & 7) == (((uint8)(g_missionTick >> 4)) & 7)) {
                     if (objIdx < g_groundUnitCount - 4) {
                         if (objIdx != 0) {
-                            if (224 / (g_missionStatus + 2) < g_missionTick - g_lastSpawnTick) {
+                            if (224 / (g_difficulty + 2) < g_missionTick - g_lastSpawnTick) {
                                 tgtIdx = randomRange(g_mapTargetScanCount);
                                 if (g_threatActiveTimer != 0 || (g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PATROL)) {
                                     if ((g_mapTargets.targets[tgtIdx].flags & (TARGETF_AIRFIELD | TARGETF_DESTROYED | TARGETF_NEUTRAL)) == TARGETF_AIRFIELD) {
                                         if (g_simObjects[objIdx].spec == g_mapTargets.targets[tgtIdx].alertLevel) {
-                                            if (g_missionStatus * 2 >= g_enemyThreatCount) {
+                                            if (g_difficulty * 2 >= g_enemyThreatCount) {
                                                 deltaX = g_threatRefX - g_mapTargets.targets[tgtIdx].mapX;
                                                 deltaY = g_threatRefY - g_mapTargets.targets[tgtIdx].mapY;
                                                 range = (uint16)rangeApprox(deltaX, deltaY) >> 6;

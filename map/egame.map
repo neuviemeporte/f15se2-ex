@@ -484,7 +484,7 @@ var_64: Data1 VAR 0536
 var_65: Data1 VAR 0538
 g_bombDamageMask: Data1 VAR 07e6
 g_fuelRemaining: Data1 VAR 07e8
-g_eventTimers: Data1 VAR 07ea
+g_decoyCount: Data1 VAR 07ea
 word_3309C: Data1 VAR 07ec
 word_3309E: Data1 VAR 07ee
 missileSpecIndex: Data1 VAR 07f2
@@ -492,7 +492,7 @@ g_gunAmmo: Data1 VAR 07f4
 missileSpecIndex: Data1 VAR 0802
 g_gunAmmo: Data1 VAR 0804
 g_autopilotAltitude: Data1 VAR 0806
-g_missionStatus: Data1 VAR 0808
+g_difficulty: Data1 VAR 0808
 g_difficultyTier: Data1 VAR 080a
 g_nightMode: Data1 VAR 080c
 g_inputDisabled: Data1 VAR 080e

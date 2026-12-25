@@ -420,7 +420,7 @@ EXTRN _dacValues1:BYTE
 dacValues1 EQU _dacValues1
 EXTRN f15dgtlAddr:WORD
 EXTRN fileReadPos:WORD
-EXTRN _g_missionStatus:WORD
+EXTRN _g_difficulty:WORD
 EXTRN gfx_clearPage:PROC
 EXTRN gfx_copyRow:PROC
 EXTRN gfx_dacAnimate:PROC

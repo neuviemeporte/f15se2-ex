@@ -46,16 +46,16 @@ void fireAirThreat(int16 objIdx) {
 
     if ((uint16)range > acqRange) {
         /* close enough — increment heat */
-        g_simObjects[objIdx].damage += ((g_difficultyTier + g_missionStatus) * 16 + 0x20) >> ((g_playerPlaneFlags & 0x10) != 0);
+        g_simObjects[objIdx].damage += ((g_difficultyTier + g_difficulty) * 16 + 0x20) >> ((g_playerPlaneFlags & 0x10) != 0);
 
         if (g_simObjects[objIdx].damage > 0xc0) {
             g_enemyAlertFlag++;
             g_simObjects[objIdx].flags.b[1] |= AIRCRAFTF_DETECTED_PLAYER >> 8;
             updateThreatAlert();
 
-            slot = objIdx % (g_missionStatus + 1);
+            slot = objIdx % (g_difficulty + 1);
 
-            if (g_missionStatus * 2 >= g_enemyThreatCount &&
+            if (g_difficulty * 2 >= g_enemyThreatCount &&
                 g_projectiles[slot].ttl == 0 &&
                 acqRange > 8 &&
                 abs(bearing - g_simObjects[objIdx].heading.w) < 0x1800) {
@@ -63,7 +63,7 @@ void fireAirThreat(int16 objIdx) {
                 idx = g_simObjects[objIdx].weaponType;
 
                 if (sams[idx].lockRange > (acqRange >> 1)) {
-                    if ((uint16)(-(g_missionStatus * 3 - 0x10)) < acqRange) {
+                    if ((uint16)(-(g_difficulty * 3 - 0x10)) < acqRange) {
                         if (acqRange < 0x1000) {
                             if (idx != 0) {
 
@@ -188,11 +188,11 @@ void updateThreatTargeting(void) {
                 aimY = g_acqAimY;
                 scan = 1;
                 do {
-                    if ((mapEvents[scan].type == 1 && mode <= WCLASS_HEAT_REAR) ||
-                        (mapEvents[scan].type == 2 &&
+                    if ((mapEvents[scan].type == DECOY_FLARE && mode <= WCLASS_HEAT_REAR) ||
+                        (mapEvents[scan].type == DECOY_CHAFF &&
                          (mode == WCLASS_RADAR_1 || mode == WCLASS_RADAR_2 ||
                           (mode == WCLASS_RADAR_3 &&
-                           -(g_missionStatus * 12 - 0x40) >
+                           -(g_difficulty * 12 - 0x40) >
                                abs(abs((int16)(aimY - g_ourHead) >> 8) - 0x40))))) {
                         acq = samCanAcquireTarget(slot, mapEvents[scan].mapX,
                                                   mapEvents[scan].mapY, g_playerViewAlt, mode);
@@ -289,8 +289,8 @@ void updateThreatTargeting(void) {
             if (aimY != 0 && locked != 0) {
                 delta = aimY - g_projectiles[slot].heading;
                 if (slot < 8)
-                    delta = clampRange(delta, -(g_missionStatus + 1) << 8,
-                                       (g_missionStatus + 1) << 8);
+                    delta = clampRange(delta, -(g_difficulty + 1) << 8,
+                                       (g_difficulty + 1) << 8);
                 delta = clampRange(delta, -(sams[spec].turnRate * 0x80),
                                    sams[spec].turnRate * 0x80);
                 g_projectiles[slot].heading += (delta << 2) / g_frameRateScaling;
@@ -357,7 +357,7 @@ void updateThreatTargeting(void) {
                     strcat(strBuf, " misses ");
                     dist = rangeApprox(g_hitMapX - g_mapTargets.targets[g_loftTargetIdx].mapX,
                                        g_hitMapY - g_mapTargets.targets[g_loftTargetIdx].mapY);
-                    if (dist < (uint16)(0x100 / (g_missionStatus + 1))) {
+                    if (dist < (uint16)(0x100 / (g_difficulty + 1))) {
                         destroyGroundTarget(g_loftTargetIdx);
                         strcat(strBuf, " destroyed by ");
                         strcat(strBuf,
@@ -371,7 +371,7 @@ void updateThreatTargeting(void) {
                         wpX = (int16)(g_nearestTileObj->x >> 5);
                         wpY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
                         dist = rangeApprox(g_hitMapX - wpX, g_hitMapY - wpY);
-                        if (dist >= (uint16)(0x180 / (g_missionStatus + 2)))
+                        if (dist >= (uint16)(0x180 / (g_difficulty + 2)))
                             goto msg_done;
                         destroyGroundTarget(wp);
                         strcat(strBuf, " destroyed by ");
@@ -489,7 +489,7 @@ int16 samCanAcquireTarget(int16 slot, int16 targetX, int16 targetY, int16 target
         return 1;
     }
     bearDiff = abs((int16)(g_projectiles[slot].heading - g_ourHead));
-    if (abs(bearDiff - 0x4000) >= 0x2000 - g_missionStatus * 2048) {
+    if (abs(bearDiff - 0x4000) >= 0x2000 - g_difficulty * 2048) {
         g_acqRange = range;
         return 1;
     }
@@ -522,7 +522,7 @@ void destroyAircraft(int16 objIdx) {
     }
     strcpy(strBuf, aircraftTypes[g_simObjects[objIdx].spec].name);
     makeSound(SOUND_EXPLOSION, 2);
-    if (g_currentWeaponType == 1 && objIdx == g_airTargetLock) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && objIdx == g_airTargetLock) {
         g_lockedTargetKilled = 1;
     }
 }
@@ -578,13 +578,13 @@ void destroyGroundTarget(int16 targetIdx) {
 
     g_smokeSourceIdx = targetIdx;
     makeSound(SOUND_EXPLOSION, 2);
-    if (g_currentWeaponType == 2 && targetIdx == g_groundTargetLock) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && targetIdx == g_groundTargetLock) {
         g_lockedTargetKilled = 1;
     }
     if (g_mapMode == MAPMODE_MAP) {
         redrawTacMap(g_playerMapX, g_playerMapY);
     }
-    if (g_missionStatus < DIFFICULTY_VETERAN) {
+    if (g_difficulty < DIFFICULTY_VETERAN) {
         updateThreatAlert();
     }
 }
@@ -623,8 +623,8 @@ void bombTarget(void) {
             g_gunHits++;
             hit++;
         check:;
-        } while (hit <= g_missionStatus);
-        refreshActivePanel(0x16);
+        } while (hit <= g_difficulty);
+        refreshActivePanel(PANEL_DAMAGE);
         g_damageTakenFlag = 1;
         makeSound(SOUND_BIG_EXPLOSION, 2);
     }
@@ -726,8 +726,8 @@ void fireMissile() {
     scheduleEventCheck(slot, 1);
 
 check_end:
-    if (g_activePanelMode == 0x15) {
-        refreshActivePanel(0x15);
+    if (g_activePanelMode == PANEL_WEAPONS) {
+        refreshActivePanel(PANEL_WEAPONS);
     }
 end:;
 }

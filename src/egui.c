@@ -63,7 +63,7 @@ void drawTacticalMap(char page) {
         if ((g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) && g_simObjects[i].speed != 0) {
             projectMapPoint(g_simObjects[i].posX, g_simObjects[i].posY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == 1 && i == g_airTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && i == g_airTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 if (g_scopeSweepTimer > 0 && i == 0xffff - g_threatLabelTarget) {
@@ -109,7 +109,7 @@ void drawTacticalMap(char page) {
         if (!(g_mapTargets.targets[i].flags & TARGETF_DESTROYED)) {
             projectMapPoint(g_mapTargets.targets[i].mapX, g_mapTargets.targets[i].mapY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == 2 && i == g_groundTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && i == g_groundTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 code = 5;
@@ -138,10 +138,10 @@ void drawTacticalMap(char page) {
             projectMapPoint(mapEvents[i].mapX, mapEvents[i].mapY);
             if (g_projDepth != -1) {
                 switch (mapEvents[i].type) {
-                case 1:
+                case DECOY_FLARE:
                     blitGaugeSprite(2, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
                     break;
-                case 2:
+                case DECOY_CHAFF:
                     blitGaugeSprite(3, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
                     break;
                 }

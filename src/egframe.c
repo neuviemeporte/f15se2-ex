@@ -83,7 +83,7 @@ void updateFrame(void) {
         g_fuelRemaining = 10000;
         g_gunHits = 0;
         waypointIndex = 1;
-        g_currentWeaponType = 1;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
         drawWeaponSelectMarker(0);
         g_frameTimingAccum = 12;
         g_frameRateScaling = 4;
@@ -103,16 +103,16 @@ void updateFrame(void) {
         appendMapEvent(8, 0);
         initTacMapView();
         switchIndicatorColor(3, 10);
-        setActivePanel(19);
+        setActivePanel(PANEL_TRACKCAM);
         g_groundTargetLock = g_airTargetLock = -1;
         g_difficultyTier = 2;
-        g_missionStatus = gameData->difficulty;
+        g_difficulty = gameData->difficulty;
         gameData->unk4 = 1;
         g_detailLevel = commData->setupDetail;
         setupLodDistances();
         commData->landingType = 1;
         g_gunAmmo = 1000;
-        if (g_missionStatus == DIFFICULTY_ROOKIE || g_autopilotEngaged != 0) {
+        if (g_difficulty == DIFFICULTY_ROOKIE || g_autopilotEngaged != 0) {
             g_northSouthSign = ((uint16)(g_playerMapY - waypoints[1].mapY) < 0x8000u) ? 1 : -1;
             g_altitude = 2000;
             g_velocity = 8100;
@@ -341,7 +341,7 @@ skip_target_section:
             }
         }
     end_landing_check:
-        if ((g_landingDoneFlag == 0) && (g_missionStatus == DIFFICULTY_ROOKIE) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
+        if ((g_landingDoneFlag == 0) && (g_difficulty == DIFFICULTY_ROOKIE) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
             if (abs(g_playerMapX - g_mapTargets.targets[g_closestThreatIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets.targets[g_closestThreatIndex].mapY) < 0x10) {
                 g_setThrust = g_velocity = g_altitude = 0;
                 g_playerWorldX = (int32)g_mapTargets.targets[g_closestThreatIndex].mapX << 5;
@@ -462,8 +462,8 @@ void countermeasures(int16 eventType) {
     int16 i, slot;
 
     slot = -1;
-    if ((g_eventTimers[eventType])-- <= 0) {
-        g_eventTimers[eventType] = 0;
+    if ((g_decoyCount[eventType])-- <= 0) {
+        g_decoyCount[eventType] = 0;
         hudMessage("Stores exhausted");
     } else {
         for (i = 1; i < 4; i++) {
@@ -475,12 +475,12 @@ void countermeasures(int16 eventType) {
             mapEvents[slot].mapY = g_playerMapY;
             mapEvents[slot].type = eventType;
             mapEvents[slot].ttl =
-                -(g_missionStatus * 3 - 15) * g_frameRateScaling;
+                -(g_difficulty * 3 - 15) * g_frameRateScaling;
             switch (eventType) {
-            case 1:
+            case DECOY_FLARE:
                 name = "Flare";
                 break;
-            case 2:
+            case DECOY_CHAFF:
                 name = "Chaff";
                 break;
             }
@@ -489,7 +489,7 @@ void countermeasures(int16 eventType) {
             hudMessage(strBuf);
             strcpy(strBuf, name);
             strcat(strBuf, ":");
-            strcat(strBuf, itoa(g_eventTimers[eventType], g_itoaScratch, 10));
+            strcat(strBuf, itoa(g_decoyCount[eventType], g_itoaScratch, 10));
             setTimedMessage(strBuf);
         }
         makeSound(SOUND_DECOY, 2);
@@ -620,8 +620,8 @@ void initWeaponLoadout() {
     }
     g_gunAmmo = 1000;
     g_fuelRemaining = 10000;
-    g_eventTimers[2] = 18;
-    g_eventTimers[1] = 12;
+    g_decoyCount[DECOY_CHAFF] = 18;
+    g_decoyCount[DECOY_FLARE] = 12;
     drawWeaponAmmo();
     drawFuelGauge();
     UpdateThrottleState();

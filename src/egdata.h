@@ -57,12 +57,12 @@ extern struct AircraftType aircraftTypes[]; /* 32-byte type records */
 extern struct Sam sams[39];
 extern int16 g_bombDamageMask;
 extern int16 g_fuelRemaining;
-extern int16 g_eventTimers[];
+extern int16 g_decoyCount[];
 extern struct MissileSpec missleSpec[];
 extern int16 missileSpecIndex;
 extern int16 g_gunAmmo;
 extern int16 g_autopilotAltitude;
-extern int16 g_missionStatus;
+extern int16 g_difficulty;
 extern int16 g_difficultyTier;
 extern int16 g_nightMode;
 extern int16 g_inputDisabled;
