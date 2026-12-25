@@ -40,10 +40,10 @@ extern const int16 g_sphereRingTable[16] = {
 /* waypoints: 4 navigation/target waypoints (map X/Y). [0] steerpoint, [3] threat. */
 struct Waypoint waypoints[4];
 
-/* aNone[23]: threat/weapon lethality table indexed by threat type — name,
+/* g_threatTypes[23]: threat/weapon lethality table indexed by threat type — name,
  * lethality (base lethality/range), dangerTier (damage tier), flags
  * (bit 0 read by egthreat.c). Used to score incoming-threat danger. */
-struct Weapon aNone[23] = {
+struct ThreatType g_threatTypes[23] = {
     {"None", 0, 0, 0},
     {"SA-2", 200, 3, 0},
     {"SA-5", 350, 2, 0},
@@ -1846,9 +1846,11 @@ int16 g_ourRoll = 0;
 /* player orientation/altitude view state, shared with egseg2 projection. */
 int16 g_ourHead = 0;
 
-int16 g_viewZ; /* altitude-Z */
+/* g_playerViewAlt: g_altitude compressed: 1:1 up to 0x2000, half scale up
+   to 0x4000, quarter scale above. */
+int16 g_playerViewAlt;
 
-/* g_altitude: airspeed/velocity magnitude. */
+/* g_altitude: the player's true altitude, clamped to g_groundAltitude..60000. */
 uint16 g_altitude = 0;
 int16 g_rotationCounter = 0;
 char g_rollWasNonzero = 0;
@@ -2094,10 +2096,10 @@ int16 g_camRotMatrix[9];
 struct ViewSnapshot g_viewSnapshotRing[16];
 int16 g_knots;
 struct TargetSlot g_targetSlots[2];
-/* g_planeTable: lead name-index word + the 74-entry target array
-   (g_planes), one contiguous block loaded from the mission file. */
-struct GroundTargetTable g_planeTable;
-/* g_unusedViewXSnap/g_unusedViewYSnap: per-frame snapshots of g_viewX_/g_viewY_;
+/* g_mapTargets: lead name-index word + the 74-entry target array
+   (ground sites, bases and ships), one contiguous block loaded from the mission file. */
+struct GroundTargetTable g_mapTargets;
+/* g_unusedViewXSnap/g_unusedViewYSnap: per-frame snapshots of g_playerMapX/g_playerMapY;
    written but never read (dead). */
 int16 g_unusedViewXSnap;
 uint8 buf3d3_1[0x96];
@@ -2128,12 +2130,12 @@ int16 g_viewRoll;
  * backwards for a key match. */
 struct DynTileOverride g_dynTileEntries[94];
 int16 g_threatRefZ;
-int32 g_ViewX;
+int32 g_playerWorldX;
 int16 g_savedSamTtl;
 /* nearestTile: scratch record filled by findNearestTileObject()/
    drawNearestTileObject() and walked by addTileEntry(). */
 struct TileObject nearestTile;
-int32 g_ViewY;
+int32 g_playerWorldY;
 
 /* g_replayLog: tactical-replay event log (events[0..0x600]) + 3D model vertex-X
    table (vertexX[] at +0x600). One 0x640-byte buffer; egseg1.asm reaches
@@ -2153,7 +2155,7 @@ int16 g_skyColorIndex;
 int16 g_sphereRingRadii[16];
 int16 g_hitMapX;
 int16 g_groundAltitude;
-int16 g_viewX_;
+int16 g_playerMapX;
 int16 g_wreckX;
 
 /* Single-byte values (only [0] is used); the extra bytes are trailing pad
@@ -2163,8 +2165,8 @@ int16 g_hitMapY;
 int16 sign3d3;
 int16 g_initPhase;
 int16 g_hitAlt;
-int16 g_viewY_;
-int16 g_planeCount;
+int16 g_playerMapY;
+int16 g_mapTargetCount;
 /* g_unusedEventHist0..2: 3-stage event-history shift register (egframe stepFlightModel);
    head captures an event flag (0xff in asm) and shifts down each frame, but no stage is
    ever read — dead in the original. */
@@ -2232,7 +2234,7 @@ int16 g_cornerSpeed;
 struct TileSceneObject *g_curTileEntry;
 int16 g_viewHeading;
 int16 *g_overlayCenterX;
-int16 g_planeScanCount;
+int16 g_mapTargetScanCount;
 uint8 g_highGeeFlag[1];
 int16 *g_overlayCenterY;
 int16 g_aamSeekerX;

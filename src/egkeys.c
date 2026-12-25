@@ -69,7 +69,7 @@ void keyDispatch(uint16 scanCode) {
         countermeasures(2);
         break;
     case SCAN_L:
-        if (g_viewZ != g_groundAltitude) {
+        if (g_playerViewAlt != g_groundAltitude) {
             *(char *)&g_playerPlaneFlags ^= 1;
             g_gearDownArmed = 0;
             makeSound(32, 2);
@@ -191,7 +191,7 @@ void keyDispatch(uint16 scanCode) {
             g_autopilotAltitude = 0;
             hudMessage("Autopilot off");
         } else {
-            g_autopilotAltitude = g_viewZ < 1000 ? 1000 : g_viewZ;
+            g_autopilotAltitude = g_playerViewAlt < 1000 ? 1000 : g_playerViewAlt;
             hudMessage("Autopilot on");
         }
         break;
@@ -247,9 +247,9 @@ void keyDispatch(uint16 scanCode) {
                 commData->landingType = 2;
             }
             g_ejectState = 1;
-            g_crashCamX = g_viewX_;
-            g_crashCamY = g_viewY_;
-            g_crashCamZ = g_viewZ + 8;
+            g_crashCamX = g_playerMapX;
+            g_crashCamY = g_playerMapY;
+            g_crashCamZ = g_playerViewAlt + 8;
         }
         break;
     }
@@ -260,16 +260,16 @@ void keyDispatch(uint16 scanCode) {
             initWeaponLoadout();
             break;
         case 0x1f00:
-            g_ViewY += 0x20000L >> g_mapZoomLevel;
+            g_playerWorldY += 0x20000L >> g_mapZoomLevel;
             break;
         case 0x2d00:
-            g_ViewY -= 0x20000L >> g_mapZoomLevel;
+            g_playerWorldY -= 0x20000L >> g_mapZoomLevel;
             break;
         case 0x2c00:
-            g_ViewX -= 0x20000L >> g_mapZoomLevel;
+            g_playerWorldX -= 0x20000L >> g_mapZoomLevel;
             break;
         case 0x2e00:
-            g_ViewX += 0x20000L >> g_mapZoomLevel;
+            g_playerWorldX += 0x20000L >> g_mapZoomLevel;
             break;
         }
     }

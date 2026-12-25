@@ -231,9 +231,9 @@ field_0		dw ?
 field_2		dw ?
 field_4		dw ?
 field_6		dw ?
-field_8		dw ?
-field_A		dw ?
-field_C		dw ?
+field_8		dw ?			; heading
+field_A		dw ?			; pitch
+field_C		dw ?			; bank
 field_E		dw ?
 field_10	db 8 dup(?)
 Projectile		ends
@@ -249,7 +249,7 @@ SimObject		ends
 
 ; ---------------------------------------------------------------------------
 
-MapTarget		struc ;	(sizeof=0x10, mappedto_14) ; XREF: dseg:g_planes/r
+MapTarget		struc ;	(sizeof=0x10, mappedto_14) ; XREF: dseg:g_mapTargets.targets/r
 field_0		dw ?			; XREF:	updateTracerParticles+60/r findWaypointFeatures+60/r ...
 field_2		dw ?			; XREF:	updateTracerParticles+68/r findWaypointFeatures+40/r ...
 field_4		dw ?
@@ -362,8 +362,8 @@ EXTRN _g_frameTimingAccum:WORD
 EXTRN _frameTick:WORD
 EXTRN _g_frameRateScaling:WORD
 EXTRN _g_playerPlaneFlags:WORD
-EXTRN _g_viewX_:WORD
-EXTRN _g_viewY_:WORD
+EXTRN _g_playerMapX:WORD
+EXTRN _g_playerMapY:WORD
 EXTRN _gfx_allocPage:PROC
 EXTRN _gfx_drawString:PROC
 EXTRN _g_viewMode:WORD
@@ -392,7 +392,7 @@ EXTRN lzw_dictIndex:WORD
 EXTRN _g_nightMode:WORD
 EXTRN _g_hudVisible:WORD
 EXTRN _g_hudBottomY:WORD
-EXTRN _g_planeCount:WORD
+EXTRN _g_mapTargetCount:WORD
 EXTRN _g_groundUnitCount:WORD
 EXTRN aF15dgtl_bin:BYTE
 EXTRN aFileClosingError:BYTE

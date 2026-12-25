@@ -7,7 +7,7 @@ void fireAirThreat(int16 objIdx);
 void spawnEnemyAircraft(int16 slot, int16 objType);
 void updateThreatTargeting();
 void destroyAircraft(int16 objIdx);
-void destroyGroundTarget(int16 planeIdx);
+void destroyGroundTarget(int16 targetIdx);
 void bombTarget(void);
 void fireMissile();
 void testWorldPosVisible(int16 worldX, int16 worldY, int16 worldZ);

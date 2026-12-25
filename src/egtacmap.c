@@ -46,8 +46,8 @@ void renderHudFrame(int16 unused) {
     char seekerShift;
     g_drawPage = gfx_getDisplayPage();
     // probably x,y
-    deltaX = waypoints[waypointIndex].mapX - g_viewX_;
-    deltaY = waypoints[waypointIndex].mapY - g_viewY_;
+    deltaX = waypoints[waypointIndex].mapX - g_playerMapX;
+    deltaY = waypoints[waypointIndex].mapY - g_playerMapY;
     g_waypointBearing = computeBearing(deltaX, -deltaY);
     if (g_hudVisible != 0) {
         if (g_damageTakenFlag != 0) {
@@ -84,13 +84,13 @@ void renderHudFrame(int16 unused) {
             if (speedBarLen) drawViewportLine(72, 85 - speedBarLen, 72, 85);
             drawViewportLine(247, 56, 247, clampRange(-((g_climbRate >> 4) - 56), 20, 85));
             if ((g_playerPlaneFlags & 1) == 0 && (frameTick & 1) != 0 && gameData->unk4 != 0 && g_climbRate < 0) {
-                climbMarkerY = (((g_planeTable.planes[g_closestThreatIndex].flags & 0x200 ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
+                climbMarkerY = (((g_mapTargets.targets[g_closestThreatIndex].flags & 0x200 ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
                 setDrawColor(0xf);
                 drawViewportLine(242, climbMarkerY - 2, 244, climbMarkerY);
                 drawViewportLine(242, climbMarkerY + 2, 244, climbMarkerY);
             }
             // stall warning display
-            if (g_knots < g_cornerSpeed && g_groundAltitude != g_viewZ && frameTick & 1) {
+            if (g_knots < g_cornerSpeed && g_groundAltitude != g_playerViewAlt && frameTick & 1) {
                 drawStringActivePage("stall warning", 132, 30, 0xf);
             }
             if (g_currentWeaponType == 0 || g_currentWeaponType == 2) {
@@ -228,13 +228,13 @@ void redrawTacMap(int16 centerX, int16 centerY) {
     }
     savedPage = g_drawPage;
     g_drawPage = gfx_getDisplayPage();
-    for (idx = 1; idx < g_planeCount; idx++) {
-        if (g_planeTable.planes[idx].active != 0 && !(g_planeTable.planes[idx].flags & 0x80) &&
-            objectToScreen(g_planeTable.planes[idx].mapX, g_planeTable.planes[idx].mapY, &screenX, &screenY)) {
+    for (idx = 1; idx < g_mapTargetCount; idx++) {
+        if (g_mapTargets.targets[idx].active != 0 && !(g_mapTargets.targets[idx].flags & 0x80) &&
+            objectToScreen(g_mapTargets.targets[idx].mapX, g_mapTargets.targets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, 0xa4, 0, 4, 4, 0);
         }
-        if (((g_planeTable.planes[idx].flags & 0x481) == 0x401 || (g_planeTable.planes[idx].flags & 0x200)) &&
-            objectToScreen(g_planeTable.planes[idx].mapX, g_planeTable.planes[idx].mapY, &screenX, &screenY)) {
+        if (((g_mapTargets.targets[idx].flags & 0x481) == 0x401 || (g_mapTargets.targets[idx].flags & 0x200)) &&
+            objectToScreen(g_mapTargets.targets[idx].mapX, g_mapTargets.targets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, (uint8)gfxModeUnset != 0 ? 0xac : 0xb0, 0, 4, 4, 0);
         }
     }
@@ -261,7 +261,7 @@ void zoomIn(void) {
     } else {
         if (g_mapMode == 0 && g_mapZoomLevel < 9) {
             g_mapZoomLevel++;
-            redrawTacMap(g_viewX_, g_viewY_);
+            redrawTacMap(g_playerMapX, g_playerMapY);
         }
         if (g_mapMode == 1) {
             g_radarScopeRange++;
@@ -276,7 +276,7 @@ void zoomOut(void) {
     } else {
         if (g_mapMode == 0 && g_mapZoomLevel > 2) {
             g_mapZoomLevel--;
-            redrawTacMap(g_viewX_, g_viewY_);
+            redrawTacMap(g_playerMapX, g_playerMapY);
         }
         if (g_mapMode == 1 && g_radarScopeRange != 0) {
             g_radarScopeRange--;
@@ -565,5 +565,5 @@ void setTimedMessage(char *message) {
 
 // ==== seg000:0xa224 ====
 int16 missileTargetCompat(int16 weaponType, int16 objIdx) {
-    return (int16)(char)g_targetCompatTable[weaponType * 13 + ((int16)(char)g_shapeTargetCategory[g_planeTable.planes[objIdx].nameIndex & 0x7f] & 0xf)];
+    return (int16)(char)g_targetCompatTable[weaponType * 13 + ((int16)(char)g_shapeTargetCategory[g_mapTargets.targets[objIdx].nameIndex & 0x7f] & 0xf)];
 }

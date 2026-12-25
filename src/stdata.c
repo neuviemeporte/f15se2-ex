@@ -211,8 +211,8 @@ int16 errorCodeStr = 0;
 int16 bufPageDesc[7] = {0, 0, 0x0F, 0, 0, 0, 0x0100};
 int16 *bufPtr = bufPageDesc;
 
-/* Weapon table (struct Weapon, 14 bytes/entry, 23 entries) */
-const struct Weapon aNone[] = {
+/* Threat type table (struct ThreatType, 14 bytes/entry, 23 entries) */
+const struct ThreatType g_threatTypes[] = {
     {"None", 0, 0, 0x0000},
     {"SA-2", 200, 3, 0x0000},
     {"SA-5", 350, 2, 0x0000},

@@ -168,20 +168,21 @@ STATIC_ASSERT(sizeof(struct ViewSnapshot) == 16);
 
 // In-flight guided-weapon tracking (g_projectiles[12]): slots 0-7 = SAM/ground
 // threat shots, 8-11 = player-fired missiles. fireMissile() claims a slot whose
-// ttl == 0 and seeds the launch position; ttl counts down the flight time. 0x18 bytes.
+// ttl == 0 and seeds the position and attitude, which are then updated every frame; ttl
+// counts down the flight time. 0x18 bytes.
 struct Projectile {
-    uint16 mapX;      // +0x00  launch map X coord
-    uint16 mapY;      // +0x02  launch map Y coord
+    uint16 mapX;      // +0x00  map X coord
+    uint16 mapY;      // +0x02  map Y coord
     int16 alt;        // +0x04  altitude (render target)
     int16 speed;      // +0x06  speed/range term
-    int16 worldX;     // +0x08  launch world X
-    int16 worldY;     // +0x0A  launch world Y
-    int16 worldZ;     // +0x0C  launch world Z
+    int16 heading;    // +0x08  yaw
+    int16 pitch;      // +0x0A
+    int16 bank;       // +0x0C  roll
     int16 ttl;        // +0x0E  flight-time countdown (0 = free slot)
     int16 specIdx;    // +0x10  weapon/threat spec index into sams[]
     int16 weaponIdx;  // +0x12  index into missiles[] (player-fired)
     int16 targetLock; // +0x14  tracked target id (-1 = none)
-    int16 targetRef;  // +0x16  ground threat: target index (>0 plane / <0 -simObject); player missile: loft angle
+    int16 targetRef;  // +0x16  ground threat: >0 g_mapTargets.targets index / <0 -simObject index; player missile: loft angle
 };
 STATIC_ASSERT(sizeof(struct Projectile) == 24);
 
@@ -211,7 +212,7 @@ STATIC_ASSERT(sizeof(struct BulletTrack) == 12);
 
 #pragma pack(1)
 struct SimObject {
-    int16 objType; // +0x00  spec index into g_planes
+    int16 objType; // +0x00  base or current destination: index into g_mapTargets.targets
     uint16 posX;   // +0x02  world X seed; worldX = posX << 5
     uint16 posY;   // +0x04  world Y seed; worldY = posY << 5
     int16 alt;     // +0x06  altitude
@@ -255,14 +256,14 @@ struct MapTarget {
 STATIC_ASSERT(sizeof(struct MapTarget) == 16);
 
 /* GroundTargetTable: the in-mission target table. The 16-bit name-index column
- * is read as `((int16*)&g_planeTable)[idx*8]` — a stride-16 view that, thanks to
- * the 2-byte lead word before planes[], yields planes[idx-1].secondaryNameIndex (and the
- * lead sentinel at idx 0). planes[] and the lead word are therefore one
+ * is read as `((int16*)&g_mapTargets)[idx*8]` — a stride-16 view that, thanks to
+ * the 2-byte lead word before targets[], yields targets[idx-1].secondaryNameIndex (and the
+ * lead sentinel at idx 0). targets[] and the lead word are therefore one
  * contiguous object; the mission loader deserialises it as a unit. */
 #pragma pack(1)
 struct GroundTargetTable {
-    int16 nameIndexLead;         /* leading name-index sentinel */
-    struct MapTarget planes[74]; /* g_planes */
+    int16 nameIndexLead;          /* leading name-index sentinel */
+    struct MapTarget targets[74]; /* ground sites, bases and ships; [0] is an ad-hoc map point */
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct GroundTargetTable) == 2 + 74 * 16);
@@ -291,12 +292,12 @@ struct ReplayLog {
 STATIC_ASSERT(sizeof(struct ReplayLog) == 0x640);
 
 struct TargetSlot {
-    int16 state;      // +0x00  lock state (3/4/>=5)
-    int16 planeIndex; // +0x02  index into g_planes
-    int16 viewIndex;  // +0x04  index into g_planes (g_playerTargetIndex for slot 0)
-    int16 flags;      // +0x06  (high byte = active)
-    int16 seedNoise;  // +0x08  never written; low 4 bits sampled as RNG noise in initFrameRandom()
-    int16 unused[4];  // +0x0A..0x11
+    int16 state;       // +0x00  lock state (3/4/>=5)
+    int16 targetIndex; // +0x02  index into g_mapTargets.targets
+    int16 viewIndex;   // +0x04  index into g_mapTargets.targets (g_playerTargetIndex for slot 0)
+    int16 flags;       // +0x06  (high byte = active)
+    int16 seedNoise;   // +0x08  never written; low 4 bits sampled as RNG noise in initFrameRandom()
+    int16 unused[4];   // +0x0A..0x11
 };
 STATIC_ASSERT(sizeof(struct TargetSlot) == 18);
 
@@ -404,16 +405,16 @@ struct Sam {
 };
 STATIC_ASSERT(sizeof(struct Sam) == 18);
 
-// weapon/SAM entry (first table, accessed with stride 14)
+// threat type entry: g_threatTypes[], indexed by MapTarget.active (14 bytes)
 #pragma pack(1)
-struct Weapon {
+struct ThreatType {
     char name[8];     /* null-terminated, zero-padded to 8 */
     int16 lethality;  /* +0x08 dominant threat-score term (0..500) */
     int16 dangerTier; /* +0x0A small 0..8 threat-score multiplier */
     int16 flags;      /* +0x0C bit0 = radar-guided */
 };
 #pragma pack()
-STATIC_ASSERT(sizeof(struct Weapon) == 14);
+STATIC_ASSERT(sizeof(struct ThreatType) == 14);
 
 // weapon loadout entry (accessed with stride 0xD words)
 #pragma pack(1)

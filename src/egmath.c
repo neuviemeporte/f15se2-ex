@@ -56,13 +56,13 @@ void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, 
 
     dataOff = shapeDataOffset(shapeId);
     drawPg = (g_drawPage == 0) ? g_pageFront : g_pageBack;
-    relX = worldX - g_ViewX;
-    relY = worldY + g_ViewY - 0x01000000L;
-    altDiff = altitude - g_viewZ;
+    relX = worldX - g_playerWorldX;
+    relY = worldY + g_playerWorldY - 0x01000000L;
+    altDiff = altitude - g_playerViewAlt;
     if ((g_viewMode & 0x80) != 0) {
-        relX += g_ViewX - g_camEyeX;
-        relY += g_camEyeY - g_ViewY;
-        altDiff += g_viewZ - g_camEyeZ;
+        relX += g_playerWorldX - g_camEyeX;
+        relY += g_camEyeY - g_playerWorldY;
+        altDiff += g_playerViewAlt - g_camEyeZ;
     }
     scaleShift = (g_halfScaleRender != 0) ? (scaleShift - 2) : (scaleShift - 3);
     if (scaleShift > 0) {
@@ -104,9 +104,9 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
 
     if (mode < 2) {
         g_trkRoll = 0;
-        relX = worldX - g_viewX_;
-        relY = worldY - g_viewY_;
-        relZ = (altitude - g_viewZ) >> 5;
+        relX = worldX - g_playerMapX;
+        relY = worldY - g_playerMapY;
+        relZ = (altitude - g_playerViewAlt) >> 5;
         bearing = computeBearing(relX, -relY);
         pitch = computeBearing(relZ, rangeApprox(relX, relY));
         range = rangeApprox(relZ, rangeApprox(relX, relY));
@@ -149,9 +149,9 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
         relY = -(cosMul(bearing, radius)) >> (char)shift;
         relZ = sinMul(pitch, range) >> (char)shift;
     } else {
-        relX = (worldX - g_viewX_) << 4;
-        relY = (worldY - g_viewY_) << 4;
-        relZ = (altitude - g_viewZ) >> 1;
+        relX = (worldX - g_playerMapX) << 4;
+        relY = (worldY - g_playerMapY) << 4;
+        relZ = (altitude - g_playerViewAlt) >> 1;
         g_trkBearing = g_ourHead;
         g_trkPitch = g_extViewPitch;
         g_trkRoll = g_ourRoll;

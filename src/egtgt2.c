@@ -1,4 +1,4 @@
-/* egtgt2.c — world->HUD projection + range/bearing helpers (reads g_viewZ
+/* egtgt2.c — world->HUD projection + range/bearing helpers (reads g_playerViewAlt
    as int16). Split from egtarget.c at the projectWorldToHud boundary. */
 #include "eg3dmap.h"
 #include "eg3dview.h"
@@ -55,14 +55,14 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
     int16 relZ;
     int32 camDepth;
 
-    relX = g_viewX_ - worldX;
-    relY = worldY - g_viewY_;
-    relZ = (worldZ - g_viewZ) >> 5;
+    relX = g_playerMapX - worldX;
+    relY = worldY - g_playerMapY;
+    relZ = (worldZ - g_playerViewAlt) >> 5;
 
     if (g_viewMode & 0x80) {
-        relX -= (int16)((g_ViewX - g_camEyeX) >> 5);
-        relY -= (int16)((g_ViewY - g_camEyeY) >> 5);
-        relZ -= (int16)((-((int32)(uint16)g_viewZ - (int32)g_camEyeZ)) >> 5);
+        relX -= (int16)((g_playerWorldX - g_camEyeX) >> 5);
+        relY -= (int16)((g_playerWorldY - g_camEyeY) >> 5);
+        relZ -= (int16)((-((int32)(uint16)g_playerViewAlt - (int32)g_camEyeZ)) >> 5);
     }
 
     camX = rotateVectorComponent(0, relX, relY, relZ);
@@ -117,14 +117,14 @@ int16 findWaypointEntry(int16 mapX, int16 mapY) {
     if ((g_nearestTileObj = findNearestTileObject((int32)mapX << 5, (0x8000L - (int32)mapY) << 5))) {
         mapX = g_nearestTileObj->x >> 5;
         mapY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
-        for (idx = 1; idx < g_planeCount; idx++) {
-            if (g_planeTable.planes[idx].mapX == mapX && g_planeTable.planes[idx].mapY == mapY) {
+        for (idx = 1; idx < g_mapTargetCount; idx++) {
+            if (g_mapTargets.targets[idx].mapX == mapX && g_mapTargets.targets[idx].mapY == mapY) {
                 return idx;
             }
         }
-        g_planeTable.planes[0].mapX = mapX;
-        g_planeTable.planes[0].mapY = mapY;
-        g_planeTable.planes[0].nameIndex = g_nearestTileObj->id + 0x100;
+        g_mapTargets.targets[0].mapX = mapX;
+        g_mapTargets.targets[0].mapY = mapY;
+        g_mapTargets.targets[0].nameIndex = g_nearestTileObj->id + 0x100;
         if (g_smokeSourceIdx == 0) {
             g_smokeSourceIdx = -1;
         }
@@ -136,7 +136,7 @@ int16 findWaypointEntry(int16 mapX, int16 mapY) {
 
 // ==== seg000:0xc7a2 ====
 int16 computeMapTargetRange(int16 targetIdx) {
-    return computeTargetBearing(g_planeTable.planes[targetIdx].mapX, g_planeTable.planes[targetIdx].mapY, 1);
+    return computeTargetBearing(g_mapTargets.targets[targetIdx].mapX, g_mapTargets.targets[targetIdx].mapY, 1);
 }
 
 // ==== seg000:0xc7c6 ====
@@ -147,8 +147,8 @@ int16 computeSimObjectRange(int16 objIdx) {
 // ==== seg000:0xc7ea ====
 int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
     int16 dx, dy;
-    dx = g_viewX_ - targetX;
-    dy = g_viewY_ - targetY;
+    dx = g_playerMapX - targetX;
+    dy = g_playerMapY - targetY;
     if (wantBearing != 0) {
         g_targetBearing = computeBearing(-dx, dy);
     }
@@ -158,15 +158,15 @@ int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
 
 // ==== seg000:0xc82d ====
 int16 computeLoftAngle() {
-    return (int16)((uint32)((int32)(0x4000 - abs(g_ourPitch)) << 12) / (uint32)(uint16)(g_viewZ + 0x1000)) - 0x4000;
+    return (int16)((uint32)((int32)(0x4000 - abs(g_ourPitch)) << 12) / (uint32)(uint16)(g_playerViewAlt + 0x1000)) - 0x4000;
 }
 
 // ==== seg000:0xc864 ====
 int16 getTargetSymbol(int16 wpIdx) {
-    if (g_planeTable.planes[wpIdx].flags & 0x80) {
+    if (g_mapTargets.targets[wpIdx].flags & 0x80) {
         return (isTargetOverWater(wpIdx) ? (int16)(char)g_waterTargetId[0] : (int16)(char)g_landTargetId[0]) + 0x100;
     } else {
-        return g_planeTable.planes[wpIdx].nameIndex;
+        return g_mapTargets.targets[wpIdx].nameIndex;
     }
 }
 
@@ -174,6 +174,6 @@ int16 getTargetSymbol(int16 wpIdx) {
 int16 isTargetOverWater(int16 wpIdx) {
     int16 category;
 
-    category = ((char *)g_shapeTargetCategory)[g_planeTable.planes[wpIdx].nameIndex & 0x7f] & 0x0f;
+    category = ((char *)g_shapeTargetCategory)[g_mapTargets.targets[wpIdx].nameIndex & 0x7f] & 0x0f;
     return (category == 12 || category == 9 || category == 11) ? 1 : 0;
 }

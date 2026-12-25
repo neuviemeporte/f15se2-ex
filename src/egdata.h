@@ -52,7 +52,7 @@ extern const int16 g_sphereRingTable[16];
 extern struct Waypoint waypoints[4];
 extern int16 waypointIndex;
 extern int16 g_unusedWaypointTail;
-extern const struct Weapon aNone[];
+extern const struct ThreatType g_threatTypes[];
 extern struct AircraftType aircraftTypes[]; /* 32-byte type records */
 extern struct Sam sams[39];
 extern int16 g_bombDamageMask;
@@ -154,12 +154,12 @@ extern int16 g_matrixScratch[];
 extern int16 g_ourHead;
 extern int16 g_ourPitch;
 extern int16 g_ourRoll;
-/* g_viewZ: altitude-Z. int16 for most TUs; egtarget.c reads the same storage
-   as uint16 (it #defines G_VIEWZ_UNSIGNED before including this header). */
-#ifdef G_VIEWZ_UNSIGNED
-extern uint16 g_viewZ;
+/* g_playerViewAlt: compressed player altitude. int16 for most TUs; egtarget.c reads the same storage
+   as uint16 (it #defines G_PLAYERVIEWALT_UNSIGNED before including this header). */
+#ifdef G_PLAYERVIEWALT_UNSIGNED
+extern uint16 g_playerViewAlt;
 #else
-extern int16 g_viewZ;
+extern int16 g_playerViewAlt;
 #endif
 extern uint16 g_altitude;
 extern char g_orientationDirty;
@@ -237,7 +237,7 @@ extern int16 g_enemyThreatCount;
 extern int16 g_camRotMatrix[];
 extern struct ViewSnapshot g_viewSnapshotRing[];
 extern int16 g_knots;
-extern struct GroundTargetTable g_planeTable;
+extern struct GroundTargetTable g_mapTargets;
 extern int16 g_unusedViewXSnap;
 extern uint8 buf3d3_1[];
 extern int16 g_bulletTrackCount;
@@ -262,10 +262,10 @@ extern uint8 hercFlag;
 extern int16 g_viewRoll;
 extern struct DynTileOverride g_dynTileEntries[]; // overlaps the following bytes with structs
 extern int16 g_threatRefZ;
-extern int32 g_ViewX;
+extern int32 g_playerWorldX;
 extern int16 g_savedSamTtl;
 extern struct TileObject nearestTile;
-extern int32 g_ViewY;
+extern int32 g_playerWorldY;
 extern struct ReplayLog g_replayLog;
 extern int16 g_ejectState;
 extern uint8 g_modelVertY[];
@@ -279,15 +279,15 @@ extern int16 g_skyColorIndex;
 extern int16 g_sphereRingRadii[];
 extern int16 g_hitMapX;
 extern int16 g_groundAltitude;
-extern int16 g_viewX_;
+extern int16 g_playerMapX;
 extern int16 g_wreckX;
 extern uint8 g_waterTargetId[];
 extern int16 g_hitMapY;
 extern int16 sign3d3;
 extern int16 g_initPhase;
 extern int16 g_hitAlt;
-extern int16 g_viewY_;
-extern int16 g_planeCount;
+extern int16 g_playerMapY;
+extern int16 g_mapTargetCount;
 extern int16 g_unusedEventHist0;
 extern int16 g_wreckY;
 extern uint8 g_tileKillTally[0x64];
@@ -346,7 +346,7 @@ extern int16 g_cornerSpeed;
 extern struct TileSceneObject *g_curTileEntry;
 extern int16 g_viewHeading;
 extern int16 *g_overlayCenterX;
-extern int16 g_planeScanCount;
+extern int16 g_mapTargetScanCount;
 extern uint8 g_highGeeFlag[];
 extern int16 *g_overlayCenterY;
 extern int16 g_aamSeekerX;

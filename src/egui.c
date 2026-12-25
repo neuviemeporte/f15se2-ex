@@ -39,8 +39,8 @@ void drawTacticalMap(char page) {
         gridStep = (1 << (2 - (uint8)g_radarScopeRange)) + 1;
     }
     gridLo = 1 - gridStep;
-    gridX = g_viewX_ & 0xf800;
-    gridY = g_viewY_ & 0xf800;
+    gridX = g_playerMapX & 0xf800;
+    gridY = g_playerMapY & 0xf800;
     i = gridLo * 2;
     while (gridStep * 2 >= i) {
         projectMapPoint(i * 0x400 + gridX, gridY + 0x1c00);
@@ -70,7 +70,7 @@ void drawTacticalMap(char page) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, g_scopeArcColor);
                 }
                 code = g_simObjects[i].heading.w - g_ourHead + 0x800;
-                altDiff = g_simObjects[i].alt - g_viewZ;
+                altDiff = g_simObjects[i].alt - g_playerViewAlt;
                 altBand = 0;
                 if (altDiff < -1000) {
                     altBand = 1;
@@ -100,36 +100,36 @@ void drawTacticalMap(char page) {
                 if (i >= 8) {
                     setDrawColor(0x0f);
                 }
-                code = g_projectiles[i].worldX - g_ourHead;
+                code = g_projectiles[i].heading - g_ourHead;
                 drawScreenLineOnePage(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, vtxScratch.vproj.x.lo - sinMul(code, radius), cosMul(code, radius) + vtxScratch.vproj.y.lo);
             }
         }
     }
-    for (i = 0; i < g_planeCount; i++) {
-        if (!(g_planeTable.planes[i].flags & 0x80)) {
-            projectMapPoint(g_planeTable.planes[i].mapX, g_planeTable.planes[i].mapY);
+    for (i = 0; i < g_mapTargetCount; i++) {
+        if (!(g_mapTargets.targets[i].flags & 0x80)) {
+            projectMapPoint(g_mapTargets.targets[i].mapX, g_mapTargets.targets[i].mapY);
             if (g_projDepth != -1) {
                 if (g_currentWeaponType == 2 && i == g_groundTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 code = 5;
-                if (g_planeTable.planes[i].flags & 0x201) {
+                if (g_mapTargets.targets[i].flags & 0x201) {
                     code = (((-g_ourHead + 0x1000) >> 13) & 3) + 8;
                 }
-                if (g_planeTable.planes[i].active != 0) {
+                if (g_mapTargets.targets[i].active != 0) {
                     code = 1;
                 }
-                if (g_planeTable.planes[i].flags & 8) {
+                if (g_mapTargets.targets[i].flags & 8) {
                     code = 7;
                 }
-                if (i == g_targetSlots[0].planeIndex || i == g_targetSlots[1].planeIndex) {
+                if (i == g_targetSlots[0].targetIndex || i == g_targetSlots[1].targetIndex) {
                     code = 6;
                 }
                 blitGaugeSprite(code, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
             }
         }
     }
-    projectMapPoint(g_viewX_, g_viewY_);
+    projectMapPoint(g_playerMapX, g_playerMapY);
     if (g_projDepth != -1) {
         blitGaugeSprite(0, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
     }
@@ -166,8 +166,8 @@ void projectMapPoint(int16 mapX, int16 mapY) {
     char shift;
     g_projDepth = 0;
     shift = 7 - (char)g_radarScopeRange;
-    scaledX = (mapX - g_viewX_) >> shift;
-    scaledY = (g_viewY_ - mapY) >> shift;
+    scaledX = (mapX - g_playerMapX) >> shift;
+    scaledY = (g_playerMapY - mapY) >> shift;
     vtxScratch.vproj.x.lo = cosMul(g_ourHead, scaledX) - sinMul(g_ourHead, scaledY);
     vtxScratch.vproj.y.lo = cosMul(g_ourHead, scaledY) + sinMul(g_ourHead, scaledX);
     vtxScratch.vproj.x.lo += 160;
