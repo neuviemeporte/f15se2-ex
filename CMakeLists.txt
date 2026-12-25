@@ -325,6 +325,10 @@ if(AUTOSTART)
     target_compile_definitions(f15se2_core PUBLIC DEBUG_AUTOSTART)
 endif()
 target_link_libraries(f15se2_core PUBLIC SDL3::SDL3)
+# libstdc++ before GCC 9.1 ships std::filesystem in a separate library (e.g. RHEL 8's GCC 8).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.1)
+    target_link_libraries(f15se2_core PUBLIC stdc++fs)
+endif()
 
 #------------------------------------------------------------------------------
 # Render backends. Each optional backend is one module: its source, its libraries
