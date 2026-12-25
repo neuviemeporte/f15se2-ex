@@ -89,6 +89,7 @@ restart_40a8:
     } while ((gameData->theater != THEATER_DS) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
     for (slot = 0; slot < 2; slot++) {
         baseDist[slot] = 0x7fff;
+        targets[slot].baseIdx = 0;
         for (idx = worldObjectCount; idx < readItemSize; idx++) {
             if (((worldObjects[idx].targetFlags & 0x500) != 0) && ((worldObjects[idx].targetFlags & 0x201) != 0) && ((worldObjects[idx].targetFlags & 0x800) == 0)) {
                 // placed in var_1C in IDA, but this looks like an array, sort out stack layout later
@@ -106,11 +107,13 @@ restart_40a8:
             minDist -= 5 - difficultySaved;
             goto restart_40a8;
         }
-    } else {
-        if (baseDist[0] == 0x7fff) {
-            if (baseDist[1] == 0x7fff) goto restart_40a8;
-            baseDist[0] = baseDist[1];
-            targets[0].baseIdx = targets[1].baseIdx;
+    }
+    /* A target with no base in range shares the other target's base. */
+    if (baseDist[0] == 0x7fff && baseDist[1] == 0x7fff) goto restart_40a8;
+    for (slot = 0; slot < 2; slot++) {
+        if (baseDist[slot] == 0x7fff) {
+            baseDist[slot] = baseDist[1 - slot];
+            targets[slot].baseIdx = targets[1 - slot].baseIdx;
         }
     }
     for (idx = 0; idx < 2; idx++) {

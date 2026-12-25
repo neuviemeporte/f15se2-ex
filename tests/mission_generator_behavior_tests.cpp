@@ -43,6 +43,7 @@ const int FLIGHT_COUNT = PATROL_COUNT + 4;
 const int FLAG_HOSTS_PATROLS = 0x1;
 const int FLAG_OPTIONAL_DEFENSE = 0x8;
 const int FLAG_AIRBASE = 0x101;
+const int FLAG_CARRIER = 0x601;
 
 const int FLIGHT_PATROL = 0x80;
 
@@ -211,6 +212,21 @@ void testTargets() {
     require(sawMapSite && sawPlacedSite, "both named and unnamed sites are used as targets");
 }
 
+// Port divergence: upstream leaves the base unset when none is in range of a target,
+// which puts it in the corner of the map.
+void testBaseOutOfRange() {
+    for (int seed = 0; seed < SEEDS; seed++) {
+        buildWorld(seed, seed & 3, false, false);
+        readItemSize = FIRST_BASE + 1;
+        worldObjects[FIRST_BASE].x_coord = (uint16)tileCentre(2);
+        worldObjects[FIRST_BASE].targetFlags = FLAG_CARRIER;
+        runGenerator();
+        requireValidTargets();
+        require(targets[0].baseIdx == FIRST_BASE && targets[1].baseIdx == FIRST_BASE,
+                "a target out of range of every base shares the other target's base");
+    }
+}
+
 void testNightAndWeapons() {
     int night = 0;
     for (int seed = 0; seed < SEEDS; seed++) {
@@ -363,7 +379,8 @@ void testHistoricalMissionWithMissingSite() {
         runGenerator();
         requireValidTargets();
 
-        require(usesAirbase(targets[0]), "a historical mission starts at an airbase");
+        require(usesAirbase(targets[0]) && usesAirbase(targets[1]),
+                "a historical mission starts and ends at an airbase");
         const struct WorldObject &site = worldObjects[targets[0].targetIdx];
         bool preset = false;
         for (int i = 0; i < targetCoordsCount[PICK]; i++) {
@@ -383,6 +400,7 @@ void testHistoricalMissionWithMissingSite() {
 int main() {
     test_headless_init();
     testTargets();
+    testBaseOutOfRange();
     testNightAndWeapons();
     testDefensesFollowDifficulty();
     testRadarCoverageFollowsDifficulty();
