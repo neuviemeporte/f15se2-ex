@@ -11,16 +11,8 @@
 int16 loadF15DgtlBin() { return 0; }
 
 // === Joystick/Input Stubs ===
-int16 FAR initJoystickCalibration() { return 0; }
-void seedJoystickBaseline() {}
-int16 FAR readCalibratedJoystick() {
-    joyAxes[0] = 0x80;
-    joyAxes[1] = 0x80;
-    return 0;
-}
-void readJoystickHardware() {}
-void computeJoystickAxis() {}
-int16 FAR restoreJoystickData(uint8 FAR *ptr) { return 0; }
+void FAR centerJoystick(void) {}
+void FAR saveJoystickData(uint8 FAR *data) {}
 
 /* setInt9Handler/restoreInt9Handler (the keyboard ISR) live in eginput.c. */
 
@@ -48,6 +40,10 @@ uint8 timerCounter2 = 0;
 uint8 timerCounter3 = 0;
 uint8 timerCounter4 = 0;
 uint8 timerHandlerInstalled = 0;
+uint8 g_frameSyncPending = 0;
+uint16 g_frameTimingAccum = 0;
+uint8 g_timerTickByte = 0;
+uint8 joyAxes[4] = {0};
 int16 lineX1 = 0;
 int16 lineX2 = 0;
 int16 lineY1 = 0;

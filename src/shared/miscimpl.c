@@ -5,9 +5,12 @@
 
 #include "inttype.h"
 #include "pointers.h"
+#include "const.h"
 #include <dos.h>
 #include <string.h>
 #include <stdio.h>
+
+extern uint8 joyAxes[];
 
 static void miscdbg(const char *msg) {
     FILE *f = fopen("NOASM.LOG", "a");
@@ -24,18 +27,16 @@ void installCBreakHandler(void) {
 void restoreCbreakHandler(void) {
 }
 
-void pollJoystick(void) {
+/* No joystick support, so the stick is always centered */
+void FAR pollJoystick(void) {
+    joyAxes[0] = joyAxes[1] = JOY_CENTER;
 }
 
-void FAR copyJoystickData(uint8 *ptr) {}
-
-void mystrcat(char *dst, const char *src) {
-    strcat(dst, src);
-}
+void FAR copyJoystickData(uint8 FAR *ptr) {}
 
 void intDispatch(int16 intnum, uint8 *inreg, uint8 *outreg) {
     union REGS r;
-    /* inreg[0] = AL, inreg[1] = AH based on stinit.c usage */
+    /* inreg[0] = AL, inreg[1] = AH */
     r.h.al = inreg[0];
     r.h.ah = inreg[1];
     int86(intnum, &r, &r);
@@ -43,22 +44,11 @@ void intDispatch(int16 intnum, uint8 *inreg, uint8 *outreg) {
     outreg[1] = r.h.ah;
 }
 
-void doNothing2(const char *msg, int16 a, int16 b, int16 c) {
-}
-
 int16 getTimeOfDay(void) {
     return 0;
 }
 
-int16 mystrlen(const char *s) {
-    return strlen(s);
-}
-
-void nearmemset(void *dst, char val, int16 count) {
-    memset(dst, val, count);
-}
-
-int16 loadOverlay(const char *filename) {
+uint16 loadOverlay(const char *filename) {
     return 0;
 }
 

@@ -1,11 +1,20 @@
-;
-; shared_cbreak.inc - Ctrl+Break handler shared between start.exe and end.exe
-;
-; Required EQU definitions before INCLUDE:
-;   cbreakSavedSeg - word variable for saved handler segment
-;   cbreakSavedOfs - word variable for saved handler offset
-;   cbreakFlag     - byte variable set to 0FFh on Ctrl+Break
-;
+; cbreak.asm - Ctrl+Break handler
+.8086
+.MODEL SMALL
+
+PUBLIC _installCBreakHandler
+PUBLIC _restoreCbreakHandler
+PUBLIC getInterruptHandler
+PUBLIC cbreakHandler
+PUBLIC _cbreakHit
+
+.DATA
+
+_cbreakHit db 0 ; 0FFh after Ctrl+Break
+origCBreakSeg dw 0
+origCBreakOfs dw 0
+
+.CODE
 
 _installCBreakHandler proc near
     push si
@@ -14,8 +23,8 @@ _installCBreakHandler proc near
     push ds
     mov si, 6Ch    ; IRQ_CBREAK (1Bh) * 4
     call getInterruptHandler
-    mov word ptr cbreakSavedOfs, bx
-    mov word ptr cbreakSavedSeg, ax
+    mov word ptr origCBreakOfs, bx
+    mov word ptr origCBreakSeg, ax
     mov ax, seg @code
     mov dx, offset cbreakHandler
     mov ds, ax
@@ -25,18 +34,18 @@ _installCBreakHandler proc near
     pop dx
     pop di
     pop si
-    retn
+    ret
 _installCBreakHandler endp
 
 _restoreCbreakHandler proc near
     push ds
-    mov ax, word ptr cbreakSavedSeg
-    mov dx, word ptr cbreakSavedOfs
+    mov ax, word ptr origCBreakSeg
+    mov dx, word ptr origCBreakOfs
     mov ds, ax
     mov ax, 251Bh
     int 21h        ; DOS - SET INTERRUPT VECTOR
     pop ds
-    retn
+    ret
 _restoreCbreakHandler endp
 
 getInterruptHandler proc near
@@ -46,7 +55,7 @@ getInterruptHandler proc near
     mov bx, [si]
     mov ax, [si+2]
     pop ds
-    retn
+    ret
 getInterruptHandler endp
 
 cbreakHandler proc far
@@ -54,8 +63,10 @@ cbreakHandler proc far
     push ax
     mov ax, @data
     mov ds, ax
-    mov byte ptr cbreakFlag, 0FFh
+    mov byte ptr _cbreakHit, 0FFh
     pop ax
     pop ds
     iret
 cbreakHandler endp
+
+END

@@ -5,7 +5,6 @@
 #include "egframe.h"
 #include "egkeys.h"
 #include "egmath.h"
-#include "egpic.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
@@ -128,7 +127,7 @@ void stepFlightModel(void) {
         goto switch_break;
     case SCAN_ALT_J:
         if (g_joyCalibTimer == 0) {
-            initJoystickCalibration();
+            centerJoystick();
             g_joyCalibTimer = 40;
         }
         goto switch_break;
@@ -169,7 +168,7 @@ switch_break:
         joyAxes[1] = 0;
     } else {
         if (commData->setupUseJoy != 0) {
-            readCalibratedJoystick();
+            pollJoystick();
         } else {
 
             // temp_si = g_kbdSensitivity + 1;
@@ -917,13 +916,13 @@ void renderFrame() {
         if (g_viewMode == VIEW_LEFT || g_viewMode == VIEW_RIGHT || g_viewMode == VIEW_REAR) {
             gfx_waitRetrace();
             if (gfx_getModecode() == GFX_MODE_VGA) {
-                openBlitClosePic(g_viewMode == VIEW_LEFT ? "256Left.Pic" : g_viewMode == VIEW_RIGHT ? "256Right.Pic"
-                                                                                                    : "256Rear.Pic",
-                                 *g_pageFront);
+                openShowPic(g_viewMode == VIEW_LEFT ? "256Left.Pic" : g_viewMode == VIEW_RIGHT ? "256Right.Pic"
+                                                                                               : "256Rear.Pic",
+                            *g_pageFront);
             } else {
-                openBlitClosePic(g_viewMode == VIEW_LEFT ? "Left.Pic" : g_viewMode == VIEW_RIGHT ? "Right.Pic"
-                                                                                                 : "Rear.Pic",
-                                 *g_pageFront);
+                openShowPic(g_viewMode == VIEW_LEFT ? "Left.Pic" : g_viewMode == VIEW_RIGHT ? "Right.Pic"
+                                                                                            : "Rear.Pic",
+                            *g_pageFront);
             }
             gfx_copyRect(*g_pageFront, 0, 97, *g_pageBack, 0, 97, 320, 103);
             g_pageFront[8] = g_pageBack[8] = 96;

@@ -79,7 +79,7 @@ def read_link_map(path):
 
 def find_public(name, publics):
     """C and library names have one more underscore than in some of the original maps, and case may differ."""
-    exact = publics.get('_' + name) or publics.get(name)
+    exact = publics.get(name) or publics.get('_' + name)
     if exact:
         return exact
     similar = {addr for public, addr in publics.items() if plain(public) == plain(name)}

@@ -14,7 +14,7 @@ set(NOASM_GFX_SOURCES
     ${SRC_DIR}/compat64/egregsh.c
 )
 
-# Shared gfx-slot / timer / misc / pic / overlay basics — the same C
+# Shared gfx-slot / timer / misc / file / pic / overlay basics — the same C
 # implementations every program's NO_ASM build routes its slots through.
 set(SHARED_SLOT_SOURCES
     ${SRC_DIR}/shared/gfximpl.c
@@ -22,31 +22,28 @@ set(SHARED_SLOT_SOURCES
     ${SRC_DIR}/shared/ovlimpl.c
     ${SRC_DIR}/shared/picimpl.c
     ${SRC_DIR}/shared/timer.c
+    ${SRC_DIR}/shared/file_io.c
+    ${SRC_DIR}/shared/files.c
+    ${SRC_DIR}/shared/pictures.c
 )
 
-# File + string helpers. egame provides its own (egfileio.c / egtacmap.c), so it
-# omits these to avoid redefining openFileWrapper/closeFileWrapper/drawStringCentered.
-set(SHARED_IO_SOURCES
-    ${SRC_DIR}/shared/file_io.c
-    ${SRC_DIR}/shared/cleanup.c
-    ${SRC_DIR}/shared/drawstr.c
-    ${SRC_DIR}/shared/textfmt.c
-    ${SRC_DIR}/shared/filepic.c
+# String and memory helpers. egame has its own string helpers in egtacmap.c, so it
+# omits these to avoid redefining drawStringCentered.
+set(SHARED_TEXT_SOURCES
+    ${SRC_DIR}/shared/text.c
+    ${SRC_DIR}/shared/memory.c
 )
 
 set(SHARED_SOURCES
     ${SHARED_SLOT_SOURCES}
-    ${SHARED_IO_SOURCES}
+    ${SHARED_TEXT_SOURCES}
 )
 
 set(START_SOURCES
     ${SRC_DIR}/stmain.c
-    ${SRC_DIR}/stinit.c
     ${SRC_DIR}/stmissn.c
     ${SRC_DIR}/stsprit.c
-    ${SRC_DIR}/strand.c
     ${SRC_DIR}/stpilot.c
-    ${SRC_DIR}/stalloc.c
     ${SRC_DIR}/stterr.c
     ${SRC_DIR}/stparse.c
     ${SRC_DIR}/stgen.c
@@ -75,8 +72,6 @@ set(EGAME_SOURCES
     ${SRC_DIR}/egtgt2.c
     ${SRC_DIR}/egmath.c
     ${SRC_DIR}/egkeys.c
-    ${SRC_DIR}/egfileio.c
-    ${SRC_DIR}/egpic.c
     ${SRC_DIR}/egdata.c
     ${SRC_DIR}/egfarbuf.c
     ${SRC_DIR}/eg3dmath.c
@@ -92,15 +87,11 @@ set(EGAME_SOURCES
 
 set(END_SOURCES
     ${SRC_DIR}/enmain.c
-    ${SRC_DIR}/enmisc.c
     ${SRC_DIR}/enworld.c
     ${SRC_DIR}/eninput.c
-    ${SRC_DIR}/entext.c
-    ${SRC_DIR}/enrand.c
     ${SRC_DIR}/enaward.c
     ${SRC_DIR}/enbrief.c
     ${SRC_DIR}/endbrf.c
-    ${SRC_DIR}/enfile.c
     ${SRC_DIR}/endata.c
     ${SHARED_SOURCES}
     ${NOASM_GFX_SOURCES}

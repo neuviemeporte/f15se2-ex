@@ -9,6 +9,7 @@
 #include <dos.h>
 #include <stdio.h>
 
+extern uint8 timerHandlerInstalled;
 extern uint8 timerCounter;
 extern int16 lineX1;
 extern int16 lineY1;
@@ -26,8 +27,6 @@ extern int16 popupX;
 extern int16 popupY;
 extern char scoreString[];
 extern TargetBlock targetBlock;
-extern int16 randSeed;
-extern int16 randState;
 extern const int16 mapViewX1;
 extern const int16 mapViewY1;
 extern const int16 mapViewX2;
@@ -35,7 +34,7 @@ extern const int16 mapViewY2;
 extern uint16 cursorX;
 extern uint16 cursorY;
 extern struct GameComm FAR *commData;
-extern uint8 quitFlag;
+extern uint8 cbreakHit;
 extern uint16 *colorTablePtr;
 extern char inputChanged;
 extern int16 colorAnimIdx;
@@ -43,8 +42,8 @@ extern int16 colorAnimEnabled;
 extern char joyRepeatFlag;
 extern char spriteToggle;
 extern char animDone;
-extern uint8 timerCounter2;
 extern uint8 timerCounter3;
+extern uint8 timerCounter4;
 extern char enterPressed;
 extern int16 colorStyleTable[];
 extern struct SpriteParams *spriteAirBlink;
@@ -128,8 +127,7 @@ extern char unitTypeTable[];
 extern char gridFlags[];
 extern struct Game FAR *gameData;
 extern char hercFlag;
-extern uint8 joyAxisY;
-extern uint8 joyAxisX;
+extern uint8 joyAxes[];
 extern int16 hasVgaMode;
 extern int16 gfxBufSeg;
 extern int16 vgaBufSeg;
@@ -138,8 +136,7 @@ extern int16 vgaBufOffset;
 extern int16 spriteBufSeg;
 extern int16 missionResult;
 extern int16 selectedMenuItem;
-extern int16 worldBufOffset;
-extern int16 worldBufSegment;
+extern uint8 FAR *worldBuf;
 
 /* Named views into weaponDataBlock[] (offsets documented in endata.c):
  *   planeArray     +0x156  SamDataEntry[] — enemy aircraft specs

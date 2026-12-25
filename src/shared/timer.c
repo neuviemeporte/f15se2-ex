@@ -28,7 +28,7 @@ static void(interrupt FAR *oldTimerIsr)(void);
 static uint8 chainCount = 0;
 
 /* Optional per-tick game callback. egame registers advanceFrameTick here (the
- * DAC colour-cycle + frame-timing tick that egcode.asm's own timer ISR runs but
+ * DAC colour-cycle + frame-timing tick that timer.asm runs but
  * this shared C ISR otherwise omits). NULL for start/end, which need no extra
  * per-tick work. */
 static void(FAR *gameTickHook)(void) = 0;

@@ -41,20 +41,20 @@ void render3DView(int16 camX, int16 camY, int16 camZ, int32 worldX, int32 worldY
 void waitFrameSync(int16 frames) {
     uint8 targetTick;
     if (frames > 0) {
-        targetTick = (uint8)frames + g_timerTickByte[0];
+        targetTick = (uint8)frames + g_timerTickByte;
 #ifdef DEBUG
         {
             uint32 spins = 0;
-            uint8 start = g_timerTickByte[0];
-            while (targetTick != g_timerTickByte[0]) {
+            uint8 start = g_timerTickByte;
+            while (targetTick != g_timerTickByte) {
                 if (++spins > 3000000UL) {
-                    LogWarn(("12278: SPIN TIMEOUT arg=%d want=%d cur=%d start=%d (ISR frozen?)", frames, (int16)targetTick, (int16)g_timerTickByte[0], (int16)start));
+                    LogWarn(("12278: SPIN TIMEOUT arg=%d want=%d cur=%d start=%d (ISR frozen?)", frames, (int16)targetTick, (int16)g_timerTickByte, (int16)start));
                     break;
                 }
             }
         }
 #else
-        while (targetTick != g_timerTickByte[0]) {}
+        while (targetTick != g_timerTickByte) {}
 #endif
     }
 }

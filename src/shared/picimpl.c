@@ -1,6 +1,6 @@
 /*
  * picimpl.c - PIC image LZW decoder.
- * Replaces: pic_decodepic.inc, pic_lzw.inc, pic_showpicfile.inc
+ * Replaces picshow.asm and picdec.asm
  *
  * Two-phase decode: LZW produces raw bytes, then RLE (0x90 escape) is applied.
  */
@@ -249,7 +249,7 @@ static void decodeRow(uint8 *outBuf, uint16 count) {
 
 /* rowCount/rowStride select the layout: mode-13h (200, 320) for full-screen
  * 320x200 pics, or the EGA-title layout (0x2BC, 0x28) used by picBlit (mirrors
- * _picBlit in stcode.asm). decodePicRow always produces a 320-byte row
+ * _picBlit in sttitle.asm). decodePicRow always produces a 320-byte row
  * (picRowLength=320); the stride is what differs between the two paths.
  *
  * planar != 0 selects EGA mode-0x10 output: each decoded row is 320 8bpp pixels
@@ -363,7 +363,7 @@ void decodePicRaw(int16 handle, uint16 segment) {
     picDecodeToSegment(handle, segment, 200, 320, 0);
 }
 
-/* picBlit mirrors _picBlit (stcode.asm): the 2nd arg is a PAGE INDEX (not a
+/* picBlit mirrors _picBlit (sttitle.asm): the 2nd arg is a PAGE INDEX (not a
  * segment); showPic640 passes 0 -> pageSegs[0] = 0xA000. The decode uses the
  * EGA-title layout: 0x2BC (700) rows at a 0x28 (40) byte stride, written to the
  * resolved page segment. (decodePic, by contrast, takes a real segment and the

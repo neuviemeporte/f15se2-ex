@@ -6,7 +6,6 @@
 #include "log.h"
 #include "shared/common.h"
 #include "endata.h"
-#include "endcode.h"
 #include "enaward.h"
 #include "enbrief.h"
 #include "endbrf.h"

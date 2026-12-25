@@ -38,6 +38,7 @@ extern int16 missionPick;
 extern const int16 armSpriteIndex[];
 extern int16 joyRepeatFlag;
 extern struct SpriteParams spriteParams;
+extern uint8 timerHandlerInstalled;
 extern uint8 timerCounter;
 extern uint8 timerCounter3;
 extern uint8 pilotSelectFlag;
@@ -98,10 +99,10 @@ extern int16 spriteBlitW;
 extern int16 spriteBlitH;
 extern int16 flag4Saved;
 extern int16 theaterSaved;
-extern uint8 FAR *moveDst;
+extern uint8 FAR *worldBuf;
 /* Grid-reference string buffer: "<colLetter><rowLetter><colDigit><rowDigit>\0".
    The data named these 4 bytes separately but they form one contiguous
-   buffer (mystrcpy writes the whole string into it). */
+   buffer (strcpy writes the whole string into it). */
 extern char bufCoordStr[];
 extern char todayMissStrBuf[];
 extern uint8 missionStrTrunc;

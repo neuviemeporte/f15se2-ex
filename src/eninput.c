@@ -1,4 +1,4 @@
-/* eninput.c — input handling, compiled with /Gs */
+/* eninput.c — input handling */
 #include "slot.h"
 #include <dos.h>
 #include "pointers.h"
@@ -27,9 +27,9 @@ void waitForKeyOrJoy(void) {
     }
     key = misc_getKey();
 done:
-    if (key == KEYCODE_ALTQ || quitFlag != 0) {
+    if (key == KEYCODE_ALTQ || cbreakHit != 0) {
         cleanup();
-        if (quitFlag != 0) {
+        if (cbreakHit != 0) {
             restoreCbreakHandler();
         }
         exit(0);

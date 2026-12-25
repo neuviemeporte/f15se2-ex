@@ -1,13 +1,13 @@
 .MODEL large
 
-EXTRN gfx_dirtyRect:far
-EXTRN gfx_dirtyRect2:far
-EXTRN gfx_drawLine:far
-EXTRN gfx_setCurPageSeg:far
-EXTRN gfx_getCurPageSeg:far
-EXTRN gfx_nop22:far
-EXTRN gfx_setPage1:far
-EXTRN gfx_setDrawColor:far
+EXTRN _gfx_dirtyRect:far
+EXTRN _gfx_dirtyRect2:far
+EXTRN _gfx_drawLine:far
+EXTRN _gfx_setCurPageSeg:far
+EXTRN _gfx_getCurPageSeg:far
+EXTRN _gfx_nop22:far
+EXTRN _gfx_setPage1:far
+EXTRN _gfx_setDrawColor:far
 EXTRN lookupSineFar:far
 EXTRN lookupCosineFar:far
 EXTRN _g_horizonGroundColor:byte
@@ -327,7 +327,7 @@ drawPolygonOutline proc far
     PUSH SI
     PUSH DI
     MOV AH,[BP+0Ch]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     MOV SI,[BP+0Ah]
     MOV CX,[BP+8h]
@@ -359,8 +359,8 @@ loc_0025:
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
     MOV BX,offset g_spanMinX
-    call far ptr gfx_dirtyRect
-    call far ptr gfx_nop22
+    call far ptr _gfx_dirtyRect
+    call far ptr _gfx_nop22
     POP DI
     POP SI
     POP DS
@@ -1248,7 +1248,7 @@ loc_06D4:
     MOV [_g_lineY1],DX
     MOV WORD PTR [_g_horizonSideFlag],0h
     MOV AH,[_g_horizonSkyColor]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     CALL loc_1CB6
     JNC short loc_07C2
@@ -1256,7 +1256,7 @@ loc_077E:
     CMP WORD PTR [_g_sphereRadius],BYTE PTR +0x0
     JS short loc_0798
     MOV AH,[_g_horizonGroundColor]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CMP BYTE PTR [_g_detailLevel],2h
     JNZ short loc_0798
     JMP near ptr loc_087E
@@ -1272,7 +1272,7 @@ loc_0798:
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
     MOV BX,offset g_spanMinX
-    call far ptr gfx_dirtyRect
+    call far ptr _gfx_dirtyRect
     JMP near ptr loc_087E
 loc_07C2:
     MOV AX,[_g_lineY1]
@@ -1333,17 +1333,17 @@ loc_0852:
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
     MOV BX,offset g_spanMinX
-    call far ptr gfx_dirtyRect
+    call far ptr _gfx_dirtyRect
     CMP BYTE PTR [_g_detailLevel],2h
     JZ short loc_087E
     XOR WORD PTR [_g_horizonSideFlag],BYTE PTR -0x1
     JZ short loc_087E
     MOV AH,[_g_horizonGroundColor]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     JMP near ptr loc_07D5
 loc_087E:
-    call far ptr gfx_nop22
+    call far ptr _gfx_nop22
     RET
 renderHorizonSky endp
 
@@ -3157,13 +3157,13 @@ loc_1828:
     MOV DI,AX
     MOV AH,[DI+offset _colorLut]
     ADD AH,[_g_objShade]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     MOV CX,[BX+8h]
     MOV DX,[BX+0Ch]
     MOV AX,[BX]
     MOV BX,[BX+4h]
     PUSH SI
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     POP SI
     RET
 loc_184E:
@@ -3201,7 +3201,7 @@ loc_1890:
     MOV DI,BX
     MOV AH,[DI+offset _colorLut]
     ADD AH,[_g_objShade]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     MOV ES,[_g_modelStreamPtr+2]
     MOV BYTE PTR [_g_vtxSlotPhase],0h
@@ -3259,7 +3259,7 @@ loc_1929:
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
     MOV BX,offset g_spanMinX
-    call far ptr gfx_dirtyRect
+    call far ptr _gfx_dirtyRect
     POP SI
     RET
 renderPrimitiveCommand endp
@@ -3323,7 +3323,7 @@ loc_198A:
     MOV DI,AX
     MOV AH,[DI+offset _colorLut]
     ADD AH,[_g_objShade]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_0113
     SUB BX,BX
     CALL loc_0078
@@ -3419,7 +3419,7 @@ loc_19E8:
     MOV BX,0Fh
 loc_1ABC:
     MOV AH,[BX+offset _colorLut]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     SUB BX,BX
     CALL loc_0078
     MOV AX,[_var_279]
@@ -3484,7 +3484,7 @@ loc_1B06:
     MOV BX,0Fh
 loc_1B6C:
     MOV AH,[BX+offset _colorLut]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     PUSH SI
     SUB BX,BX
     CALL loc_0078
@@ -3533,13 +3533,13 @@ fillSpanRect proc far
     PUSH BP
     PUSH DS
     POP ES
-    call far ptr gfx_getCurPageSeg
+    call far ptr _gfx_getCurPageSeg
     PUSH AX
     MOV BX,[BP+6h]
     MOV AX,[BX]
-    call far ptr gfx_setPage1
+    call far ptr _gfx_setPage1
     MOV AH,[BX+4h]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     MOV CX,[BP+0Eh]
     MOV SI,[BP+0Ah]
@@ -3561,10 +3561,10 @@ fillSpanRect proc far
     MOV BX,offset g_spanMinX
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
-    call far ptr gfx_dirtyRect2
-    call far ptr gfx_nop22
+    call far ptr _gfx_dirtyRect2
+    call far ptr _gfx_nop22
     POP AX
-    call far ptr gfx_setCurPageSeg
+    call far ptr _gfx_setCurPageSeg
     POP BP
     POP SI
     POP DI
@@ -3586,13 +3586,13 @@ fillSpanRectAlt:
     PUSH BP
     PUSH DS
     POP ES
-    call far ptr gfx_getCurPageSeg
+    call far ptr _gfx_getCurPageSeg
     PUSH AX
     MOV BX,[BP+6h]
     MOV AX,[BX]
-    call far ptr gfx_setPage1
+    call far ptr _gfx_setPage1
     MOV AH,[BX+6h]
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     CALL loc_1EA0
     MOV CX,[BP+0Eh]
     MOV SI,[BP+0Ah]
@@ -3614,10 +3614,10 @@ fillSpanRectAlt:
     MOV BX,offset g_spanMinX
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
-    call far ptr gfx_dirtyRect2
-    call far ptr gfx_nop22
+    call far ptr _gfx_dirtyRect2
+    call far ptr _gfx_nop22
     POP AX
-    call far ptr gfx_setCurPageSeg
+    call far ptr _gfx_setCurPageSeg
     POP BP
     POP SI
     POP DI
@@ -3666,7 +3666,7 @@ loc_1CD8:
     MOV BX,[_g_lineY1]
     MOV CX,[_g_lineX2]
     MOV DX,[_g_lineY2]
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     CLC
     RET
 loc_1CFE:
@@ -3874,7 +3874,7 @@ flushSpanDirtyRect proc far
     MOV AX,[_g_dirtyRectMinY]
     MOV CX,[_g_dirtyRectMaxY]
     MOV BX,offset g_spanMinX
-    call far ptr gfx_dirtyRect
+    call far ptr _gfx_dirtyRect
     POP BP
     POP SI
     POP DI

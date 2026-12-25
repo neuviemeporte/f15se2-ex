@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <conio.h>
+#include <string.h>
 
 /* Private helpers for this translation unit. */
 void parseTerrain(char *dest);
@@ -78,10 +79,10 @@ void parseGrid() {
             gridBuf1[idx] = idx;
             idx++;
         } while (idx < 16);
-        nearmemset(gridBuf2, 0, 0x100);
-        nearmemset(gridBuf3, 0, 0x200);
-        nearmemset(gridBuf4, 0, 0x200);
-        nearmemset(gridBuf5, 0, 0x200);
+        memset(gridBuf2, 0, 0x100);
+        memset(gridBuf3, 0, 0x200);
+        memset(gridBuf4, 0, 0x200);
+        memset(gridBuf5, 0, 0x200);
         gridValidFlag = 0;
         return;
     }
@@ -109,5 +110,5 @@ void replaceExtension(char *path, const char *source) {
         if (ch == 0) break;
         path++;
     }
-    mystrcpy(path, source);
+    strcpy(path, source);
 }

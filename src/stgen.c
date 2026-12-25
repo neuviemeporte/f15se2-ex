@@ -5,7 +5,6 @@
 #include "stdata.h"
 #include "stgen.h"
 #include "stparse.h"
-#include "strand.h"
 #include "stterr.h"
 #include "pointers.h"
 #include "comm.h"
@@ -28,9 +27,9 @@ void positionUnit(int16, int16);
 int16 approxDistance(int16, int16);
 void parseWorld(const char *);
 int16 calcBearing(int16, int16);
-int16 setMoveDstComm7A(const char *filename, const char *mode);
-void memAppend(const void *ptr, int16 itemsz, int16 count, FILE *unused);
-void doNothing(FILE *);
+int16 setupWorldBufPtr(const char *filename, const char *mode);
+void writeToWorldBuf(const void *ptr, int16 itemsz, int16 count, FILE *unused);
+void closeWorldBuf(FILE *);
 char *formatGridRef(int16, int16, int16);
 int16 clampValue(int16, int16, int16);
 
@@ -40,7 +39,7 @@ void missionGenerate() {
     flag4Saved = gameData->isCampaignMission;
     Log(("missionGenerate(): parsing world %s", worldFiles[gameData->theater]));
     parseWorld(worldFiles[gameData->theater]);
-    mystrcpy(regnPlhPtr, plhFiles[gameData->theater]);
+    strcpy(regnPlhPtr, plhFiles[gameData->theater]);
     parseGridTerrain();
     runGenerator();
 }
@@ -169,7 +168,7 @@ restart_40a8:
         flightUnits[0].fuel = DEFAULT_FUEL;
     }
     for (item = 0; item < 2; item++) {
-        mystrcpy(targets[item].coord, getItemCoordStr(targets[item].targetIdx));
+        strcpy(targets[item].coord, getItemCoordStr(targets[item].targetIdx));
         if (targets[item].targetIdx < FIRST_REAL_ITEM) {
             tmp = 0x7fff;
             for (subIdx = FIRST_REAL_ITEM; subIdx < readItemSize; subIdx++) {
@@ -375,23 +374,27 @@ void parseWorld(const char *filename) {
 
 void exportWorldToComm(const char *filename) {
     int16 unused;
-    if ((fileHandle = (FILE *)setMoveDstComm7A(filename, "wb")) == NULL) return;
-    memAppend(wldReadBuf1, 2, 1, fileHandle);
-    memAppend(&readItemSize, 2, 1, fileHandle);
-    memAppend(&groundUnitCount, 2, 1, fileHandle);
-    memAppend(&worldObjectCount, 2, 1, fileHandle);
-    memAppend(worldObjects, 16, readItemSize, fileHandle);
-    memAppend(&flightUnitCount, 2, 1, fileHandle);
-    memAppend(flightUnits, 36, flightUnitCount, fileHandle);
-    memAppend(wldReadBuf7, 100, 1, fileHandle);
-    memAppend(wldReadBuf8, 100, 1, fileHandle);
-    memAppend(wldReadBuf11, 1, WORLD_BUFSZ, fileHandle);
-    memAppend(terrainGrid, 1, 0x100, fileHandle);
-    memAppend(&missionDistAccum, 2, 1, fileHandle);
-    memAppend(&escortMissionFlag, 2, 1, fileHandle);
-    memAppend(&missionMidX, 4, 4, fileHandle);
-    memAppend(targets, 18, 2, fileHandle);
-    doNothing(fileHandle);
+    if ((fileHandle = (FILE *)setupWorldBufPtr(filename, "wb")) == NULL) return;
+    writeToWorldBuf(wldReadBuf1, 2, 1, fileHandle);
+    writeToWorldBuf(&readItemSize, 2, 1, fileHandle);
+    writeToWorldBuf(&groundUnitCount, 2, 1, fileHandle);
+    writeToWorldBuf(&worldObjectCount, 2, 1, fileHandle);
+    writeToWorldBuf(worldObjects, 16, readItemSize, fileHandle);
+    writeToWorldBuf(&flightUnitCount, 2, 1, fileHandle);
+    writeToWorldBuf(flightUnits, 36, flightUnitCount, fileHandle);
+    writeToWorldBuf(wldReadBuf7, 100, 1, fileHandle);
+    writeToWorldBuf(wldReadBuf8, 100, 1, fileHandle);
+    writeToWorldBuf(wldReadBuf11, 1, WORLD_BUFSZ, fileHandle);
+    writeToWorldBuf(terrainGrid, 1, 0x100, fileHandle);
+    writeToWorldBuf(&missionDistAccum, 2, 1, fileHandle);
+    writeToWorldBuf(&escortMissionFlag, 2, 1, fileHandle);
+    writeToWorldBuf(&missionMidX, 4, 4, fileHandle);
+    writeToWorldBuf(targets, 18, 2, fileHandle);
+    closeWorldBuf(fileHandle);
+}
+
+/* Called with a message to show, but does nothing */
+void doNothing2(const char *msg, int16 a, int16 b, int16 c) {
 }
 
 int16 calcBearing(int16 dx, int16 dy) {
@@ -431,19 +434,29 @@ int16 calcBearing(int16 dx, int16 dy) {
     return bearing;
 }
 
-int16 setMoveDstComm7A(const char *filename, const char *mode) {
-    moveDst = (uint8 FAR *)(&commData->worldBuf);
+int16 setupWorldBufPtr(const char *filename, const char *mode) {
+    worldBuf = (uint8 FAR *)(&commData->worldBuf);
     return 1;
 }
 
-void memAppend(const void *ptr, int16 itemsz, int16 count, FILE *unused) {
+#ifndef NO_ASM
+/* not used, end.exe calls its own */
+void readFromWorldBuf(void *ptr, int16 itemsz, int16 count, FILE *unused) {
+    void FAR *farptr;
+    farptr = ptr;
+    movedata(FP_SEG(worldBuf), FP_OFF(worldBuf), FP_SEG(farptr), FP_OFF(farptr), itemsz * count);
+    worldBuf += itemsz * count;
+}
+#endif
+
+void writeToWorldBuf(const void *ptr, int16 itemsz, int16 count, FILE *unused) {
     const void FAR *farptr;
     farptr = ptr;
-    movedata(FP_SEG(farptr), FP_OFF(farptr), FP_SEG(moveDst), FP_OFF(moveDst), itemsz * count);
-    moveDst += itemsz * count;
+    movedata(FP_SEG(farptr), FP_OFF(farptr), FP_SEG(worldBuf), FP_OFF(worldBuf), itemsz * count);
+    worldBuf += itemsz * count;
 }
 
-void doNothing(FILE *handle) {
+void closeWorldBuf(FILE *handle) {
 }
 
 char *getItemCoordStr(int16 idx) {
@@ -455,37 +468,37 @@ char *formatGridRef(int16 wx, int16 wy, int16 theater) {
     (void)theater;
     switch (gameData->theater) {
     case THEATER_LIBYA:
-        mystrcpy(bufCoordStr, "TD00");
+        strcpy(bufCoordStr, "TD00");
         gridOffX = 6;
         gridOffY = 4;
         break;
     case THEATER_PERSIAN_GULF:
-        mystrcpy(bufCoordStr, "JZ00");
+        strcpy(bufCoordStr, "JZ00");
         gridOffX = 0;
         gridOffY = 0;
         break;
     case THEATER_VIETNAM:
-        mystrcpy(bufCoordStr, "XV00");
+        strcpy(bufCoordStr, "XV00");
         gridOffX = 0;
         gridOffY = 0;
         break;
     case THEATER_MIDDLE_EAST:
-        mystrcpy(bufCoordStr, "ES00");
+        strcpy(bufCoordStr, "ES00");
         gridOffX = 0;
         gridOffY = 0;
         break;
     case THEATER_NORTH_CAPE:
-        mystrcpy(bufCoordStr, "WX00");
+        strcpy(bufCoordStr, "WX00");
         gridOffX = 0;
         gridOffY = 0;
         break;
     case THEATER_CENTRAL_EUROPE:
-        mystrcpy(bufCoordStr, "CC00");
+        strcpy(bufCoordStr, "CC00");
         gridOffX = 3;
         gridOffY = 5;
         break;
     case THEATER_DESERT_STORM:
-        mystrcpy(bufCoordStr, "HZ00");
+        strcpy(bufCoordStr, "HZ00");
         gridOffX = 0;
         gridOffY = 0;
         break;
@@ -516,14 +529,14 @@ int16 clampValue(int16 val, int16 lo, int16 hi) {
 }
 
 void buildTargetLabel(int16 idx) {
-    mystrcpy(todayMissStrBuf, wldOffsets[worldObjects[idx].objectIdx & 0x7f]);
-    if (mystrlen(wldOffsets[worldObjects[idx].unitRef]) != 0) {
-        if (mystrlen(wldOffsets[worldObjects[idx].objectIdx & 0x7f]) != 0) {
-            mystrcat(todayMissStrBuf, " at ");
+    strcpy(todayMissStrBuf, wldOffsets[worldObjects[idx].objectIdx & 0x7f]);
+    if (strlen(wldOffsets[worldObjects[idx].unitRef]) != 0) {
+        if (strlen(wldOffsets[worldObjects[idx].objectIdx & 0x7f]) != 0) {
+            strcat(todayMissStrBuf, " at ");
         }
-        mystrcat(todayMissStrBuf, wldOffsets[worldObjects[idx].unitRef]);
+        strcat(todayMissStrBuf, wldOffsets[worldObjects[idx].unitRef]);
     }
-    if (mystrlen(todayMissStrBuf) > 30) {
+    if ((int16)strlen(todayMissStrBuf) > 30) {
         missionStrTrunc = 46;
         missionStrTruncEnd[0] = 0;
     }

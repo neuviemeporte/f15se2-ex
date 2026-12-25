@@ -238,19 +238,13 @@ static void NEAR rotateLadder(void) {
     }
 }
 
-/* How to place a label next to the end of a rung: offsets for 64 steps of roll. */
-/* The labels below the horizon are wider, as they have a minus sign.            */
-#define LABEL_OFFSET_X ((const int16 *)(g_timerTickByte + 0x1a))
-#define LABEL_OFFSET_Y ((const int16 *)(g_timerTickByte + 0x9a))
-#define WIDE_LABEL_OFFSET_X ((const int16 *)(g_timerTickByte + 0x11a))
-
 static void NEAR drawRungLabel(int16 rung, int16 point, uint16 roll) {
     int16 label = rung + 11;
     int16 step = roll >> 10;
 
     if (label < 0 || label >= (int16)sizeof(g_pitchLabelTable) / 4) return;
-    g_ladderText->x = g_ladder[point].x + 159 + (rung < 0 ? WIDE_LABEL_OFFSET_X : LABEL_OFFSET_X)[step];
-    g_ladderText->y = g_ladder[point].y + 56 + LABEL_OFFSET_Y[step];
+    g_ladderText->x = g_ladder[point].x + 159 + (rung < 0 ? g_rungLabelOffsets[2] : g_rungLabelOffsets[0])[step];
+    g_ladderText->y = g_ladder[point].y + 56 + g_rungLabelOffsets[1][step];
     drawText(g_ladderText, (const char *)&g_pitchLabelTable[label * 4], CLIP_ALL);
 }
 

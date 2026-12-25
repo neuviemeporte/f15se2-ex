@@ -2,6 +2,7 @@
 #include "stcode.h"
 #include "stdata.h"
 #include "stgen.h"
+#include "stmain.h"
 #include "stmissn.h"
 #include "stpilot.h"
 #include "stsprit.h"
@@ -19,7 +20,6 @@
 #include <string.h>
 
 /* Private helpers for this translation unit. */
-int16 doFcbSearch();
 void updateHallfame();
 void displayPilots(void);
 void printPilot(int16);
@@ -105,9 +105,9 @@ void printPilot(int16 pilotIdx) {
     yPos = ((pilotIdx & (PILOTS_PER_COLUMN - 1)) * PILOT_ROW_HEIGHT) + PILOT_TOP_MARGIN;
     clearRect(screenBuf, xPos, yPos - 1, xPos + PILOT_ENTRY_WIDTH, yPos + 32);
     screenDesc.color = (pilotIdx == selectedPilotIdx) ? COLOR_WHITE : COLOR_GRAY;
-    mystrcpy(todayMissStrBuf, ranks[pilot->rank & 0xf]);
+    strcpy(todayMissStrBuf, ranks[pilot->rank & 0xf]);
     Log(("printPilot(): strcpy %s", todayMissStrBuf));
-    mystrcat(todayMissStrBuf, pilot->name);
+    strcat(todayMissStrBuf, pilot->name);
     Log(("printPilot(): strcat %s", todayMissStrBuf));
     drawStringCentered(screenBuf, todayMissStrBuf, xPos, yPos, 144);
     Log(("printPilot(): drawn string %s", todayMissStrBuf));
@@ -115,10 +115,10 @@ void printPilot(int16 pilotIdx) {
     screenDesc.font = 4;
     my_ltoa(pilot->total_score, todayMissStrBuf);
     Log(("printPilot(): ltoa 1 %ld -> %s, about to cat %s", pilot->total_score, todayMissStrBuf, " ("));
-    mystrcat(todayMissStrBuf, " (");
+    strcat(todayMissStrBuf, " (");
     Log(("printPilot(): strcat2 %s", todayMissStrBuf));
-    my_itoa(pilot->last_score, &todayMissStrBuf[mystrlen(todayMissStrBuf)]);
-    mystrcat(todayMissStrBuf, ")");
+    my_itoa(pilot->last_score, &todayMissStrBuf[strlen(todayMissStrBuf)]);
+    strcat(todayMissStrBuf, ")");
     Log(("printPilot(): strcat3 %s", todayMissStrBuf));
     drawStringCentered(screenBuf, todayMissStrBuf, xPos, yPos + 9, 144);
     screenDesc.font = 1;

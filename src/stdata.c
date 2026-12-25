@@ -19,31 +19,6 @@ const char aTheater_0[] = "THEATER";
 
 /* === Group 3 (0x0830-0x0a98): Rank, roster, overlay strings === */
 
-/* Overlay loader variables */
-int16 ovlSeg1 = 0;
-int16 ovlParCnt = 0;
-int16 ovlParBlock = 0;
-int16 ovlSeg2 = 0;
-char ovlInsaneFlag = 0;
-
-/* Overlay error strings */
-const char aAlloc1M[] = "Allocated 1Mb of space????$";
-const char aDosLied[] = "MS-DOS lied to us about how much memory was available$";
-const char aFileNFound[] = "Filename not found$";
-const char aEnoughMem[] = "Not enough memory to load file$";
-const char aOvlFail[] = "Overlay load failed for some reason$";
-const char aOvlOvrrun[] = "Overlay has overrun allocated memory$";
-const char aOvlShrink[] = "Unable to shrink overlay memory allocation$";
-const char aOvlRel[] = "Error releasing overlay memory$";
-
-/* === Group 4 (0x12b6-0x130c): File I/O error strings === */
-const char aFileNotFound[] = ":File not found$";
-const char aNoFileBuffersAvailable[] = ":No file buffers available$";
-const char aOpenError[] = ":Open error $";
-const char aFileClosingError[] = "File closing error$";
-const char aReadError[] = "Read error$";
-const char aWriteError[] = "Write error$";
-
 /* === Group 5 (0x146e-0x14d6): Alloc error, highlight, lookup tables === */
 
 /* Mission selection state */
@@ -66,27 +41,7 @@ char aRegn_xxx[] = "regn.xxx";
 
 /* === Unmapped variables (original relative order preserved) === */
 
-/* Timer variables */
-uint8 timerFlag = 0;
-uint8 timerHandlerInstalled = 0;
-int16 timerCountLo = 0;
-int16 timerCountHi = 0;
-int16 timerTarget = 0;
-int16 timerDivisor = 0;
-int16 timerTickCnt = 0;
-int16 timerReload = 0;
-uint8 timerDivider = 0;
-int16 timerMode = 0;
-int16 timerCalSumLo = 0;
-int16 timerCalSumHi = 0;
-uint8 timerSyncRetrace = 0;
-int16 timerTick = 0;
-int16 timerRetrace = 0;
-uint8 timerCounter = 0;
-uint8 timerCounter2 = 0;
-uint8 timerCounter3 = 0;
-uint8 timerCounter4 = 0;
-uint8 FAR *moveDst = 0;
+uint8 FAR *worldBuf = 0;
 
 /* Sprite blit params struct */
 struct SpriteParams spriteParams = {
@@ -168,44 +123,23 @@ uint32 baseYPrecise;
 struct TerrainTile *tileDataPtr;
 uint16 menuSprites;
 
-/* Joystick calibration arrays (4 words each, only first declared in header) */
-int16 joyMinValues[4] = {0};
-int16 joyMaxValues[4] = {0};
-int16 joyCenterValues[4] = {0};
-int16 joyRangeBelow[4] = {0};
-int16 joyRangeAbove[4] = {0};
-int16 joyRawAxis0 = 0;
-int16 joyRawAxis1 = 0;
-int16 joyRawAxis2 = 0; /* padding - 2 words after joyRawAxis1 */
-int16 joyRawAxis3 = 0;
-uint8 joyAxes[8] = {0};
-
-/* Clear rect parameters */
-int16 clearRectX = 0;
-int16 clearRectY = 0;
-int16 clearRectWidth = 0;
-int16 clearRectHeight = 0;
-
-/* Line drawing parameters */
+#ifdef NO_ASM
+/* In the reference build these belong to the assembly modules */
+uint8 cbreakHit = 0;
+uint8 timerHandlerInstalled = 0;
+uint8 timerCounter = 0;
+uint8 timerCounter2 = 0;
+uint8 timerCounter3 = 0;
+uint8 timerCounter4 = 0;
+uint8 joyAxes[4] = {0};
 int16 lineX1 = 0;
 int16 lineX2 = 0;
 int16 lineY1 = 0;
 int16 lineY2 = 0;
-
-/* Clipping state */
-uint8 clipOutcode = 0;
-int16 clipDx = 0;
-int16 clipDy = 0;
-int16 clipDxHalf = 0;
-int16 clipDyHalf = 0;
 int16 clipMaxX = 319;
 int16 clipMaxY = 111;
-
-/* Ctrl-Break handler state */
-uint8 cbreakHit = 0;
-int16 origCBreakSeg = 0;
-int16 origCBreakOfs = 0;
-int16 errorCodeStr = 0;
+uint8 picDecodedRowBuf[320] = {0};
+#endif
 
 /* Page descriptor for buffer page 0 (color=0x0F, font=0x0100) */
 int16 bufPageDesc[7] = {0, 0, 0x0F, 0, 0, 0, 0x0100};
@@ -238,43 +172,12 @@ const struct ThreatType g_threatTypes[] = {
     {"", 40, 3, 0x0000},
 };
 
-/* File I/O buffer (512 bytes total) */
-uint8 fileReadBuf[0x200] = {0};
-int16 fileReadPos = 0;
-int16 tmpFileHandle = 0;
-
-/* Pic decode row buffer */
-uint8 picDecodedRowBuf[320] = {0};
-
-/* Graphics state */
-int16 picScreenBufSize = 0;
-int16 picPageIndex = 0;
-int16 picRowOffset = 0;
-int16 picRow = 0;
-int16 picReadFromFilePtr = 0;
-
 /* Sprite blit state */
 int16 armPosition = 0;
 int16 spriteBlitX = 0;
 int16 spriteBlitY = 0;
 int16 spriteBlitW = 0;
 int16 spriteBlitH = 0;
-
-/* Pic decode scalar state */
-int16 picReadBufEndPtr = 0;
-int16 picWorkDataPtr = 0;
-int16 picRowLength = 0;
-uint8 picProcessFlag0_1 = 0;
-uint8 picLookupResult = 0;
-uint8 picTmp9BitCount = 0;
-uint8 picByte = 0;
-int16 picFileReadBufEnd = 0;
-int16 picNumberDictSlots = 0;
-int16 picFileWord = 0;
-uint8 picRemainingBitCount = 0;
-uint8 picByteUnsignedFlag = 0;
-int16 picSlotCounter = 0;
-int16 picCurrentRow = 0;
 
 /* Mission state */
 int16 flag4Saved = 0;
@@ -345,16 +248,6 @@ extern const int16 armSpriteIndex[] = {1, 2, 3, 4, 5, 6, 7};
 
 /* Joystick repeat flag */
 int16 joyRepeatFlag = 0;
-
-/* FCB search data */
-const uint8 fcbMatchStr[] = {0x49, 0x03, 0x46, 0x31, 0x35, 0x41, 0x00};
-uint8 searchFCB[] = {
-    0xFF, 0, 0, 0, 0, 0, 0x08, 0x00,
-    '?', '?', '?', '?', '?', '?', '?', '?', '?', '?', '?',
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-
-/* Disk Transfer Area (DOS FCB search result buffer) */
-uint8 diskTransferArea[0x85] = {0};
 
 /* Weapon loadout table (26 bytes per entry, accessed via weaponLoadouts[idx].qty) */
 extern const struct WeaponLoadout weaponLoadouts[] = {

@@ -4,7 +4,6 @@
 #include "egdata.h"
 #include "egframe.h"
 #include "egmath.h"
-#include "egpic.h"
 #include "egtypes.h"
 #include "offsets.h"
 #include "pointers.h"
@@ -23,8 +22,6 @@
 /* Private helpers for this translation unit. */
 void drawCockpit();
 void runGameSession();
-void doNothing3();
-void doNothing4();
 void gfxInit();
 
 // ==== seg000:0x10 ====
@@ -80,7 +77,7 @@ int main(void) {
     drawCockpit();
     runGameSession();
     if (commData->setupUseJoy == 1) {
-        restoreJoystickData(commData->joyData);
+        saveJoystickData(commData->joyData);
     }
     restoreCbreakHandler();
     if (exitCode == 0) {
@@ -106,9 +103,9 @@ void drawCockpit() {
     gfx_setDac(1);
     gfx_waitRetrace();
     if (gfx_getModecode() == GFX_MODE_VGA) {
-        openBlitClosePic("256pit.PIC", 1);
+        openShowPic("256pit.PIC", 1);
     } else {
-        openBlitClosePic("cockpit.PIC", 1);
+        openShowPic("cockpit.PIC", 1);
     }
     gfx_copyRect(1, 0, 96, 0, 0, 96, 320, 104);
     gfx_copyRect(1, 0, 96, 2, 0, 96, 320, 104);
@@ -125,8 +122,8 @@ void runGameSession() {
     audio_setup(*(int16 FAR *)(OFF_IACA_UNK), f15DgtlResult);
 #ifdef NO_ASM
     /* The shared C timer ISR has no built-in per-tick game work; register
-     * egame's advanceFrameTick (frame-pacing tick + DAC colour-cycle) before
-     * installing it. egcode.asm's timer ISR does this inline, so verify-only. */
+     * egAdvanceFrameTick (frame-pacing tick + DAC colour-cycle) before
+     * installing it. shared/timer.asm does this inline, so verify-only. */
     setTimerTickHook(egAdvanceFrameTick);
 #endif
     setTimerIrqHandler();
@@ -144,13 +141,16 @@ void runGameSession() {
     audio_shutdown();
 }
 
+#ifndef NO_ASM
+/* These replace the library's, which would split the command line and copy the environment */
 // ==== seg000:0x0294 ====
-void doNothing3() {
+void _setargv(void) {
 }
 
 // ==== seg000:0x0297 ====
-void doNothing4() {
+void _setenvp(void) {
 }
+#endif
 
 // ==== seg000:0x29a ====
 void gfxInit() {

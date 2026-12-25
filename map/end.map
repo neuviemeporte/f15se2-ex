@@ -37,44 +37,90 @@ loadWorldData: Code1 NEAR 02f5-0327 R02f5-0327 complete
 setupWorldBufPtr: Code1 NEAR 0328-033c R0328-033c assembly
 readFromWorldBuf: Code1 NEAR 033d-0370 R033d-0370 complete
 writeToWorldBuf: Code1 NEAR 0371-03a4 R0371-03a4 complete
+closeWorldBuf: Code1 NEAR 03a5-03a5 U03a5-03a5 detached
 clearKeybuf: Code1 NEAR 03a6-03b6 R03a6-03b6 assembly
 waitForKeyOrJoy: Code1 NEAR 03b7-0418 R03b7-0418 complete
+drawStringAtFar: Code1 NEAR 041a-0441 U041a-0441 detached
 drawStringAt: Code1 NEAR 0442-0468 R0442-0468 complete
+drawStringFar: Code1 NEAR 0469-0494 R0469-0494 complete
+drawWrappedTextFar: Code1 NEAR 0495-05e1 U0495-05e1 detached
 drawWrappedText: Code1 NEAR 05e2-0700 R05e2-0700 complete
 drawStringCentered: Code1 NEAR 0701-0737 R0701-0737 complete
 stringWidth: Code1 NEAR 0738-077a R0738-077a complete
 my_ltoa: Code1 NEAR 077b-08b5 R077b-08b5 complete
 my_itoa: Code1 NEAR 08b6-098f R08b6-098f complete
+timerWait: Code1 NEAR 0990-09ad U0990-09ad detached
 seedRandom: Code1 NEAR 09ae-09be R09ae-09be complete
-mystrcpy: Code1 NEAR 0a42-0a5c R0a42-0a5c complete
-mystrcat: Code1 NEAR 0aab-0ad2 R0aab-0ad2 assembly
+randMul: Code1 NEAR 09bf-09e2 U09bf-09e2 detached
+outportByte: Code1 NEAR 09e4-09f1 U09e4-09f1 detached
+strupr: Code1 NEAR 09f2-0a11 U09f2-0a11 detached
+strEqual: Code1 NEAR 0a12-0a41 U0a12-0a41 detached
+strcpy: Code1 NEAR 0a42-0a5c R0a42-0a5c complete
+strcpyToFar: Code1 NEAR 0a5d-0a73 U0a5d-0a73 detached
+strcpyFromFar: Code1 NEAR 0a74-0a8e R0a74-0a8e assembly
+strlen: Code1 NEAR 0a8f-0aaa U0a8f-0aaa detached
+strcat: Code1 NEAR 0aab-0ad2 R0aab-0ad2 assembly
+strchr: Code1 NEAR 0ad3-0af5 U0ad3-0af5 detached
+memset: Code1 NEAR 0af6-0b0b U0af6-0b0b detached
+farmemset: Code1 NEAR 0b0c-0b21 U0b0c-0b21 detached
 memcpy: Code1 NEAR 0b22-0b3f R0b22-0b3f ignore
+memcpyFromFar: Code1 NEAR 0b40-0b5b R0b40-0b5b assembly
+memEqual: Code1 NEAR 0b5c-0b86 U0b5c-0b86 detached
 intDispatch: Code1 NEAR 0b87-0beb R0b87-0bbf U0bc0-0bc2 R0bc3-0beb assembly
-myItoa: Code1 NEAR 0bec-0c28 R0bec-0c28 ignore
+itoa: Code1 NEAR 0bec-0c28 R0bec-0c28 ignore
 base10_itoa: Code1 NEAR 0c29-0c53 R0c29-0c53 ignore
 base16_itoa: Code1 NEAR 0c54-0c9b R0c54-0c9b ignore
 base2_itoa: Code1 NEAR 0c9c-0cbc R0c9c-0cbc ignore
+printColored: Code1 NEAR 0cbe-0d08 U0cbe-0d08 detached
 dos_printstring: Code1 NEAR 0d09-0d14 R0d09-0d14 assembly
 setupOverlaySlots: Code1 NEAR 0d17-0d6f R0d17-0d29 U0d2a-0d2e R0d2f-0d6f assembly
+freeOverlay: Code1 NEAR 0d70-0dae U0d70-0dae detached
+fillRect: Code1 NEAR 0daf-0e4d U0daf-0e4d detached
 clearRect: Code1 NEAR 0e4e-0eec R0e4e-0eec assembly
+fillDirtyRows: Code1 NEAR 0eed-0f02 U0eed-0f02 detached
+resetDirtyRows: Code1 NEAR 0f03-0f08 U0f03-0f08 detached
 clearDirtyRects: Code1 NEAR 0f09-0f39 R0f09-0f39 assembly
+addRowSpan: Code1 NEAR 0f3a-0f83 U0f3a-0f83 detached
+addClampedColumn: Code1 NEAR 0f84-0f92 U0f84-0f92 detached
+addEdge: Code1 NEAR 0f93-1079 U0f93-1079 detached
+drawLineFar: Code1 NEAR 107a-107d U107a-107d detached
 drawLineWrapper: Code1 NEAR 107e-1089 R107e-1089 assembly
 clipAndDrawLine: Code1 NEAR 108a-11fd R108a-11fd assembly
 computeOutcode: Code1 NEAR 11fe-121e R11fe-121e assembly
+clipDivideOverflow: Code1 NEAR 121f-123f U121f-123f detached
 installCBreakHandler: Code1 NEAR 1240-1262 R1240-1262 assembly
 restoreCbreakHandler: Code1 NEAR 1263-1273 R1263-1273 assembly
-getIntVector: Code1 NEAR 1274-127f R1274-127f assembly
+getInterruptHandler: Code1 NEAR 1274-127f R1274-127f assembly
+cbreakHandler: Code1 NEAR 1280-128e R1280-128e assembly
+loadFile: Code1 NEAR 1290-12c4 U1290-12c4 detached
+loadFileFar: Code1 NEAR 12c6-12fd U12c6-12fd detached
+saveFileFar: Code1 NEAR 12fe-1335 U12fe-1335 detached
 openFileWrapper: Code1 NEAR 1336-1346 R1336-1346 complete
+createFileWrapper: Code1 NEAR 1348-1358 R1348-1358 complete
 closeFileWrapper: Code1 NEAR 135a-1367 R135a-1367 complete
-openFile: Code1 NEAR 13ae-1404 R13ae-1404 R156a-15a5 assembly
-fileClose: Code1 NEAR 145c-147c R145c-147c assembly
-readFileAt: Code1 NEAR 14a9-14ff R14a9-14ff ignore
+readFileWrapper: Code1 NEAR 1368-137b R1368-137b complete
+readFileFarWrapper: Code1 NEAR 137c-1392 R137c-1392 complete
+writeFileFarWrapper: Code1 NEAR 1394-13ad R1394-13ad complete
+openFile: Code1 NEAR 13ae-1404 R13ae-1404 assembly
+createFile: Code1 NEAR 1405-145b R1405-145b assembly
+closeFile: Code1 NEAR 145c-147c R145c-147c assembly
+readFile: Code1 NEAR 147e-14a8 R147e-14a8 assembly
+readFileFar: Code1 NEAR 14a9-14d6 R14a9-14d6 ignore
+readMemorySector: Code1 NEAR 14d7-14ff U14d7-14ff detached
 readFileSector: Code1 NEAR 1500-1520 R1500-1520 ignore
+readFileSectorFrom: Code1 NEAR 1521-1538 U1521-1538 detached
+writeFileFar: Code1 NEAR 1539-1569 R1539-1569 assembly
+errorDescAndExit: Code1 NEAR 156a-1584 R156a-1584 assembly
+errorAndExit: Code1 NEAR 1585-15a5 R1585-15a5 assembly
 openShowPic: Code1 NEAR 15a6-15d1 R15a6-15d1 complete
+loadPicRaw: Code1 NEAR 15d2-15fa U15d2-15fa detached
 loadPic: Code1 NEAR 15fc-1624 R15fc-1624 complete
+loadPicAt: Code1 NEAR 1626-1662 U1626-1662 detached
 showPicFile: Code1 NEAR 1664-16d5 R1664-16d5 assembly
+decodePicRaw: Code1 NEAR 16d6-173d R16d6-173d assembly
+decodePicFromMemory: Code1 NEAR 173e-17b1 U173e-17b1 detached
 decodePic: Code1 NEAR 17b2-1819 R17b2-1819 assembly
-deadStub: Code1 NEAR 181a-181a R181a-181a ignore
+picNothing: Code1 NEAR 181a-181a R181a-181a ignore
 decodePicRow: Code1 NEAR 181c-1845 R181c-1845 assembly
 picReadDataAndMakeDict: Code1 NEAR 1846-188c R1846-188c assembly
 picMakeDict: Code1 NEAR 188d-18c2 R188d-18c2 assembly
@@ -84,13 +130,22 @@ allocBuffer: Code1 NEAR 19ec-1a1f R19ec-1a1f complete
 freeBuffer: Code1 NEAR 1a20-1a47 R1a20-1a47 complete
 dos_alloc: Code1 NEAR 1a48-1a6d R1a48-1a6d assembly
 dos_free: Code1 NEAR 1a6e-1a8a R1a6e-1a8a assembly
+unpackString: Code1 NEAR 1a8c-1ac1 U1a8c-1ac1 detached
+lzwDecoderInit: Code1 NEAR 1ac2-1ad7 R1ac2-1ad7 assembly
+lzwInitDictionary: Code1 NEAR 1ad8-1b0b R1ad8-1b0b assembly
+lzwGetByte: Code1 NEAR 1b0c-1b23 R1b0c-1b23 assembly
+lzwDecodeNext: Code1 NEAR 1b24-1bc2 R1b24-1bc2 assembly
+lzwReadCode: Code1 NEAR 1bc3-1bfb R1bc3-1bfb assembly
 setTimerIrqHandler: Code1 NEAR 1bfc-1c39 R1bfc-1c39 assembly
 restoreTimerIrqHandler: Code1 NEAR 1c3a-1c5a R1c3a-1c5a assembly
-setTimerMode1: Code1 NEAR 1c5b-1c72 R1c5b-1c72 detached
-setTimerMode2: Code1 NEAR 1c73-1c83 R1c73-1c83 detached
+setTimerModeSync: Code1 NEAR 1c5b-1c72 U1c5b-1c72 detached
+setTimerModeSingle: Code1 NEAR 1c73-1c84 U1c73-1c84 detached
+timerIrqHandler: Code1 NEAR 1c89-1cee R1c89-1cee assembly
+timerIrqCallback: Code1 NEAR 1cef-1d75 R1cef-1d75 assembly
 calibrateTimerSpeed: Code1 NEAR 1d76-1e0a R1d76-1e0a assembly
 manipulateTimer: Code1 NEAR 1e0b-1e5f R1e0b-1e5f assembly
 getTimeOfDay: Code1 NEAR 1e60-1e66 R1e60-1e66 assembly
+increaseTimerCounters: Code1 NEAR 1e67-1e77 R1e67-1e77 assembly
 showPostMissionAwards: Code1 NEAR 1e78-216d R1e78-216d complete
 computeMissionResult: Code1 NEAR 216e-21a4 R216e-21a4 complete
 processMenuItems: Code1 NEAR 21a6-2249 R21a6-2249 complete
@@ -124,7 +179,7 @@ _unk_libc2: Code1 NEAR 4b2a-4b3c R4b2a-4b3c external
 _fclose: Code1 NEAR 4b3e-4bf7 R4b3e-4bf7 external
 _fopen: Code1 NEAR 4bf8-4c1e R4bf8-4c1e external
 _movedata: Code1 NEAR 4c9a-4cb7 R4c9a-4cb7 external
-srandInit: Code1 NEAR 4cb8-4cc8 R4cb8-4cc8 complete
+_srand: Code1 NEAR 4cb8-4cc8 R4cb8-4cc8 external
 __aNldiv: Code1 NEAR 4cf0-4d8b R4cf0-4d8b external
 __aNlrem: Code1 NEAR 4dc0-4e61 R4dc0-4e61 external
 __aNNaldiv: Code1 NEAR 4e62-4e83 R4e62-4e83 external
@@ -147,54 +202,114 @@ __nfree: Code1 NEAR 543c-544d R543c-544d external
 _stackavail: Code1 NEAR 54c6-54d7 R54c6-54d7 external
 # ================ libc end ===========================
 # ======= code segment 2, utils
+centerJoystick: Code2 FAR 0004-0013 U0004-0013 detached
+resetJoyAxis: Code2 NEAR 0014-0026 U0014-0026 detached
 pollJoystick: Code2 FAR 0027-0039 R0027-0039 assembly
 readJoyPort: Code2 NEAR 003a-0066 R003a-0066 assembly
 normalizeJoyAxis: Code2 NEAR 0067-00c2 R0067-00c2 assembly
+saveJoystickData: Code2 FAR 00c3-00d6 U00c3-00d6 detached
 copyJoystickData: Code2 FAR 00d7-00ee R00d7-00ee assembly
 # ======= data segment callable trampolines into overlay drivers
-gfx_allocPage: Data1 FAR 1008-100c R1008-100c assembly
-gfx_drawString: Data1 FAR 1021-1025 R1021-1025 assembly
-gfx_setPage1: Data1 FAR 1049-104d R1049-104d assembly
-gfx_setPageN: Data1 FAR 104e-1052 R104e-1052 assembly
-gfx_setCurPageSeg: Data1 FAR 1053-1057 R1053-1057 assembly
-gfx_getCurPageSeg: Data1 FAR 1058-105c R1058-105c assembly
-gfx_blitSprite: Data1 FAR 105d-1061 R105d-1061 assembly
-gfx_getBufSize: Data1 FAR 107b-107f R107b-107f assembly
-gfx_setBlitOffset: Data1 FAR 108a-108e R108a-108e assembly
-gfx_drawLine: Data1 FAR 10a3-10a7 R10a3-10a7 assembly
-gfx_setDrawColor: Data1 FAR 10a8-10ac R10a8-10ac assembly
-gfx_setColor: Data1 FAR 10ad-10b1 R10ad-10b1 assembly
-gfx_nop22: Data1 FAR 10b2-10b6 R10b2-10b6 assembly
-gfx_nop23: Data1 FAR 10b7-10bb R10b7-10bb assembly
-gfx_dirtyRect2: Data1 FAR 10d0-10d4 R10d0-10d4 assembly
-gfx_switchColor: Data1 FAR 10d5-10d9 R10d5-10d9 assembly
-gfx_copyRect: Data1 FAR 10da-10de R10da-10de assembly
-gfx_setFont: Data1 FAR 10f3-10f7 R10f3-10f7 assembly
-gfx_getAuxBufSize: Data1 FAR 10fd-1101 R10fd-1101 assembly
-gfx_fillRow: Data1 FAR 1107-110b R1107-110b assembly
-gfx_fillRow2: Data1 FAR 110c-1110 R110c-1110 assembly
-gfx_copyRow: Data1 FAR 1111-1115 R1111-1115 assembly
-gfx_nop36: Data1 FAR 1116-111a R1116-111a assembly
+gfx_allocPage: Data1 FAR 1008-100c R1008-100c ignore
+gfx_fillDirty: Data1 FAR 100d-1011 R100d-1011 ignore
+gfx_blitTransparent: Data1 FAR 1012-1016 R1012-1016 ignore
+gfx_blitVariant: Data1 FAR 1017-101b R1017-101b ignore
+gfx_copyBlock: Data1 FAR 101c-1020 R101c-1020 ignore
+gfx_drawString: Data1 FAR 1021-1025 R1021-1025 ignore
+gfx_drawStringUnclipped: Data1 FAR 1026-102a R1026-102a ignore
+gfx_clipRight: Data1 FAR 102b-102f R102b-102f ignore
+gfx_clipTop: Data1 FAR 1030-1034 R1030-1034 ignore
+gfx_clipLeft: Data1 FAR 1035-1039 R1035-1039 ignore
+gfx_clipBottom: Data1 FAR 103a-103e R103a-103e ignore
+gfx_complexRender: Data1 FAR 103f-1043 R103f-1043 ignore
+gfx_initOverlay: Data1 FAR 1044-1048 R1044-1048 ignore
+gfx_setPage1: Data1 FAR 1049-104d R1049-104d ignore
+gfx_setPageN: Data1 FAR 104e-1052 R104e-1052 ignore
+gfx_setCurPageSeg: Data1 FAR 1053-1057 R1053-1057 ignore
+gfx_getCurPageSeg: Data1 FAR 1058-105c R1058-105c ignore
+gfx_blitSprite: Data1 FAR 105d-1061 R105d-1061 ignore
+gfx_blitCore: Data1 FAR 1062-1066 R1062-1066 ignore
+gfx_spriteVariant1: Data1 FAR 1067-106b R1067-106b ignore
+gfx_spriteVariant2: Data1 FAR 106c-1070 R106c-1070 ignore
+gfx_nop15: Data1 FAR 1071-1075 R1071-1075 ignore
+gfx_nop16: Data1 FAR 1076-107a R1076-107a ignore
+gfx_getBufSize: Data1 FAR 107b-107f R107b-107f ignore
+gfx_setBlitOffset2: Data1 FAR 1080-1084 R1080-1084 ignore
+gfx_setBlitOffset3: Data1 FAR 1085-1089 R1085-1089 ignore
+gfx_setBlitOffset: Data1 FAR 108a-108e R108a-108e ignore
+gfx_setBlitOffsetReg: Data1 FAR 108f-1093 R108f-1093 ignore
+gfx_getPresetOffset1: Data1 FAR 1094-1098 R1094-1098 ignore
+gfx_getPresetOffset2: Data1 FAR 1099-109d R1099-109d ignore
+gfx_getBlitOffset: Data1 FAR 109e-10a2 R109e-10a2 ignore
+gfx_drawLine: Data1 FAR 10a3-10a7 R10a3-10a7 ignore
+gfx_setDrawColor: Data1 FAR 10a8-10ac R10a8-10ac ignore
+gfx_setColor: Data1 FAR 10ad-10b1 R10ad-10b1 ignore
+gfx_nop22: Data1 FAR 10b2-10b6 R10b2-10b6 ignore
+gfx_nop23: Data1 FAR 10b7-10bb R10b7-10bb ignore
+gfx_plotPixel: Data1 FAR 10bc-10c0 R10bc-10c0 ignore
+gfx_dirtyRect: Data1 FAR 10c1-10c5 R10c1-10c5 ignore
+gfx_storePageSeg: Data1 FAR 10c6-10ca R10c6-10ca ignore
+gfx_setPageSeg: Data1 FAR 10cb-10cf R10cb-10cf ignore
+gfx_dirtyRect2: Data1 FAR 10d0-10d4 R10d0-10d4 ignore
+gfx_switchColor: Data1 FAR 10d5-10d9 R10d5-10d9 ignore
+gfx_copyRect: Data1 FAR 10da-10de R10da-10de ignore
+gfx_clearVga: Data1 FAR 10df-10e3 R10df-10e3 ignore
+gfx_dacAnimate: Data1 FAR 10e4-10e8 R10e4-10e8 ignore
+gfx_getDisplayPage: Data1 FAR 10e9-10ed R10e9-10ed ignore
+gfx_dacCycle: Data1 FAR 10ee-10f2 R10ee-10f2 ignore
+gfx_setFont: Data1 FAR 10f3-10f7 R10f3-10f7 ignore
+gfx_blitToCurrent: Data1 FAR 10f8-10fc R10f8-10fc ignore
+gfx_getAuxBufSize: Data1 FAR 10fd-1101 R10fd-1101 ignore
+gfx_getFreeMem: Data1 FAR 1102-1106 R1102-1106 ignore
+gfx_fillRow: Data1 FAR 1107-110b R1107-110b ignore
+gfx_fillRow2: Data1 FAR 110c-1110 R110c-1110 ignore
+gfx_copyRow: Data1 FAR 1111-1115 R1111-1115 ignore
+gfx_nop36: Data1 FAR 1116-111a R1116-111a ignore
 gfx_nop37: Data1 FAR 111b-111f R111b-111f ignore
-gfx_getPageSeg: Data1 FAR 1120-1124 R1120-1124 assembly
-gfx_getRowOffset: Data1 FAR 112a-112e R112a-112e assembly
-gfx_clearPage: Data1 FAR 112f-1133 R112f-1133 assembly
-gfx_setFadeSteps: Data1 FAR 1139-113d R1139-113d assembly
-gfx_calcRowAddr: Data1 FAR 113e-1142 R113e-1142 assembly
-gfx_setOvlVal1: Data1 FAR 1148-114c R1148-114c assembly
-gfx_setOvlVal2: Data1 FAR 114d-1151 R114d-1151 assembly
-gfx_setDac: Data1 FAR 115c-1160 R115c-1160 assembly
-gfx_waitRetrace: Data1 FAR 1161-1165 R1161-1165 assembly
-gfx_flipPage: Data1 FAR 1166-116a R1166-116a assembly
-gfx_storeBufPtr: Data1 FAR 117f-1183 R117f-1183 assembly
-gfx_commitPage: Data1 FAR 1198-119c R1198-119c assembly
-gfx_nop51: Data1 FAR 119d-11a1 R119d-11a1 assembly
-gfx_setMonoFlag: Data1 FAR 11a2-11a6 R11a2-11a6 assembly
-gfx_getCurPage: Data1 FAR 11a7-11ab R11a7-11ab assembly
-misc_checkKeyBuf: Data1 FAR 11ca-11ce R11ca-11ce assembly
-misc_getKey: Data1 FAR 11cf-11d3 R11cf-11d3 assembly
-misc_readJoystick: Data1 FAR 11d9-11dd R11d9-11dd assembly
-misc_clearKeyFlags: Data1 FAR 11de-11e2 R11de-11e2 assembly
+gfx_getPageSeg: Data1 FAR 1120-1124 R1120-1124 ignore
+gfx_setPageBuf: Data1 FAR 1125-1129 R1125-1129 ignore
+gfx_getRowOffset: Data1 FAR 112a-112e R112a-112e ignore
+gfx_clearPage: Data1 FAR 112f-1133 R112f-1133 ignore
+gfx_setMode13: Data1 FAR 1134-1138 R1134-1138 ignore
+gfx_setFadeSteps: Data1 FAR 1139-113d R1139-113d ignore
+gfx_calcRowAddr: Data1 FAR 113e-1142 R113e-1142 ignore
+gfx_getModecode: Data1 FAR 1143-1147 R1143-1147 ignore
+gfx_setOvlVal1: Data1 FAR 1148-114c R1148-114c ignore
+gfx_setOvlVal2: Data1 FAR 114d-1151 R114d-1151 ignore
+gfx_getModeFlag2: Data1 FAR 1152-1156 R1152-1156 ignore
+gfx_getConst1: Data1 FAR 1157-115b R1157-115b ignore
+gfx_setDac: Data1 FAR 115c-1160 R115c-1160 ignore
+gfx_waitRetrace: Data1 FAR 1161-1165 R1161-1165 ignore
+gfx_flipPage: Data1 FAR 1166-116a R1166-116a ignore
+gfx_blitSpriteClipped: Data1 FAR 116b-116f R116b-116f ignore
+gfx_blitSpriteClipped2: Data1 FAR 1170-1174 R1170-1174 ignore
+gfx_blitSpriteOpaque: Data1 FAR 1175-1179 R1175-1179 ignore
+gfx_blitSpriteOpaque2: Data1 FAR 117a-117e R117a-117e ignore
+gfx_storeBufPtr: Data1 FAR 117f-1183 R117f-1183 ignore
+gfx_getModeFlag: Data1 FAR 1184-1188 R1184-1188 ignore
+gfx_getVal2: Data1 FAR 1189-118d R1189-118d ignore
+gfx_getVal: Data1 FAR 118e-1192 R118e-1192 ignore
+gfx_setDacAnimCount: Data1 FAR 1193-1197 R1193-1197 ignore
+gfx_commitPage: Data1 FAR 1198-119c R1198-119c ignore
+gfx_nop51: Data1 FAR 119d-11a1 R119d-11a1 ignore
+gfx_setMonoFlag: Data1 FAR 11a2-11a6 R11a2-11a6 ignore
+gfx_getCurPage: Data1 FAR 11a7-11ab R11a7-11ab ignore
+misc_checkKeyBuf: Data1 FAR 11ca-11ce R11ca-11ce ignore
+misc_getKey: Data1 FAR 11cf-11d3 R11cf-11d3 ignore
+misc_slot5c: Data1 FAR 11d4-11d8 R11d4-11d8 ignore
+misc_readJoystick: Data1 FAR 11d9-11dd R11d9-11dd ignore
+misc_clearKeyFlags: Data1 FAR 11de-11e2 R11de-11e2 ignore
+misc_slot5f: Data1 FAR 11e3-11e7 R11e3-11e7 ignore
+audio_setup: Data1 FAR 11fc-1200 R11fc-1200 ignore
+audio_shutdown: Data1 FAR 1201-1205 R1201-1205 ignore
+audio_playSound: Data1 FAR 1206-120a R1206-120a ignore
+audio_playIntro: Data1 FAR 120b-120f R120b-120f ignore
+audio_engineDroneOn: Data1 FAR 1210-1214 R1210-1214 ignore
+audio_engineDroneOff: Data1 FAR 1215-1219 R1215-1219 ignore
+audio_setEnginePitch: Data1 FAR 121a-121e R121a-121e ignore
+audio_timerTick: Data1 FAR 121f-1223 R121f-1223 ignore
+audio_noiseTick: Data1 FAR 1224-1228 R1224-1228 ignore
+audio_playSample: Data1 FAR 1229-122d R1229-122d ignore
 #
 # Discovered variables, one per line, syntax is "VariableName: Segment VAR OffsetWithinSegment"
 #
@@ -228,7 +343,6 @@ nightMission: Data1 VAR 071c
 dat_0f89: Data1 VAR 0f89
 ovlInsaneFlag: Data1 VAR 0fe8
 str_overlayRelError: Data1 VAR 0fe9
-var_26: Data1 VAR 121f
 clearRectX: Data1 VAR 1232
 clearRectY: Data1 VAR 1234
 clearRectWidth: Data1 VAR 1236
@@ -259,9 +373,8 @@ var_51: Data1 VAR 15e2
 var_52: Data1 VAR 15ea
 var_53: Data1 VAR 15f2
 var_54: Data1 VAR 15f4
-joyAxisX: Data1 VAR 15fa
-joyAxisY: Data1 VAR 15fb
-quitFlag: Data1 VAR 15fe
+joyAxes: Data1 VAR 15fa
+cbreakHit: Data1 VAR 15fe
 origCBreakSeg: Data1 VAR 15ff
 origCBreakOfs: Data1 VAR 1601
 var_60: Data1 VAR 1604

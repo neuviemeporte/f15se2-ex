@@ -1,17 +1,6 @@
 /*
- * egsys.c - DOS system services for egame (file I/O, game loop, DAC palette),
+ * egsys.c - DOS system services for egame (game loop, DAC palette),
  * isolated here so a fork can replace just this file.
- *
- * The file-handle primitives mirror egcode.asm (small model: near buffer/path
- * pointers are DGROUP-relative, so DS is left at the current DGROUP via segread):
- *   openFile/createFile  - INT 21h/3Dh,3Ch; path is a near (DS) pointer
- *   closeFile            - INT 21h/3Eh
- *   readFile1            - INT 21h/3Fh into DGROUP:bufOffset
- *   readFile2            - INT 21h/3Fh into bufSegment:bufOffset
- *   writeFileAtRaw       - INT 21h/40h from bufSegment:(bufOffset+offsetAddend)
- * The ASM also reset the global fileReadPos to 0x200 on open/create for its own
- * buffered PIC reader; the C PIC decoder (shared/picimpl.c) keeps its own buffer
- * position, so that side effect is intentionally dropped here.
  */
 
 #include "egtypes.h"
@@ -45,73 +34,6 @@ void gameMainLoop(void) {
 
 void runGameLoop(void) {
     gameMainLoop();
-}
-
-int16 openFile(const char *path, int16 mode) {
-    union REGS r;
-    struct SREGS s;
-    segread(&s);
-    r.h.ah = 0x3D;
-    r.h.al = (uint8)mode;
-    r.x.dx = PTR_OFF(path); /* near pointer: DS already = DGROUP */
-    intdosx(&r, &r, &s);
-    return r.x.cflag ? -1 : r.x.ax;
-}
-
-int16 createFile(const char *path, int16 attr) {
-    union REGS r;
-    struct SREGS s;
-    segread(&s);
-    r.h.ah = 0x3C;
-    r.x.cx = attr;
-    r.x.dx = PTR_OFF(path);
-    intdosx(&r, &r, &s);
-    return r.x.cflag ? -1 : r.x.ax;
-}
-
-void closeFile(int16 handle) {
-    union REGS r;
-    r.h.ah = 0x3E;
-    r.x.bx = handle;
-    intdos(&r, &r);
-}
-
-int16 readFile1(int16 handle, int16 count, int16 bufOffset) {
-    union REGS r;
-    struct SREGS s;
-    segread(&s); /* DS = DGROUP: read into DGROUP:bufOffset */
-    r.h.ah = 0x3F;
-    r.x.bx = handle;
-    r.x.cx = count;
-    r.x.dx = bufOffset;
-    intdosx(&r, &r, &s);
-    return r.x.cflag ? -1 : r.x.ax;
-}
-
-int16 readFile2(int16 handle, int16 count, int16 bufOffset, int16 bufSegment) {
-    union REGS r;
-    struct SREGS s;
-    segread(&s);
-    r.h.ah = 0x3F;
-    r.x.bx = handle;
-    r.x.cx = count;
-    r.x.dx = bufOffset;
-    s.ds = (uint16)bufSegment;
-    intdosx(&r, &r, &s);
-    return r.x.cflag ? -1 : r.x.ax;
-}
-
-int16 writeFileAtRaw(int16 handle, int16 count, int16 bufOffset, int16 bufSegment, int16 offsetAddend) {
-    union REGS r;
-    struct SREGS s;
-    segread(&s);
-    r.h.ah = 0x40;
-    r.x.bx = handle;
-    r.x.cx = count;
-    r.x.dx = (uint16)(bufOffset + offsetAddend);
-    s.ds = (uint16)bufSegment;
-    intdosx(&r, &r, &s);
-    return r.x.cflag ? -1 : r.x.ax;
 }
 
 /* setupDac (egcode.asm _setupDac) - load the 256-colour palette: dacValues1 →

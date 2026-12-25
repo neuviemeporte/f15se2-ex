@@ -1,6 +1,6 @@
 /*
  * gfximpl.c - C implementations of shared graphics helper routines
- *             from gfx.inc and gfx_clearrect.inc (NO_ASM build only)
+ *             from draw2d.asm (NO_ASM build only)
  */
 
 #include "inttype.h"
@@ -8,21 +8,10 @@
 #include "slot.h"
 #include <dos.h>
 
-/* Dirty rect tracking variables - these are declared in the data module */
-extern int16 dirtyMinBuf[];
-extern int16 dirtyMaxBuf[];
-extern int16 dirtyRectMin;
-extern int16 dirtyRectMax;
-
 /* Line drawing variables */
 extern int16 lineX1, lineY1, lineX2, lineY2;
 
-/* gfx.inc: clearDirtyRects - clear all dirty regions */
-void clearDirtyRects(void) {
-    /* Stub - dirty rect system not fully implemented yet */
-}
-
-/* gfx.inc: drawLineWrapper - draw a line.
+/* drawLineWrapper - draw a line.
  * The original does Cohen-Sutherland clipping on the lineX1..lineY2 globals,
  * then passes the (clipped) endpoints to slot 0x1f in registers. The C slot
  * takes them by value, so marshal the globals here. (No clipping yet; the menu
@@ -31,7 +20,7 @@ void drawLineWrapper(void) {
     gfx_drawLine((uint16)lineX1, (uint16)lineY1, (uint16)lineX2, (uint16)lineY2);
 }
 
-/* gfx_clearrect.inc: clearRect - clear a rectangular region */
+/* clearRect - clear a rectangular region */
 /* Parameters: pageNum, x1, y1, x2, y2 (absolute coordinates) */
 /* NOTE: The original clearRect uses the dirty rect system and operates on
  * curPageSeg. We use the page index from the page descriptor to look up

@@ -1,5 +1,5 @@
-; seg002 - HUD rendering and joystick routines
-; Contains _drawInstrumentGaugesFar, _setupInstrumentLayoutFar, drawInstrumentGauges, setupInstrumentLayout, joystick routines
+; seg002 - HUD rendering
+; Contains _drawInstrumentGaugesFar, _setupInstrumentLayoutFar, drawInstrumentGauges, setupInstrumentLayout
 
 .MODEL large
 
@@ -112,7 +112,6 @@ g_pitchLabelTable equ _g_pitchLabelTable
 EXTRN _g_tapeColumn:byte
 EXTRN _g_tapeChar:byte
 EXTRN _g_highGeeFlag:byte
-EXTRN g_spanMinX:byte
 EXTRN _g_geeStringBuf:byte
 EXTRN _g_clipMaxX:word
 EXTRN _g_clipMaxY:word
@@ -174,30 +173,23 @@ g_tapeSprite3BufPtr equ _g_tapeSprite3
 g_tapeSprite3Page equ _g_tapeSprite3 + 6
 EXTRN _g_tapeCursorX:word
 EXTRN g_tapeSegmentCount:word
-EXTRN word_37F6C:word
-EXTRN word_37F74:word
-EXTRN word_37F7C:word
-EXTRN word_37F84:word
-EXTRN g_joyCountX:word
-EXTRN g_joyCountY:word
-EXTRN _joyAxes:byte
 
 ; External overlay slot calls (far)
 EXTRN _gfx_getDisplayPage:PROC
-EXTRN gfx_fillDirty:PROC
-EXTRN gfx_complexRender:PROC
-EXTRN gfx_setDrawColor:PROC
-EXTRN gfx_drawLine:PROC
-EXTRN gfx_nop22:PROC
-EXTRN gfx_blitTransparent:PROC
-EXTRN gfx_copyBlock:PROC
-EXTRN gfx_blitVariant:PROC
-EXTRN gfx_blitCore:PROC
-EXTRN gfx_setBlitOffsetReg:PROC
-EXTRN gfx_drawStringUnclipped:PROC
-EXTRN gfx_setBlitOffset3:PROC
-EXTRN gfx_getPresetOffset1:PROC
-EXTRN gfx_getPresetOffset2:PROC
+EXTRN _gfx_fillDirty:PROC
+EXTRN _gfx_complexRender:PROC
+EXTRN _gfx_setDrawColor:PROC
+EXTRN _gfx_drawLine:PROC
+EXTRN _gfx_nop22:PROC
+EXTRN _gfx_blitTransparent:PROC
+EXTRN _gfx_copyBlock:PROC
+EXTRN _gfx_blitVariant:PROC
+EXTRN _gfx_blitCore:PROC
+EXTRN _gfx_setBlitOffsetReg:PROC
+EXTRN _gfx_drawStringUnclipped:PROC
+EXTRN _gfx_setBlitOffset3:PROC
+EXTRN _gfx_getPresetOffset1:PROC
+EXTRN _gfx_getPresetOffset2:PROC
 
 ; External routines in other segments
 EXTRN clipLineFar:PROC
@@ -205,15 +197,11 @@ EXTRN lookupSineFar:PROC
 
 ; External data variables
 EXTRN _gfxBufPtr:WORD
-EXTRN _g_halfScaleRender:BYTE
-EXTRN joyData:BYTE
-EXTRN _g_timerTickByte:byte
+EXTRN _g_rungLabelOffsets:word
 
-seg002 SEGMENT BYTE PUBLIC 'CODE'
-ASSUME CS:seg002, DS:DGROUP, SS:DGROUP
-
-    ; 10 bytes padding at start (offsets 0x0000-0x0009)
-    db 10 dup(0)
+; joystick.asm is in this segment too
+JOYSTICK_TEXT SEGMENT WORD PUBLIC 'CODE'
+ASSUME CS:JOYSTICK_TEXT, DS:DGROUP, SS:DGROUP
 
 ; offset 0x000A
     PUBLIC _drawInstrumentGaugesFar
@@ -285,7 +273,7 @@ loc_21a7_008f:
     mov [g_speedLabelHi],AX
     mov BX,offset g_speedLabelBuf
     push DI
-    call far ptr gfx_fillDirty
+    call far ptr _gfx_fillDirty
     pop DI
     inc DI
     inc DI
@@ -295,26 +283,26 @@ loc_21a7_008f:
     mov BX,word ptr [g_tapeRenderX]
     mov CL,byte ptr [_g_halfScaleRender]
     mov DL,byte ptr [g_tapeRenderMode]
-    call far ptr gfx_complexRender
+    call far ptr _gfx_complexRender
     mov AH,0Fh
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     cmp byte ptr [_g_halfScaleRender],0h
     jz loc_21a7_0107
     mov AX,7Ah
     mov CX,7Ch
     mov BX,52h
     mov DX,52h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0C4h
     mov CX,0C6h
     mov BX,52h
     mov DX,52h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,9Fh
     mov CX,9Fh
     mov BX,43h
     mov DX,44h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     jmp loc_21a7_013a
     db 90h
 loc_21a7_0107:
@@ -322,19 +310,19 @@ loc_21a7_0107:
     mov CX,4Ch
     mov BX,38h
     mov DX,38h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0F3h
     mov CX,0F6h
     mov BX,38h
     mov DX,38h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,9Fh
     mov CX,9Fh
     mov BX,14h
     mov DX,16h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
 loc_21a7_013a:
-    call far ptr gfx_nop22
+    call far ptr _gfx_nop22
     mov AX,[_g_altitude]
     sub DX,DX
     mov CX,3E8h
@@ -390,7 +378,7 @@ loc_21a7_01c2:
     mov [g_tapeDigitStrip],AL
     mov BX,offset g_tapeDigitStrip
     push DI
-    call far ptr gfx_fillDirty
+    call far ptr _gfx_fillDirty
     pop DI
     inc DI
     inc DI
@@ -423,7 +411,7 @@ loc_21a7_0211:
     mov BX,offset g_altLabelBuf
 loc_21a7_021b:
     push DI
-    call far ptr gfx_fillDirty
+    call far ptr _gfx_fillDirty
     pop DI
     inc DI
     inc DI
@@ -434,7 +422,7 @@ loc_21a7_022a:
     mov BX,word ptr [g_tapeRenderX]
     mov CL,byte ptr [_g_halfScaleRender]
     mov DL,byte ptr [g_tapeRenderMode]
-    call far ptr gfx_complexRender
+    call far ptr _gfx_complexRender
     mov AX,[_g_ourHead]
     sub AX,2000h
     mov DL,AH
@@ -464,7 +452,7 @@ loc_21a7_022a:
     mov BX,offset g_compassTapeBuf+132
     add BX,DX
     mov BP,offset g_tapeText1Page
-    call far ptr gfx_blitTransparent
+    call far ptr _gfx_blitTransparent
     mov BX,offset g_compassTapeBuf+132
     add word ptr [g_compassScrollIdx],8h
     and word ptr [g_compassScrollIdx],3Fh
@@ -473,7 +461,7 @@ loc_21a7_022a:
     add AX,word ptr [g_headingPixPerDeg]
     mov [g_compassDrawX],AX
     mov [g_tapeText1X],AX
-    call far ptr gfx_copyBlock
+    call far ptr _gfx_copyBlock
     mov BX,offset g_compassTapeBuf+132
     add word ptr [g_compassScrollIdx],8h
     and word ptr [g_compassScrollIdx],3Fh
@@ -482,7 +470,7 @@ loc_21a7_022a:
     add AX,word ptr [g_headingPixPerDeg]
     mov [g_compassDrawX],AX
     mov [g_tapeText1X],AX
-    call far ptr gfx_copyBlock
+    call far ptr _gfx_copyBlock
     mov AX,[g_compassWrapLimit]
     cmp word ptr [g_compassDrawX],AX
     jnc loc_21a7_0351
@@ -499,7 +487,7 @@ loc_21a7_022a:
     add AX,word ptr [g_headingPixPerDeg]
     mov [g_compassDrawX],AX
     mov [g_tapeText1X],AX
-    call far ptr gfx_blitVariant
+    call far ptr _gfx_blitVariant
     mov AL,[g_compassMarkerPhase]
     sub AH,AH
     mov DL,byte ptr [g_headingModulus]
@@ -526,7 +514,7 @@ loc_21a7_0342:
 loc_21a7_0346:
     mov [g_tapeSprite0SrcY],AX
     mov BP,offset g_tapeSprite0BufPtr
-    call far ptr gfx_blitCore
+    call far ptr _gfx_blitCore
 loc_21a7_0351:
     cmp byte ptr [_g_halfScaleRender],0h
     jz loc_21a7_035b
@@ -536,39 +524,39 @@ loc_21a7_035b:
     mov CX,2Eh
     mov BX,60h
     mov DX,0Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,112h
     mov CX,112h
     mov BX,60h
     mov DX,0Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AH,8h
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     mov AX,2Dh
     mov CX,2Dh
     mov BX,60h
     mov DX,0Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,113h
     mov CX,113h
     mov BX,60h
     mov DX,0Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,113h
     mov CX,0E8h
     mov BX,0Fh
     mov DX,3h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0E8h
     mov CX,5Ah
     mov BX,3h
     mov DX,3h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,2Dh
     mov CX,59h
     mov BX,0Fh
     mov DX,3h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     jmp loc_21a7_045a
     db 90h
 loc_21a7_03dc:
@@ -576,51 +564,51 @@ loc_21a7_03dc:
     mov CX,67h
     mov BX,60h
     mov DX,3Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0D9h
     mov CX,0D9h
     mov BX,60h
     mov DX,3Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AH,8h
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     mov AX,66h
     mov CX,66h
     mov BX,60h
     mov DX,3Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0DAh
     mov CX,0DAh
     mov BX,60h
     mov DX,3Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0D9h
     mov CX,0C4h
     mov BX,3Fh
     mov DX,39h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,0C4h
     mov CX,7Ch
     mov BX,39h
     mov DX,39h
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
     mov AX,7Ch
     mov CX,67h
     mov BX,39h
     mov DX,3Fh
-    call far ptr gfx_drawLine
+    call far ptr _gfx_drawLine
 loc_21a7_045a:
-    call far ptr gfx_nop22
+    call far ptr _gfx_nop22
     cmp byte ptr [_g_hudDrawnFlag],0h
     jz loc_21a7_046e
     mov BP,offset g_tapeSprite1BufPtr
-    call far ptr gfx_blitCore
+    call far ptr _gfx_blitCore
 loc_21a7_046e:
     mov BX,offset _g_geeStringBuf
     mov BP,offset g_tapeText3Page
     mov AX,[g_geeReadoutX]
     mov [g_tapeText3X],AX
-    call far ptr gfx_copyBlock
+    call far ptr _gfx_copyBlock
     mov AX,[_g_ourPitch]
     db 03Dh, 000h, 000h ; cmp AX,0 (force imm16 encoding)
     jge loc_21a7_0489
@@ -926,9 +914,9 @@ loc_21a7_07cf:
     jz loc_21a7_07da
     mov AH,0h
 loc_21a7_07da:
-    call far ptr gfx_setDrawColor
+    call far ptr _gfx_setDrawColor
     mov AX,[g_pitchBlitOfs]
-    call far ptr gfx_setBlitOffsetReg
+    call far ptr _gfx_setBlitOffsetReg
     mov AX,[g_pitchClipMaxX]
     mov [_g_clipMaxX],AX
     mov AX,[g_pitchClipMaxY]
@@ -967,7 +955,7 @@ loc_21a7_084b:
     mov BL,byte ptr [_g_tapeChar]
     cmp byte ptr [_g_tapeColumn],BL
     jl loc_21a7_07fd
-    call far ptr gfx_nop22
+    call far ptr _gfx_nop22
     add word ptr [_g_tapeCursorX],0Bh
     mov SI,0h
     mov word ptr [g_tapeSegmentCount],5h
@@ -979,13 +967,13 @@ loc_21a7_084b:
     sub AH,AH
     mov DI,AX
     shl DI,1h
-    mov AX,word ptr [DI+offset _g_timerTickByte+1Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets]
     mov [g_tapeRollOfsA0],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+9Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+80h]
     mov [g_tapeRollOfsA1],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+11Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+100h]
     mov [g_tapeRollOfsA2],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+19Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+180h]
     mov [g_tapeRollOfsA3],AX
     mov AX,[_g_ourRoll]
     add AH,80h
@@ -995,13 +983,13 @@ loc_21a7_084b:
     sub AH,AH
     mov DI,AX
     shl DI,1h
-    mov AX,word ptr [DI+offset _g_timerTickByte+1Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets]
     mov [g_tapeRollOfsB0],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+9Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+80h]
     mov [g_tapeRollOfsB1],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+11Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+100h]
     mov [g_tapeRollOfsB2],AX
-    mov AX,word ptr [DI+offset _g_timerTickByte+19Ah]
+    mov AX,word ptr [DI+offset _g_rungLabelOffsets+180h]
     mov [g_tapeRollOfsB3],AX
 loc_21a7_08c4:
     mov DI,word ptr [_g_tapeCursorX]
@@ -1038,7 +1026,7 @@ loc_21a7_0913:
     mov [g_tapeText2Y],AX
     mov BX,offset g_tapeDrawStr
     push SI
-    call far ptr gfx_drawStringUnclipped
+    call far ptr _gfx_drawStringUnclipped
     pop SI
     inc SI
     mov DI,word ptr [_g_tapeCursorX]
@@ -1075,7 +1063,7 @@ loc_21a7_0974:
     mov [g_tapeText2Y],AX
     mov BX,offset g_tapeDrawStr
     push SI
-    call far ptr gfx_drawStringUnclipped
+    call far ptr _gfx_drawStringUnclipped
     pop SI
     inc SI
     inc word ptr [_g_tapeCursorX]
@@ -1085,7 +1073,7 @@ loc_21a7_0974:
 loc_21a7_0993:
     pop word ptr [_g_clipMaxY]
     pop word ptr [_g_clipMaxX]
-    call far ptr gfx_setBlitOffset3
+    call far ptr _gfx_setBlitOffset3
     ret
 
 drawInstrumentGauges endp
@@ -1146,7 +1134,7 @@ loc_2242F:
     mov g_pitchLabelY, ax
     mov ax, 9Fh
     mov g_pitchLabelX, ax
-    call far ptr gfx_getPresetOffset1
+    call far ptr _gfx_getPresetOffset1
     mov g_pitchBlitOfs, ax
     mov ax, 42h
     mov g_pitchClipMaxX, ax
@@ -1246,7 +1234,7 @@ loc_22599:
     mov ax, 9Fh
     mov g_pitchLabelX, ax
 loc_225BF:
-    call far ptr gfx_getPresetOffset2
+    call far ptr _gfx_getPresetOffset2
 loc_225C4:
     mov g_pitchBlitOfs, ax
 loc_225C7:
@@ -1302,154 +1290,5 @@ loc_225C7:
     retn
 setupInstrumentLayout endp
 
-; routine_167 - joystick init
-    PUBLIC initJoystickCalibration
-initJoystickCalibration proc far
-    call routine_246
-    mov BX,0
-    call routine_248
-    mov BX,1
-    call routine_248
-    retf
-initJoystickCalibration endp
-    PUBLIC _initJoystickCalibration
-_initJoystickCalibration equ initJoystickCalibration
-
-; routine_248 - joystick data init helper
-routine_248 proc near
-    shl BX,1
-    mov AX,[BX+g_joyCountX]
-    mov [BX+word_37F74],AX
-    mov word ptr [BX+joyData],AX
-    mov [BX+word_37F6C],AX
-    ret
-routine_248 endp
-
-; routine_166 - joystick calibration entry
-    PUBLIC readCalibratedJoystick
-readCalibratedJoystick proc far
-    call routine_246
-    mov BX,0
-    call routine_247
-    mov BX,1
-    call routine_247
-    mov AX,word ptr [_joyAxes]
-    retf
-readCalibratedJoystick endp
-    PUBLIC _readCalibratedJoystick
-_readCalibratedJoystick equ readCalibratedJoystick
-
-; routine_246 - joystick read (hardware port 201h)
-routine_246 proc near
-    push BP
-    xor BX,BX
-    xor BP,BP
-    mov CX,0FFFFh
-    mov DX,201h
-    cli
-    out DX,AL
-    jmp short $+2
-    jmp short $+2
-loc_246_loop:
-    in AL,DX
-    and AL,3
-    jz loc_246_done
-    shr AL,1
-    adc BX,0
-    shr AL,1
-    adc BP,0
-    loop loc_246_loop
-loc_246_done:
-    sti
-    mov [g_joyCountX],BX
-    mov [g_joyCountY],BP
-    pop BP
-    ret
-routine_246 endp
-
-; routine_247 - joystick calibration compute
-routine_247 proc near
-    shl BX,1
-    mov AX,[BX+g_joyCountX]
-    mov DX,AX
-    sub DX,[BX+word_37F74]
-    jc loc_247_neg
-    ja loc_247_pos
-    mov AH,80h
-    jmp short loc_247_store
-    nop
-loc_247_neg:
-    neg DX
-    cmp AX,word ptr [BX+joyData]
-    ja loc_247_neg_div
-    mov word ptr [BX+joyData],AX
-    mov [BX+word_37F7C],DX
-    mov AH,0
-    jmp short loc_247_store
-    nop
-loc_247_neg_div:
-    xor AX,AX
-    div word ptr [BX+word_37F7C]
-    not AX
-    shr AX,1
-    jmp short loc_247_store
-    nop
-loc_247_pos:
-    cmp AX,[BX+word_37F6C]
-    jc loc_247_pos_div
-    mov [BX+word_37F6C],AX
-    mov [BX+word_37F84],DX
-    mov AH,0FFh
-    jmp short loc_247_store
-    nop
-loc_247_pos_div:
-    xor AX,AX
-    div word ptr [BX+word_37F84]
-    shr AX,1
-    add AH,80h
-loc_247_store:
-    shr BX,1
-    mov [BX+_joyAxes],AH
-    ret
-routine_247 endp
-
-; _restoreJoystickData - copy joystick data to caller buffer
-    PUBLIC _restoreJoystickData
-_restoreJoystickData proc far
-    mov bx, sp
-    push si
-    push di
-    push es
-    mov si, offset joyData
-    les di, [bx+4]
-    mov cx, 14h
-    rep movsw
-    pop es
-    pop di
-    pop si
-    retf
-_restoreJoystickData endp
-
-; _copyJoystickData - copy caller buffer to joystick data
-    PUBLIC _copyJoystickData
-_copyJoystickData proc far
-    mov bx, sp
-    push si
-    push di
-    push ds
-    push es
-    lds si, [bx+4]
-    mov di, offset joyData
-    push ss
-    pop es
-    mov cx, 14h
-    rep movsw
-    pop es
-    pop ds
-    pop di
-    pop si
-    retf
-_copyJoystickData endp
-
-seg002 ENDS
+JOYSTICK_TEXT ENDS
 END

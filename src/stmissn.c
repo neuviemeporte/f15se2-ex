@@ -11,6 +11,7 @@
 #include "stcode.h"
 #include "stdata.h"
 #include "stgen.h"
+#include "stmain.h"
 #include "stmissn.h"
 #include "stpilot.h"
 #include "stsprit.h"
@@ -18,80 +19,12 @@
 
 #include <stdio.h>
 #include <dos.h>
+#include <string.h>
 
 /* Private helpers for this translation unit. */
-void waitJoyKey(void);
-int16 joyOrKey();
-void drawLine(const int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2, int16 color);
 int16 missionMenuSelect(const char **names, const char **desc, const char *title, int16 s);
 void animateArm(int16, int16);
 void clearBriefing(void);
-
-void clearKeybuf() {
-    while (misc_checkKeyBuf() == 0) {
-        misc_getKey();
-    }
-}
-
-void waitJoyKey(void) {
-    while (joyOrKey() == 0) {}
-}
-
-int16 joyOrKey() {
-    if (commData->setupUseJoy == 1) {
-        if (misc_readJoystick(0) != 0) {
-            return 1;
-        }
-    }
-    if (cbreakHit != 0) {
-        cleanup();
-        restoreCbreakHandler();
-        exit(0);
-    }
-    if (misc_checkKeyBuf() != 0) {
-        return 0;
-    }
-    // alt-q hit check
-    if (misc_getKey() == KEYCODE_ALTQ) {
-        cleanup();
-        exit(0);
-    }
-    return 1;
-}
-
-void waitMdaCgaStatus(int16 iter) {
-    while (iter-- != 0) {
-        if (commData->setupMono != 0) {
-            while ((inp(PORT_MDA_STATUS) & MDA_STATUS_RETRACE) == 0) {}
-            while ((inp(PORT_MDA_STATUS) & MDA_STATUS_RETRACE) != 0) {}
-        } else {
-            while ((inp(PORT_CGA_STATUS) & CGA_STATUS_RETRACE) == 0) {}
-            while ((inp(PORT_CGA_STATUS) & CGA_STATUS_RETRACE) != 0) {}
-        }
-    }
-}
-
-void drawLine(const int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2, int16 color) {
-    gfx_setPageN(*pageNum);
-    gfx_setColor(color);
-    lineX1 = x1;
-    lineY1 = y1;
-    lineX2 = x2;
-    lineY2 = y2;
-    drawLineWrapper();
-    gfx_nop23();
-}
-
-void showPic640(const char *filename) {
-    int16 fileHandle;
-    intRegs[1] = INT_VID_MODESET;
-    intRegs[0] = MODE_640_350;
-    intDispatch(IRQ_VIDEO, intRegs, intRegs);
-    gfx_setDac(4);
-    fileHandle = openFileWrapper(filename, 0);
-    picBlit(fileHandle, 0);
-    closeFileWrapper(fileHandle);
-}
 
 void missionSelect() {
     int16 index, count;
@@ -99,14 +32,14 @@ void missionSelect() {
     gfx_setFadeSteps(0);
     openShowPic("Wall.Pic", *page1NumPtr);
     clearBriefing();
-    nearmemset(scenarioFoundArr, 0, 5);
+    memset(scenarioFoundArr, 0, 5);
     gameData->difficulty = missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameData->difficulty);
     Log(("missionSelect(): selected difficulty: %d", gameData->difficulty));
 selectTheater:
     if (gameData->theater > THEATER_OTHER)
         gameData->theater = THEATER_OTHER;
     checkDiskA();
-    nearmemset(scenarioFoundArr, 0, 5);
+    memset(scenarioFoundArr, 0, 5);
     gameData->theater = missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameData->theater);
     if (gameData->theater == THEATER_OTHER) {            // other scenario selected
         for (count = 4, index = 0; index < 4; index++) { // find extra scenarios
@@ -137,7 +70,7 @@ selectTheater:
         scenarioFoundArr[0] = scenarioFoundArr[1] = 0;
         scenarioFoundArr[2] = scenarioFoundArr[3] = scenarioFoundArr[4] = 1;
         if (missionMenuSelect(missTypeNames, missTypeDesc, "MISSION TYPE", 0) == 0) {
-            nearmemset(scenarioFoundArr, 0, 5);
+            memset(scenarioFoundArr, 0, 5);
 
             do {
                 if ((missionPick = missionMenuSelect(missHistorical1Names, missHistorical1Desc, missionStr, 4)) != 4) break;
@@ -217,7 +150,7 @@ void animateArm(int16 a, int16 b) {
         showSprite(*page1NumPtr, armBlitX[spriteIdx], armBlitY[spriteIdx], armSrcX[spriteIdx], armSrcY[spriteIdx], armBlitW[spriteIdx], armBlitH[spriteIdx]);
     }
     if (commData->gfxModeNum == GFX_MODE_MDA || commData->gfxModeNum == GFX_MODE_EGA) { // mda or cga?
-        gfx_setMonoFlag(*page1NumPtr);
+        gfx_getCurPage(*page1NumPtr);
         waitMdaCgaStatus(1);
         *page1NumPtr ^= 1;
         if (a == -1) {
@@ -295,8 +228,8 @@ void printMission() {
     page1Desc.color = COLOR_BRIEF_DESC_HL;
     buildTargetLabel(targets[0].baseIdx);
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 42, 185);
-    mystrcpy(todayMissStrBuf, "ONC ");
-    mystrcat(todayMissStrBuf, getItemCoordStr(targets[0].baseIdx));
+    strcpy(todayMissStrBuf, "ONC ");
+    strcat(todayMissStrBuf, getItemCoordStr(targets[0].baseIdx));
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 52, 185);
@@ -308,8 +241,8 @@ void printMission() {
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 74, 185);
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
-    mystrcpy(todayMissStrBuf, "ONC ");
-    mystrcat(todayMissStrBuf, targets[0].coord);
+    strcpy(todayMissStrBuf, "ONC ");
+    strcat(todayMissStrBuf, targets[0].coord);
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 84, 185);
     page1Desc.font = FONT_NORMAL;
     page1Desc.color = COLOR_TITLE;
@@ -319,8 +252,8 @@ void printMission() {
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 106, 185);
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
-    mystrcpy(todayMissStrBuf, "ONC ");
-    mystrcat(todayMissStrBuf, targets[1].coord);
+    strcpy(todayMissStrBuf, "ONC ");
+    strcat(todayMissStrBuf, targets[1].coord);
     drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 116, 185);
     page1Desc.font = FONT_NORMAL;
     enableHighlight = 0;

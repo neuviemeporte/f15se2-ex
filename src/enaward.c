@@ -1,50 +1,12 @@
-/* enaward.c — memory/pics/awards, compiled with /Gs */
+/* enaward.c — awards */
 #include "slot.h"
 #include "pointers.h"
 #include "log.h"
 #include "endata.h"
-#include "endcode.h"
 #include "enaward.h"
 #include "eninput.h"
 #include "shared/common.h"
-
-/* Private helpers for this translation unit. */
-void loadPicFromFile(const char *name, uint16 segment);
-void loadPicFromFileAt(const char *name, uint16 segment, int16 off, int16 whence);
-
-uint16 allocBuffer(int16 size) {
-    uint16 segment;
-    segment = dos_alloc(size);
-    if (segment < 0x10) {
-        cleanup();
-        dos_printstring("Insufficient system memory - AllocBuffer$");
-        exit(0);
-    }
-    return segment;
-}
-
-void freeBuffer(uint16 segment) {
-    if (dos_free(segment) != 0) {
-        cleanup();
-        dos_printstring("Buffer dealloc error$");
-        exit(0);
-    }
-}
-
-void loadPicFromFile(const char *name, uint16 segment) {
-    int16 handle;
-    handle = openFileWrapper(name, 0);
-    decodePicRaw(handle, segment);
-    closeFileWrapper(handle);
-}
-
-void loadPicFromFileAt(const char *name, uint16 segment, int16 off, int16 whence) {
-    int16 handle;
-    handle = openFileWrapper(name, 0);
-    lseek(handle, off, whence);
-    decodePic(handle, segment);
-    closeFileWrapper(handle);
-}
+#include <string.h>
 
 // 1e78
 void showPostMissionAwards(void) {
@@ -81,8 +43,8 @@ void showPostMissionAwards(void) {
         openShowPic("promo.pic", *awardPage);
         awardColor = 1;
         drawStringCentered(awardPage, "For your consistently successful missions,", 36, 174, 250);
-        mystrcpy(textBuf, "you have been promoted to ");
-        mystrcat(textBuf, rankNames[++gameData->rank]);
+        strcpy(textBuf, "you have been promoted to ");
+        strcat(textBuf, rankNames[++gameData->rank]);
         drawStringCentered(awardPage, textBuf, 36, 183, 250);
         gfx_commitPage();
         gfx_flipPage();
@@ -103,8 +65,8 @@ medals:
     openShowPic("medal.pic", *awardPage);
     awardColor = 0x0f;
     drawStringCentered(awardPage, "For your outstanding performance, you receive", 36, 174, 250);
-    mystrcpy(textBuf, "the ");
-    mystrcat(textBuf, medalNames[idx]);
+    strcpy(textBuf, "the ");
+    strcat(textBuf, medalNames[idx]);
     drawStringCentered(awardPage, textBuf, 36, 183, 250);
     gameData->medals |= (1 << (char)idx);
 show:
@@ -114,4 +76,12 @@ show:
 done:
     clearRect(awardPage, 0, 0, 319, 199);
     gfx_flipPage();
+}
+
+void computeMissionResult(void) {
+    uint16 gridX, gridY;
+
+    gridX = commData->worldX >> 0x0b;
+    gridY = commData->worldY >> 0x0b;
+    missionResult = gridFlags[gridX + gridY * 16] & 3;
 }

@@ -28,10 +28,12 @@ printMission: Code1 NEAR 0e0a-10aa R0e0a-10aa complete
 pollMenuInput: Code1 NEAR 10ab-1228 R10ab-1228 complete
 clearBriefing: Code1 NEAR 1229-1249 R1229-1249 complete
 showSprite: Code1 NEAR 124a-128f R124a-128f complete
-dead_showSpriteAt: Code1 NEAR 1290-12b7 U1290-12b7 detached
+drawStringAtFar: Code1 NEAR 1290-12b7 U1290-12b7 detached
 drawStringAt: Code1 NEAR 12b8-12de R12b8-12de complete
 # only called from dead_showSpriteAt
-dead_drawWrappedText: Code1 NEAR 12df-1576 U12df-1576 detached
+drawStringFar: Code1 NEAR 12df-130a U12df-130a detached
+drawWrappedTextFar: Code1 NEAR 130b-1457 U130b-1457 detached
+drawWrappedText: Code1 NEAR 1458-1576 U1458-1576 detached
 drawStringCentered: Code1 NEAR 1577-15ad R1577-15ad complete
 stringWidth: Code1 NEAR 15ae-15f0 R15ae-15f0 complete
 my_ltoa: Code1 NEAR 15f1-172b R15f1-172b complete
@@ -42,7 +44,8 @@ randMul: Code1 NEAR 1835-1858 R1835-1858 complete
 # !!!
 setTimerIrqHandler: Code1 NEAR 185a-1897 R185a-1897 assembly
 restoreTimerIrqHandler: Code1 NEAR 1898-18b8 R1898-18b8 assembly
-sub_118B9: Code1 NEAR 18b9-18e2 U18b9-18e2 detached
+setTimerModeSync: Code1 NEAR 18b9-18d0 U18b9-18d0 detached
+setTimerModeSingle: Code1 NEAR 18d1-18e2 U18d1-18e2 detached
 timerIrqHandler: Code1 NEAR 18e7-194c R18e7-194c assembly
 timerIrqCallback: Code1 NEAR 194d-19d3 R194d-19d3 assembly
 calibrateTimerSpeed: Code1 NEAR 19d4-1a68 R19d4-1a3b U1a3c-1a3c R1a3d-1a68 assembly
@@ -69,66 +72,84 @@ getJoyKey: Code1 NEAR 25a0-25e2 R25a0-25e2 complete
 # !!!
 readInputKey: Code1 NEAR 25e4-2650 R25e4-261c U261d-261d R261e-2650 complete
 # a bunch of unreachable routines
-sub_12652: Code1 NEAR 2652-26af U2652-26af detached
+outportByte: Code1 NEAR 2652-265f U2652-265f detached
+strupr: Code1 NEAR 2660-267f U2660-267f detached
+strEqual: Code1 NEAR 2680-26af U2680-26af detached
 # !!!
-mystrcpy: Code1 NEAR 26b0-26ca R26b0-26ca complete
-sub_126CB: Code1 NEAR 26cb-26fc U26cb-26fc detached
-mystrlen: Code1 NEAR 26fd-2718 R26fd-2718 assembly
-mystrcat: Code1 NEAR 2719-2740 R2719-2740 assembly
-sub_12741: Code1 NEAR 2741-2763 U2741-2763 detached
-nearmemset: Code1 NEAR 2764-2779 R2764-2779 assembly
+strcpy: Code1 NEAR 26b0-26ca R26b0-26ca complete
+strcpyToFar: Code1 NEAR 26cb-26e1 U26cb-26e1 detached
+strcpyFromFar: Code1 NEAR 26e2-26fc R26e2-26fc assembly
+strlen: Code1 NEAR 26fd-2718 R26fd-2718 assembly
+strcat: Code1 NEAR 2719-2740 R2719-2740 assembly
+strchr: Code1 NEAR 2741-2763 U2741-2763 detached
+memset: Code1 NEAR 2764-2779 R2764-2779 assembly
 farmemset: Code1 NEAR 277a-278f U277a-278f detached
 # called from fread, fwrite, looks like microprose override
 memcpy: Code1 NEAR 2790-27ad R2790-27ad ignore
-unreach_27AE: Code1 NEAR 27ae-27f4 U27ae-27f4 detached
+memcpyFromFar: Code1 NEAR 27ae-27c9 U27ae-27c9 detached
+memEqual: Code1 NEAR 27ca-27f4 U27ca-27f4 detached
 intDispatch: Code1 NEAR 27f5-2859 R27f5-2825 U2826-2826 R2827-282a U282b-282b R282c-282f U2830-2830 R2831-2834 U2835-2835 R2836-2839 U283a-283a R283b-2840 U2841-2841 R2842-2859 assembly
-myItoa: Code1 NEAR 285a-2896 R285a-2874 U2875-2875 R2876-287a U287b-287b R287c-2880 U2881-2881 R2882-2886 U2887-2887 R2888-2896 ignore
+itoa: Code1 NEAR 285a-2896 R285a-2874 U2875-2875 R2876-287a U287b-287b R287c-2880 U2881-2881 R2882-2886 U2887-2887 R2888-2896 ignore
 base10_itoa: Code1 NEAR 2897-28c1 R2897-28c1 ignore
 base16_itoa: Code1 NEAR 28c2-2909 R28c2-2909 ignore
 base2_itoa: Code1 NEAR 290a-292a R290a-291a U291b-291b R291c-292a ignore
-unreach_292c: Code1 NEAR 292c-2976 U292c-2976 detached
+printColored: Code1 NEAR 292c-2976 U292c-2976 detached
 dos_printstring: Code1 NEAR 2977-2982 R2977-2982 assembly
 # word data var used from loadOverlay
-unreach_2983: Code1 NEAR 2983-2984 U2983-2984 detached
+savedSp: Code1 NEAR 2983-2984 U2983-2984 detached
 loadOverlay: Code1 NEAR 2985-2a87 R2985-2996 U2997-299c R299d-2a03 U2a04-2a04 R2a05-2a0d U2a0e-2a0e R2a0f-2a4e U2a4f-2a4f R2a50-2a67 U2a68-2a68 R2a69-2a87 assembly
 setupOverlaySlots: Code1 NEAR 2a88-2ae0 R2a88-2a99 U2a9a-2a9f R2aa0-2ae0 assembly
-unreach_2ae1: Code1 NEAR 2ae1-2bb9 U2ae1-2bb9 detached
+freeOverlay: Code1 NEAR 2ae1-2b1a U2ae1-2b1a detached
+fillRect: Code1 NEAR 2b1b-2bb9 U2b1b-2bb9 detached
 clearRect: Code1 NEAR 2bba-2c58 R2bba-2c58 assembly
-unreach_2c59: Code1 NEAR 2c59-2c74 U2c59-2c74 detached
+fillDirtyRows: Code1 NEAR 2c59-2c6e U2c59-2c6e detached
+resetDirtyRows: Code1 NEAR 2c6f-2c74 U2c6f-2c74 detached
 clearDirtyRects: Code1 NEAR 2c75-2ca5 R2c75-2ca5 assembly
-unreach_2ca6: Code1 NEAR 2ca6-2de9 U2ca6-2de9 detached
+addRowSpan: Code1 NEAR 2ca6-2cef U2ca6-2cef detached
+addClampedColumn: Code1 NEAR 2cf0-2cfe U2cf0-2cfe detached
+addEdge: Code1 NEAR 2cff-2de5 U2cff-2de5 detached
+drawLineFar: Code1 NEAR 2de6-2de9 U2de6-2de9 detached
 # !!!
 drawLineWrapper: Code1 NEAR 2dea-2df5 R2dea-2df5 assembly
 clipAndDrawLine: Code1 NEAR 2df6-2f69 R2df6-2e0a U2e0b-2e0b R2e0c-2e51 U2e52-2e52 R2e53-2e56 U2e57-2e57 R2e58-2e64 U2e65-2e65 R2e66-2f69 assembly
 computeOutcode: Code1 NEAR 2f6a-2f8a R2f6a-2f8a assembly
-unreach_2f8b: Code1 NEAR 2f8b-2fab U2f8b-2fab detached
+clipDivideOverflow: Code1 NEAR 2f8b-2fab U2f8b-2fab detached
 installCBreakHandler: Code1 NEAR 2fac-2fce R2fac-2fce assembly
 restoreCbreakHandler: Code1 NEAR 2fcf-2fdf R2fcf-2fdf assembly
 getInterruptHandler: Code1 NEAR 2fe0-2feb R2fe0-2feb assembly
 cbreakHandler: Code1 NEAR 2fec-2ffa R2fec-2ffa assembly
 # !!! some missing routines here that IDA found
-unreach_2ffc: Code1 NEAR 2ffc-30a1 U2ffc-30a1 detached
+loadFile: Code1 NEAR 2ffc-3031 U2ffc-3031 detached
+loadFileFar: Code1 NEAR 3032-3069 U3032-3069 detached
+saveFileFar: Code1 NEAR 306a-30a1 U306a-30a1 detached
 openFileWrapper: Code1 NEAR 30a2-30b2 R30a2-30b2 complete
-unreach_30b4: Code1 NEAR 30b4-30c5 U30b4-30c5 detached
+createFileWrapper: Code1 NEAR 30b4-30c5 U30b4-30c5 detached
 closeFileWrapper: Code1 NEAR 30c6-30d3 R30c6-30d3 complete
-unreach_30d4: Code1 NEAR 30d4-3119 U30d4-3119 detached
+readFileWrapper: Code1 NEAR 30d4-30e7 U30d4-30e7 detached
+readFileFarWrapper: Code1 NEAR 30e8-30fe R30e8-30fe complete
+writeFileFarWrapper: Code1 NEAR 3100-3119 R3100-3119 complete
 # has chunk
 openFile: Code1 NEAR 311a-3170 R311a-3170 assembly
-unreach_3171: Code1 NEAR 3171-31c7 U3171-31c7 detached
-fileClose: Code1 NEAR 31c8-31e8 R31c8-31e8 assembly
-unreach_31ea: Code1 NEAR 31ea-326b U31ea-326b detached
-read512FromFileIntoBuf: Code1 NEAR 326c-328c U326c-328c assembly
-unreach_328d: Code1 NEAR 328d-32a4 U328d-32a4 detached
-writeFileAtRaw: Code1 NEAR 32a5-3311 U32a5-32d5 R32d6-3311 assembly
+createFile: Code1 NEAR 3171-31c7 U3171-31c7 detached
+closeFile: Code1 NEAR 31c8-31e8 R31c8-31e8 assembly
+readFile: Code1 NEAR 31ea-3214 U31ea-3214 detached
+readFileFar: Code1 NEAR 3215-3242 R3215-3242 assembly
+readMemorySector: Code1 NEAR 3243-326b U3243-326b detached
+readFileSector: Code1 NEAR 326c-328c U326c-328c assembly
+readFileSectorFrom: Code1 NEAR 328d-32a4 U328d-32a4 detached
+writeFileFar: Code1 NEAR 32a5-32d5 R32a5-32d5 assembly
+errorDescAndExit: Code1 NEAR 32d6-32f0 R32d6-32f0 assembly
+errorAndExit: Code1 NEAR 32f1-3311 R32f1-3311 assembly
 openShowPic: Code1 NEAR 3312-333d R3312-333d complete
-unreach_333e: Code1 NEAR 333e-3367 U333e-3367 detached
+loadPicRaw: Code1 NEAR 333e-3367 U333e-3367 detached
 loadPic: Code1 NEAR 3368-3390 R3368-3390 complete
 loadPicAt: Code1 NEAR 3392-33ce U3392-33ce detached
 # !!!, also missing routine
 showPicFile: Code1 NEAR 33d0-3441 R33d0-3441 assembly
-unreach_3442: Code1 NEAR 3442-351d U3442-351d detached
+decodePicRaw: Code1 NEAR 3442-34a9 U3442-34a9 detached
+decodePicFromMemory: Code1 NEAR 34aa-351d U34aa-351d detached
 decodePic: Code1 NEAR 351e-3585 R351e-3585 assembly
-nullsub_1: Code1 NEAR 3586-3586 R3586-3586 assembly
+picNothing: Code1 NEAR 3586-3586 R3586-3586 assembly
 decodePicRow: Code1 NEAR 3588-35b1 R3588-35b1 assembly
 picReadDataAndMakeDict: Code1 NEAR 35b2-35f8 R35b2-35f8 assembly
 picMakeDict: Code1 NEAR 35f9-362e R35f9-362e assembly
@@ -138,7 +159,7 @@ dictionaryLookup: Code1 NEAR 36a8-3756 R36a8-3756 assembly
 allocBuffer: Code1 NEAR 3758-378b R3758-378b complete
 freeBuffer: Code1 NEAR 378c-37b3 U378c-37b3 detached
 dos_alloc: Code1 NEAR 37b4-37d9 R37b4-37d9 assembly
-dos_freeMem: Code1 NEAR 37da-37f7 U37da-37f7 detached
+dos_free: Code1 NEAR 37da-37f7 U37da-37f7 detached
 # !!!
 findNearestTerrain: Code1 NEAR 37f8-39e8 R37f8-39dc U39dd-39de R39df-39e8 complete
 scaleCoordByLevel: Code1 NEAR 39e9-3a60 R39e9-3a60 complete
@@ -161,10 +182,10 @@ parseWorld: Code1 NEAR 4e03-4f75 R4e03-4f75 complete
 exportWorldToComm: Code1 NEAR 4f76-50e7 R4f76-50e7 complete
 doNothing2: Code1 NEAR 50e8-50ea R50e8-50ea ignore
 calcBearing: Code1 NEAR 50eb-5267 R50eb-5267 complete
-setMoveDstComm7A: Code1 NEAR 5268-5284 R5268-5284 complete
-unreach_5285: Code1 NEAR 5285-52ba U5285-52ba detached
-memAppend: Code1 NEAR 52bb-52f0 R52bb-52f0 complete
-doNothing: Code1 NEAR 52f1-52f3 R52f1-52f3 complete
+setupWorldBufPtr: Code1 NEAR 5268-5284 R5268-5284 complete
+readFromWorldBuf: Code1 NEAR 5285-52ba U5285-52ba detached
+writeToWorldBuf: Code1 NEAR 52bb-52f0 R52bb-52f0 complete
+closeWorldBuf: Code1 NEAR 52f1-52f3 R52f1-52f3 complete
 getItemCoordStr: Code1 NEAR 52f4-531b R52f4-531b complete
 formatGridRef: Code1 NEAR 531c-5471 R531c-53fe U53ff-540c R540d-5471 complete
 clampValue: Code1 NEAR 5472-54a0 R5472-54a0 complete
@@ -229,60 +250,115 @@ __amallocbrk: Code1 NEAR 6978-6996 R6978-6996 external
 _brkctl: Code1 NEAR 6998-6a05 R6998-6a05 external
 _unk_libc5: Code1 NEAR 6a06-6a5b R6a06-6a5b external
 # ======= code segment 2, utils
-unreach_000c: Code2 NEAR 000c-002e U000c-002e detached
+centerJoystick: Code2 FAR 000c-001b U000c-001b detached
+resetJoyAxis: Code2 NEAR 001c-002e U001c-002e detached
 pollJoystick: Code2 FAR 002f-0041 R002f-0041 assembly
 readJoyPort: Code2 NEAR 0042-006e R0042-006e assembly
 normalizeJoyAxis: Code2 NEAR 006f-00ca R006f-0082 U0083-0083 R0084-0097 U0098-0098 R0099-00a4 U00a5-00a5 R00a6-00b7 U00b8-00b8 R00b9-00ca assembly
-unreach_00cb: Code2 NEAR 00cb-00de U00cb-00de detached
+saveJoystickData: Code2 FAR 00cb-00de U00cb-00de detached
 copyJoystickData: Code2 FAR 00df-00f6 R00df-00f6 assembly
 # segment alignment?
-unreach_00f7: Code2 NEAR 00f7-00ff U00f7-00ff detached
 # ======= data segment callable trampolines into overlay drivers
 gfx_allocPage: Data1 FAR 0ab8-0abc R0ab8-0abc ignore
+gfx_fillDirty: Data1 FAR 0abd-0ac1 R0abd-0ac1 ignore
+gfx_blitTransparent: Data1 FAR 0ac2-0ac6 R0ac2-0ac6 ignore
+gfx_blitVariant: Data1 FAR 0ac7-0acb R0ac7-0acb ignore
+gfx_copyBlock: Data1 FAR 0acc-0ad0 R0acc-0ad0 ignore
 gfx_drawString: Data1 FAR 0ad1-0ad5 R0ad1-0ad5 ignore
+gfx_drawStringUnclipped: Data1 FAR 0ad6-0ada R0ad6-0ada ignore
+gfx_clipRight: Data1 FAR 0adb-0adf R0adb-0adf ignore
+gfx_clipTop: Data1 FAR 0ae0-0ae4 R0ae0-0ae4 ignore
+gfx_clipLeft: Data1 FAR 0ae5-0ae9 R0ae5-0ae9 ignore
+gfx_clipBottom: Data1 FAR 0aea-0aee R0aea-0aee ignore
+gfx_complexRender: Data1 FAR 0aef-0af3 R0aef-0af3 ignore
+gfx_initOverlay: Data1 FAR 0af4-0af8 R0af4-0af8 ignore
 gfx_setPage1: Data1 FAR 0af9-0afd R0af9-0afd ignore
 gfx_setPageN: Data1 FAR 0afe-0b02 R0afe-0b02 ignore
 gfx_setCurPageSeg: Data1 FAR 0b03-0b07 R0b03-0b07 ignore
 gfx_getCurPageSeg: Data1 FAR 0b08-0b0c R0b08-0b0c ignore
 gfx_blitSprite: Data1 FAR 0b0d-0b11 R0b0d-0b11 ignore
+gfx_blitCore: Data1 FAR 0b12-0b16 R0b12-0b16 ignore
+gfx_spriteVariant1: Data1 FAR 0b17-0b1b R0b17-0b1b ignore
+gfx_spriteVariant2: Data1 FAR 0b1c-0b20 R0b1c-0b20 ignore
+gfx_nop15: Data1 FAR 0b21-0b25 R0b21-0b25 ignore
+gfx_nop16: Data1 FAR 0b26-0b2a R0b26-0b2a ignore
 gfx_getBufSize: Data1 FAR 0b2b-0b2f R0b2b-0b2f ignore
+gfx_setBlitOffset2: Data1 FAR 0b30-0b34 R0b30-0b34 ignore
+gfx_setBlitOffset3: Data1 FAR 0b35-0b39 R0b35-0b39 ignore
+gfx_setBlitOffset: Data1 FAR 0b3a-0b3e R0b3a-0b3e ignore
+gfx_setBlitOffsetReg: Data1 FAR 0b3f-0b43 R0b3f-0b43 ignore
+gfx_getPresetOffset1: Data1 FAR 0b44-0b48 R0b44-0b48 ignore
+gfx_getPresetOffset2: Data1 FAR 0b49-0b4d R0b49-0b4d ignore
+gfx_getBlitOffset: Data1 FAR 0b4e-0b52 R0b4e-0b52 ignore
 gfx_drawLine: Data1 FAR 0b53-0b57 R0b53-0b57 ignore
 gfx_setDrawColor: Data1 FAR 0b58-0b5c R0b58-0b5c ignore
 gfx_setColor: Data1 FAR 0b5d-0b61 R0b5d-0b61 ignore
 gfx_nop22: Data1 FAR 0b62-0b66 R0b62-0b66 ignore
 gfx_nop23: Data1 FAR 0b67-0b6b R0b67-0b6b ignore
+gfx_plotPixel: Data1 FAR 0b6c-0b70 R0b6c-0b70 ignore
+gfx_dirtyRect: Data1 FAR 0b71-0b75 R0b71-0b75 ignore
+gfx_storePageSeg: Data1 FAR 0b76-0b7a R0b76-0b7a ignore
+gfx_setPageSeg: Data1 FAR 0b7b-0b7f R0b7b-0b7f ignore
 gfx_dirtyRect2: Data1 FAR 0b80-0b84 R0b80-0b84 ignore
 gfx_switchColor: Data1 FAR 0b85-0b89 R0b85-0b89 ignore
 gfx_copyRect: Data1 FAR 0b8a-0b8e R0b8a-0b8e ignore
+gfx_clearVga: Data1 FAR 0b8f-0b93 R0b8f-0b93 ignore
+gfx_dacAnimate: Data1 FAR 0b94-0b98 R0b94-0b98 ignore
+gfx_getDisplayPage: Data1 FAR 0b99-0b9d R0b99-0b9d ignore
+gfx_dacCycle: Data1 FAR 0b9e-0ba2 R0b9e-0ba2 ignore
 gfx_setFont: Data1 FAR 0ba3-0ba7 R0ba3-0ba7 ignore
 gfx_blitToCurrent: Data1 FAR 0ba8-0bac R0ba8-0bac ignore
+gfx_getAuxBufSize: Data1 FAR 0bad-0bb1 R0bad-0bb1 ignore
+gfx_getFreeMem: Data1 FAR 0bb2-0bb6 R0bb2-0bb6 ignore
 gfx_fillRow: Data1 FAR 0bb7-0bbb R0bb7-0bbb ignore
 gfx_fillRow2: Data1 FAR 0bbc-0bc0 R0bbc-0bc0 ignore
 gfx_copyRow: Data1 FAR 0bc1-0bc5 R0bc1-0bc5 ignore
 gfx_nop36: Data1 FAR 0bc6-0bca R0bc6-0bca ignore
+gfx_nop37: Data1 FAR 0bcb-0bcf R0bcb-0bcf ignore
 gfx_getPageSeg: Data1 FAR 0bd0-0bd4 R0bd0-0bd4 ignore
+gfx_setPageBuf: Data1 FAR 0bd5-0bd9 R0bd5-0bd9 ignore
 gfx_getRowOffset: Data1 FAR 0bda-0bde R0bda-0bde ignore
 gfx_clearPage: Data1 FAR 0bdf-0be3 R0bdf-0be3 ignore
 gfx_setMode13: Data1 FAR 0be4-0be8 R0be4-0be8 ignore
 gfx_setFadeSteps: Data1 FAR 0be9-0bed R0be9-0bed ignore
+gfx_calcRowAddr: Data1 FAR 0bee-0bf2 R0bee-0bf2 ignore
 gfx_getModecode: Data1 FAR 0bf3-0bf7 R0bf3-0bf7 ignore
+gfx_setOvlVal1: Data1 FAR 0bf8-0bfc R0bf8-0bfc ignore
+gfx_setOvlVal2: Data1 FAR 0bfd-0c01 R0bfd-0c01 ignore
+gfx_getModeFlag2: Data1 FAR 0c02-0c06 R0c02-0c06 ignore
+gfx_getConst1: Data1 FAR 0c07-0c0b R0c07-0c0b ignore
 gfx_setDac: Data1 FAR 0c0c-0c10 R0c0c-0c10 ignore
 gfx_waitRetrace: Data1 FAR 0c11-0c15 R0c11-0c15 ignore
 gfx_flipPage: Data1 FAR 0c16-0c1a R0c16-0c1a ignore
+gfx_blitSpriteClipped: Data1 FAR 0c1b-0c1f R0c1b-0c1f ignore
+gfx_blitSpriteClipped2: Data1 FAR 0c20-0c24 R0c20-0c24 ignore
+gfx_blitSpriteOpaque: Data1 FAR 0c25-0c29 R0c25-0c29 ignore
+gfx_blitSpriteOpaque2: Data1 FAR 0c2a-0c2e R0c2a-0c2e ignore
 gfx_storeBufPtr: Data1 FAR 0c2f-0c33 R0c2f-0c33 ignore
+gfx_getModeFlag: Data1 FAR 0c34-0c38 R0c34-0c38 ignore
+gfx_getVal2: Data1 FAR 0c39-0c3d R0c39-0c3d ignore
 gfx_getVal: Data1 FAR 0c3e-0c42 R0c3e-0c42 ignore
+gfx_setDacAnimCount: Data1 FAR 0c43-0c47 R0c43-0c47 ignore
 gfx_commitPage: Data1 FAR 0c48-0c4c R0c48-0c4c ignore
 gfx_nop51: Data1 FAR 0c4d-0c51 R0c4d-0c51 ignore
-gfx_setMonoFlag: Data1 FAR 0c57-0c5b R0c57-0c5b ignore
+gfx_setMonoFlag: Data1 FAR 0c52-0c56 R0c52-0c56 ignore
+gfx_getCurPage: Data1 FAR 0c57-0c5b R0c57-0c5b ignore
 misc_checkKeyBuf: Data1 FAR 0c7a-0c7e R0c7a-0c7e ignore
 misc_getKey: Data1 FAR 0c7f-0c83 R0c7f-0c83 ignore
+misc_slot5c: Data1 FAR 0c84-0c88 R0c84-0c88 ignore
 misc_readJoystick: Data1 FAR 0c89-0c8d R0c89-0c8d ignore
 misc_clearKeyFlags: Data1 FAR 0c8e-0c92 R0c8e-0c92 ignore
+misc_slot5f: Data1 FAR 0c93-0c97 R0c93-0c97 ignore
 audio_setup: Data1 FAR 0cac-0cb0 R0cac-0cb0 ignore
 audio_shutdown: Data1 FAR 0cb1-0cb5 R0cb1-0cb5 ignore
+audio_playSound: Data1 FAR 0cb6-0cba R0cb6-0cba ignore
 audio_playIntro: Data1 FAR 0cbb-0cbf R0cbb-0cbf ignore
+audio_engineDroneOn: Data1 FAR 0cc0-0cc4 R0cc0-0cc4 ignore
+audio_engineDroneOff: Data1 FAR 0cc5-0cc9 R0cc5-0cc9 ignore
+audio_setEnginePitch: Data1 FAR 0cca-0cce R0cca-0cce ignore
 audio_timerTick: Data1 FAR 0ccf-0cd3 R0ccf-0cd3 ignore
 audio_noiseTick: Data1 FAR 0cd4-0cd8 R0cd4-0cd8 ignore
+audio_playSample: Data1 FAR 0cd9-0cdd R0cd9-0cdd ignore
 #
 # Discovered variables, one per line, syntax is "VariableName: Segment VAR OffsetWithinSegment"
 #
@@ -524,7 +600,7 @@ byte_1D5E3: Data1 VAR 3a83
 byte_1D5E4: Data1 VAR 3a84
 byte_1D5E5: Data1 VAR 3a85
 exitCode: Data1 VAR 3a8a
-# moveDst coordinate pair
+# world data coordinate pair
 dat_3af0: Data1 VAR 3af0
 dat_3af2: Data1 VAR 3af2
 
@@ -645,7 +721,7 @@ dictionaryIndex: Data1 VAR 2b24
 clipDivZeroHandler: Data1 VAR 2f8b
 flag4Saved: Data1 VAR 4578
 theaterSaved: Data1 VAR 457a
-moveDst: Data1 VAR 457c
+worldBuf: Data1 VAR 457c
 bufCoordStr: Data1 VAR 4580
 gridRefRow: Data1 VAR 4581
 gridRefCol: Data1 VAR 4582

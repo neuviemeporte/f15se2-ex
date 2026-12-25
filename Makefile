@@ -66,37 +66,57 @@ $(MAIN_EXE): $(MAIN_OBJS)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(MAIN_OBJS) -o $@ -f "$(LINKFLAGS)"
 
 #
+# Modules that the programs share. Each has its own data, and they are linked in
+# the order of the originals. Some differ between the programs, so they are
+# assembled or compiled for each.
+#
+SHARED_C := text.c files.c pictures.c memory.c
+SHARED_ASM := strmem.asm slots.asm draw2d.asm joystick.asm cbreak.asm fileio.asm picshow.asm picdec.asm dosmem.asm
+SHARED_COBJ := $(call cobj,$(BUILDDIR),$(SHARED_C))
+SHARED_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(SHARED_C)) $(call asmobj,$(DEBUGDIR),$(SHARED_ASM))
+# They replace some C library functions, which needs /NOE
+$(BUILDDIR)/start.exe $(BUILDDIR)/end.exe $(BUILDDIR)/egame.exe $(DEBUGDIR)/start.exe $(DEBUGDIR)/end.exe $(DEBUGDIR)/egame.exe: LINKFLAGS := /M /I /NOE
+sharedobj = $(addprefix $(BUILDDIR)/,$(addsuffix .obj,$(1)))
+$(SHARED_COBJ) $(call cobj,$(DEBUGDIR),$(SHARED_C)): $(SRCDIR)/shared/common.h
+$(call sharedobj,text): MSC_CFLAGS := /Gs /Zi /I.. /Id:\f15-se2
+$(call sharedobj,files pictures memory): MSC_CFLAGS := /Gs /I.. /Id:\f15-se2
+$(call cobj,$(DEBUGDIR),text.c): MSC_CFLAGS := /Gs /Zi /I.. /Id:\f15-se2 /DDEBUG
+$(call cobj,$(DEBUGDIR),files.c pictures.c memory.c): MSC_CFLAGS := /Gs /w /I.. /Id:\f15-se2 /DDEBUG
+# These store zeros in _BSS, like the original, which UASM warns about
+$(BUILDDIR)/picdec.obj $(DEBUGDIR)/picdec.obj $(BUILDDIR)/enunpack.obj $(DEBUGDIR)/enunpack.obj: ASMFLAGS += -W1
+$(BUILDDIR)/stovlld.obj $(DEBUGDIR)/stovlld.obj: ASMFLAGS += -DLOADER
+$(BUILDDIR)/sttimer.obj $(DEBUGDIR)/sttimer.obj: ASMFLAGS += -DMUSIC
+EGAME_OWN_OBJ := egovlld.obj egtimer.obj egpicdec.obj
+$(addprefix $(BUILDDIR)/,$(EGAME_OWN_OBJ)) $(addprefix $(DEBUGDIR)/,$(EGAME_OWN_OBJ)): ASMFLAGS += -DEGAME -W1
+define shared_asm_rules
+$(1)/stovlld.obj $(1)/enovlld.obj $(1)/egovlld.obj: $(SRCDIR)/shared/ovlload.asm | $(1) $(ASM)
+	$$(ASM) $$(ASMFLAGS) -Fo$$@ $$<
+$(1)/sttimer.obj $(1)/entimer.obj $(1)/egtimer.obj: $(SRCDIR)/shared/timer.asm | $(1) $(ASM)
+	$$(ASM) $$(ASMFLAGS) -Fo$$@ $$<
+$(1)/egpicdec.obj: $(SRCDIR)/shared/picdec.asm | $(1) $(ASM)
+	$$(ASM) $$(ASMFLAGS) -Fo$$@ $$<
+endef
+$(eval $(call shared_asm_rules,$(BUILDDIR)))
+$(eval $(call shared_asm_rules,$(DEBUGDIR)))
+# egame's copy of pictures.c is not optimised
+$(BUILDDIR)/egpictur.obj: MSC_CFLAGS := /Od /I.. /Id:\f15-se2
+$(BUILDDIR)/egpictur.obj: $(SRCDIR)/shared/pictures.c $(SRCDIR)/shared/common.h $(HDRS) | $(BUILDDIR)
+	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
+
+#
 # start.exe reconstruction
 #
 START_EXE := $(BUILDDIR)/start.exe
 START_MAP := $(MAPDIR)/start.map
 START_LINKMAP := $(BUILDDIR)/start.map:link
-START_BASE := stslots.asm
-START_ASM := stcode.asm $(START_BASE)
-COMMON_SRC := shared/cleanup.c
-COMMON_SRC2 := shared/filepic.c
-# The shared string/cleanup helpers were split into byte-identical pieces
-# (cleanup.c=cleanup, drawstr.c=drawStringAt, textfmt.c=string/number helpers)
-# so they can be interleaved into each program's link order to match the
-# original module layout. All three keep /Gs /Zi flags. filepic.c (file/pic
-# wrappers + strcpy) stays a single TU.
-COMMON_OBJ := $(BUILDDIR)/cleanup.obj
-COMMON_OBJ_B := $(BUILDDIR)/drawstr.obj
-COMMON_OBJ_C := $(BUILDDIR)/textfmt.obj
-COMMON_OBJ2 := $(BUILDDIR)/filepic.obj
-COMMON_UTIL := $(COMMON_OBJ) $(COMMON_OBJ_B) $(COMMON_OBJ_C)
-START_SRC := stmain.c stinit.c stmissn.c stsprit.c strand.c stpilot.c stalloc.c stterr.c stparse.c stgen.c stdata.c
-START_BASEHDR = $(addprefix $(SRCDIR)/,sttypes.h stdata.h stcode.h stinit.h stmissn.h stsprit.h strand.h stpilot.h stalloc.h stterr.h stparse.h stgen.h)
+START_ASM := sttitle.asm
+START_SRC := stmain.c stmissn.c stsprit.c stpilot.c stterr.c stparse.c stgen.c stdata.c
+START_BASEHDR = $(addprefix $(SRCDIR)/,sttypes.h stdata.h stcode.h stmain.h stmissn.h stsprit.h stpilot.h stterr.h stparse.h stgen.h)
 START_COBJ := $(call cobj,$(BUILDDIR),$(START_SRC))
-# Explicit link order interleaves the shared helper pieces between the per-module
-# objs to match the original layout in map/start.map.
-START_OBJ := $(BUILDDIR)/stmain.obj $(BUILDDIR)/stinit.obj $(COMMON_OBJ) \
-	$(BUILDDIR)/stmissn.obj $(BUILDDIR)/stsprit.obj \
-	$(COMMON_OBJ_B) $(COMMON_OBJ_C) $(BUILDDIR)/strand.obj $(BUILDDIR)/stpilot.obj \
-	$(COMMON_OBJ2) \
-	$(BUILDDIR)/stalloc.obj $(BUILDDIR)/stterr.obj $(BUILDDIR)/stparse.obj \
-	$(BUILDDIR)/stgen.obj $(BUILDDIR)/stdata.obj \
-	$(call asmobj,$(BUILDDIR),$(START_ASM))
+# In the order of map/start.map
+START_OBJ := $(call sharedobj,stmain stmissn stsprit text sttimer sttitle stpilot \
+	strmem stovlld slots joystick draw2d cbreak files fileio pictures picshow picdec memory dosmem \
+	stterr stparse stgen stdata)
 
 # reference and target entrypoints (offset of main()) for binary comparison
 START_VRF_REF := bin/start.exe
@@ -104,34 +124,11 @@ START_VRF_REFEP := main
 START_VRF_TGTEP := main
 
 $(START_COBJ): $(START_BASEHDR)
-$(COMMON_OBJ) $(COMMON_OBJ_B) $(COMMON_OBJ_C) $(COMMON_OBJ2): $(SRCDIR)/shared/common.h
-$(BUILDDIR)/cleanup.obj: $(SRCDIR)/shared/cleanup.c $(HDRS) | $(BUILDDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(BUILDDIR)/drawstr.obj: $(SRCDIR)/shared/drawstr.c $(HDRS) | $(BUILDDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(BUILDDIR)/textfmt.obj: $(SRCDIR)/shared/textfmt.c $(HDRS) | $(BUILDDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(BUILDDIR)/filepic.obj: $(SRCDIR)/shared/filepic.c $(HDRS) | $(BUILDDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(DEBUGDIR)/cleanup.obj: $(SRCDIR)/shared/cleanup.c $(HDRS) | $(DEBUGDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(DEBUGDIR)/drawstr.obj: $(SRCDIR)/shared/drawstr.c $(HDRS) | $(DEBUGDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(DEBUGDIR)/textfmt.obj: $(SRCDIR)/shared/textfmt.c $(HDRS) | $(DEBUGDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(DEBUGDIR)/filepic.obj: $(SRCDIR)/shared/filepic.c $(HDRS) | $(DEBUGDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
-$(BUILDDIR)/filepic.obj: MSC_CFLAGS := /Gs /I.. /Id:\f15-se2
-$(BUILDDIR)/cleanup.obj $(BUILDDIR)/drawstr.obj $(BUILDDIR)/textfmt.obj: MSC_CFLAGS := /Gs /Zi /I.. /Id:\f15-se2
-$(DEBUGDIR)/filepic.obj: MSC_CFLAGS := /Gs /w /I.. /Id:\f15-se2 /DDEBUG
-$(DEBUGDIR)/cleanup.obj $(DEBUGDIR)/drawstr.obj $(DEBUGDIR)/textfmt.obj: MSC_CFLAGS := /Gs /Zi /I.. /Id:\f15-se2 /DDEBUG
 $(BUILDDIR)/stpilot.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/stalloc.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/stterr.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/stparse.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/stsprit.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/stgen.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
-$(BUILDDIR)/stcode.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 
 $(START_EXE): | $(BUILDDIR)
 $(START_EXE): $(START_OBJ)
@@ -145,7 +142,7 @@ START_DEBUG := $(DEBUGDIR)/start.exe
 AUTOSTART ?=
 $(START_DEBUG): MSC_CFLAGS += /DDEBUG
 $(DEBUGDIR)/stmain.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2 /DDEBUG $(if $(AUTOSTART),/DDEBUG_AUTOSTART)
-START_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(START_SRC)) $(call asmobj,$(DEBUGDIR),$(START_ASM)) $(DEBUGDIR)/cleanup.obj $(DEBUGDIR)/drawstr.obj $(DEBUGDIR)/textfmt.obj $(DEBUGDIR)/filepic.obj $(DEBUGDIR)/log.obj
+START_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(START_SRC)) $(call asmobj,$(DEBUGDIR),$(START_ASM)) $(SHARED_DBG_OBJ) $(DEBUGDIR)/stovlld.obj $(DEBUGDIR)/sttimer.obj $(DEBUGDIR)/log.obj
 $(START_DBG_OBJ): $(START_BASEHDR)
 $(START_DBG_OBJ): ASMFLAGS += -DDEBUG
 $(START_DEBUG): $(DEBUGDIR) $(START_DBG_OBJ)
@@ -163,16 +160,15 @@ NOASMDIR := noasm_build
 START_NOASM := $(NOASMDIR)/start.exe
 NOASM_SRC := $(START_SRC) slottram.c ovlpatch.c
 NOASM_SHARED_SRC := file_io.c timer.c miscimpl.c gfximpl.c picimpl.c ovlimpl.c
+NOASM_SHARED_COBJ := $(call cobj,$(NOASMDIR),$(SHARED_C))
 NOASM_COBJ := $(call cobj,$(NOASMDIR),$(NOASM_SRC)) $(addprefix $(NOASMDIR)/,$(NOASM_SHARED_SRC:.c=.obj))
-NOASM_OBJ := $(NOASM_COBJ) $(NOASMDIR)/cleanup.obj $(NOASMDIR)/drawstr.obj $(NOASMDIR)/textfmt.obj $(NOASMDIR)/filepic.obj $(NOASMDIR)/egregsh.obj
+NOASM_OBJ := $(NOASM_COBJ) $(NOASM_SHARED_COBJ) $(NOASMDIR)/egregsh.obj
 $(NOASM_COBJ): $(START_BASEHDR)
 # /Ox breaks the timer-polled busy-waits (MSC 5.1 hoists the non-volatile poll
 # out of the loop and its `volatile` is non-functional), so stay at /Gs.
 $(NOASM_COBJ): MSC_CFLAGS := /Gs /Id:\f15-se2 /DNO_ASM /DBUGFIX
-$(NOASMDIR)/cleanup.obj: $(SRCDIR)/shared/cleanup.c $(HDRS) | $(NOASMDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "/Gs /I.. /Id:\f15-se2 /DNO_ASM /DBUGFIX"
-$(NOASMDIR)/filepic.obj: $(SRCDIR)/shared/filepic.c $(HDRS) | $(NOASMDIR)
-	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "/Gs /I.. /Id:\f15-se2 /DNO_ASM /DBUGFIX"
+$(NOASM_SHARED_COBJ): $(SRCDIR)/shared/common.h
+$(NOASM_SHARED_COBJ): MSC_CFLAGS := /Gs /I.. /Id:\f15-se2 /DNO_ASM /DBUGFIX
 $(START_NOASM): | $(NOASMDIR)
 $(START_NOASM): $(NOASM_OBJ)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(NOASM_OBJ) -o $@ -f "$(LINKFLAGS)" -l "slibce.lib"
@@ -220,15 +216,13 @@ EGAME_NOASM := $(NOASMDIR)/egame.exe
 # Source set mirrors CMakeLists.txt's EGAME_SOURCES: the full eg*.c list plus
 # egstubs.c (C stand-ins for the not-yet-migrated asm helpers) and the gfx
 # trampolines (slottram.c/ovlpatch.c).
-EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egfileio.c egpic.c egdata.c egfarbuf.c eg3dmath.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
-# Shared gfx-slot / timer / misc / pic / overlay basics, the same C
-# implementations noasm-start and noasm-end use. egame keeps its own egfileio.c
-# file layer and egtacmap.c string helpers, so it omits the shared
-# file_io.c/filepic.c/textfmt.c/cleanup.c/drawstr.c (which would redefine
-# openFileWrapper/closeFileWrapper/drawStringCentered). egstubs.c then only
-# covers the egame-specific asm helpers (3D engine, joystick, sound) that have
-# no shared C implementation.
-EGAME_NOASM_SHARED := timer.c miscimpl.c gfximpl.c picimpl.c ovlimpl.c
+EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c egfarbuf.c eg3dmath.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
+# Shared gfx-slot / timer / misc / file / pic / overlay basics, the same C
+# implementations noasm-start and noasm-end use. egame keeps its own string helpers
+# in egtacmap.c, so it omits text.c (which would redefine drawStringCentered).
+# egstubs.c then only covers the egame-specific asm helpers that have no shared C
+# implementation.
+EGAME_NOASM_SHARED := timer.c miscimpl.c gfximpl.c picimpl.c ovlimpl.c file_io.c files.c pictures.c
 EGAME_NOASM_COBJ := $(call cobj,$(NOASMDIR),$(EGAME_NOASM_SRC)) $(addprefix $(NOASMDIR)/,$(EGAME_NOASM_SHARED:.c=.obj))
 EGAME_NOASM_OBJ := $(EGAME_NOASM_COBJ) $(NOASMDIR)/egregsh.obj
 # /Os (favour size) keeps the egame C + shared basics inside the 64K _TEXT.
@@ -262,10 +256,13 @@ EGAME_ASM := egcode.asm $(EGAME_BASE) egfarbu2.asm egseg3.asm egseg2.asm egseg1.
 # gfxInit and updateFrame, matching its early position in map/egame.map.
 # The reference build gets byte_228D0/byte_2D6A4 from egfarbu2.asm (two distinct
 # symbols at fixed offsets); the NO_ASM build uses egfarbuf.c (single buffer) instead.
-EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egfileio.c egpic.c egdata.c
-EGAME_BASEHDR = $(addprefix $(SRCDIR)/,egtypes.h egdata.h egcode.h eg3dcam.h eg3dgrid.h eg3dload.h eg3dmap.h eg3dproj.h eg3dview.h eg3dvp.h egcombat.h egfileio.h egflight.h egframe.h egkeys.h egmath.h egpic.h egsphere.h egtacmap.h egtarget.h egthreat.h egui.h)
+EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c
+EGAME_BASEHDR = $(addprefix $(SRCDIR)/,egtypes.h egdata.h egcode.h eg3dcam.h eg3dgrid.h eg3dload.h eg3dmap.h eg3dproj.h eg3dview.h eg3dvp.h egcombat.h egflight.h egframe.h egkeys.h egmath.h egsphere.h egtacmap.h egtarget.h egthreat.h egui.h)
 EGAME_COBJ := $(call cobj,$(BUILDDIR),$(EGAME_SRC))
-EGAME_OBJ := $(EGAME_COBJ) $(call asmobj,$(BUILDDIR),$(EGAME_ASM))
+# In the order of map/egame.map, apart from egcode.asm, which has routines from several places
+EGAME_OBJ := $(call sharedobj,egmain egsphere egovlld slots egframe eg3dview eg3dproj eg3dgrid eg3dload \
+	eg3dmap eg3dvp eg3dcam egcode cbreak egtimer egflight egthreat egcombat egtacmap egui egtarget egtgt2 \
+	egmath egkeys files fileio egpictur picshow egpicdec egdata egslots egfarbu2 egseg1 egseg2 joystick egseg3)
 $(EGAME_EXE): | $(BUILDDIR)
 $(EGAME_EXE): $(EGAME_OBJ)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(EGAME_OBJ) -o $@ -f "$(LINKFLAGS)" -l "slibce.lib"
@@ -290,9 +287,6 @@ $(BUILDDIR)/egui.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/egtarget.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/egtgt2.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/egmath.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/egfileio.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/egpic.obj: MSC_CFLAGS := /Od /Id:\f15-se2
-$(DEBUGDIR)/egpic.obj: MSC_CFLAGS := /Gs /Os /Id:\f15-se2 /DDEBUG
 
 # reference and target entrypoints (offset of main()) for binary comparison
 EGAME_VRF_REF := bin/egame.exe
@@ -309,7 +303,9 @@ EGAME_DEBUG := $(DEBUGDIR)/egame.exe
 # Set DBG_DEFS=/DDISABLE_3D on the make command line to disable 3D.
 DBG_DEFS ?=
 $(EGAME_DEBUG): MSC_CFLAGS := /Gs /Os /Id:\f15-se2 /DDEBUG $(DBG_DEFS)
-EGAME_DBG_OBJ := $(call asmobj,$(DEBUGDIR),$(EGAME_ASM)) $(call cobj,$(DEBUGDIR),$(EGAME_SRC)) $(DEBUGDIR)/logdos.obj $(DEBUGDIR)/dbgio.obj
+EGAME_DBG_OBJ := $(call asmobj,$(DEBUGDIR),$(EGAME_ASM)) $(call cobj,$(DEBUGDIR),$(EGAME_SRC)) \
+	$(addprefix $(DEBUGDIR)/,egovlld.obj slots.obj cbreak.obj egtimer.obj files.obj fileio.obj pictures.obj \
+	picshow.obj egpicdec.obj joystick.obj) $(DEBUGDIR)/logdos.obj $(DEBUGDIR)/dbgio.obj
 $(EGAME_DBG_OBJ): $(EGAME_BASEHDR)
 $(EGAME_DBG_OBJ): ASMFLAGS += -DDEBUG
 # Even at /Os egame's _TEXT can't absorb stdio's vfprintf/fopen, so its logging
@@ -333,34 +329,24 @@ $(EGAME_DEBUG): $(DEBUGDIR) $(EGAME_DBG_OBJ)
 END_EXE := $(BUILDDIR)/end.exe
 END_MAP := $(MAPDIR)/end.map
 END_LINKMAP := $(BUILDDIR)/end.map:link
-END_BASE := endslots.asm
-END_ASM := endcode.asm $(END_BASE)
-END_SRC := enmain.c enmisc.c enworld.c eninput.c entext.c enrand.c enaward.c enbrief.c endbrf.c enfile.c endata.c
-END_BASEHDR = $(addprefix $(SRCDIR)/,endtypes.h endata.h endcode.h enaward.h enbrief.h endbrf.h enfile.h eninput.h enmisc.h enrand.h entext.h enworld.h)
+END_ASM := enunpack.asm
+END_SRC := enmain.c enworld.c eninput.c enaward.c enbrief.c endbrf.c endata.c
+END_BASEHDR = $(addprefix $(SRCDIR)/,endtypes.h endata.h enaward.h enbrief.h endbrf.h eninput.h enworld.h)
 END_COBJ := $(call cobj,$(BUILDDIR),$(END_SRC))
-# Explicit link order interleaves the shared helper pieces between the per-module
-# objs to match the original layout in map/end.map (C functions only; ASM-base
-# routines fall at the end of _TEXT). cleanup.obj=cleanup, drawstr=drawStringAt,
-# textfmt=string/number helpers, filepic=file/strcpy helpers.
-END_OBJ := $(BUILDDIR)/enmain.obj $(COMMON_OBJ) $(BUILDDIR)/enmisc.obj \
-	$(BUILDDIR)/enworld.obj $(BUILDDIR)/eninput.obj $(COMMON_OBJ_B) \
-	$(BUILDDIR)/entext.obj $(COMMON_OBJ_C) $(BUILDDIR)/enrand.obj \
-	$(COMMON_OBJ2) $(BUILDDIR)/enaward.obj $(BUILDDIR)/enbrief.obj \
-	$(BUILDDIR)/endbrf.obj $(BUILDDIR)/enfile.obj $(BUILDDIR)/endata.obj \
-	$(call asmobj,$(BUILDDIR),$(END_ASM))
+# In the order of map/end.map
+END_OBJ := $(call sharedobj,enmain enworld eninput text strmem enovlld slots draw2d joystick cbreak \
+	files fileio pictures picshow picdec memory dosmem enunpack entimer enaward enbrief endbrf endata)
 $(END_COBJ): $(END_BASEHDR)
 $(END_EXE): | $(BUILDDIR)
 $(END_EXE): $(END_OBJ)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(END_OBJ) -o $@ -f "$(LINKFLAGS)"
 
 $(END_COBJ): $(END_BASEHDR)
-$(BUILDDIR)/enmain.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/enmisc.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
+$(BUILDDIR)/enmain.obj: MSC_CFLAGS := /Gs /Oas /Id:\f15-se2
 $(BUILDDIR)/enbrief.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/endbrf.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/eninput.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
+$(BUILDDIR)/eninput.obj: MSC_CFLAGS := /Gs /Oas /Id:\f15-se2
 $(BUILDDIR)/enaward.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
-$(BUILDDIR)/enfile.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/enworld.obj: MSC_CFLAGS := /Gs /Oas /Id:\f15-se2
 
 # reference and target entrypoints for binary comparison
@@ -371,7 +357,7 @@ END_VRF_TGTEP := main
 # end.exe debug build
 END_DEBUG := $(DEBUGDIR)/end.exe
 $(END_DEBUG): MSC_CFLAGS += /DDEBUG
-END_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(END_SRC)) $(call asmobj,$(DEBUGDIR),$(END_ASM)) $(DEBUGDIR)/cleanup.obj $(DEBUGDIR)/drawstr.obj $(DEBUGDIR)/textfmt.obj $(DEBUGDIR)/filepic.obj $(DEBUGDIR)/log.obj
+END_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(END_SRC)) $(call asmobj,$(DEBUGDIR),$(END_ASM)) $(SHARED_DBG_OBJ) $(DEBUGDIR)/enovlld.obj $(DEBUGDIR)/entimer.obj $(DEBUGDIR)/log.obj
 $(END_DBG_OBJ): $(END_BASEHDR)
 $(END_DBG_OBJ): ASMFLAGS += -DDEBUG
 $(END_DEBUG): $(DEBUGDIR) $(END_DBG_OBJ)
@@ -388,7 +374,7 @@ $(END_DEBUG): $(DEBUGDIR) $(END_DBG_OBJ)
 END_NOASM := $(NOASMDIR)/end.exe
 NOASM_END_SRC := $(END_SRC) slottram.c ovlpatch.c
 NOASM_END_COBJ := $(call cobj,$(NOASMDIR),$(NOASM_END_SRC)) $(addprefix $(NOASMDIR)/,$(NOASM_SHARED_SRC:.c=.obj))
-NOASM_END_OBJ := $(NOASM_END_COBJ) $(NOASMDIR)/cleanup.obj $(NOASMDIR)/drawstr.obj $(NOASMDIR)/textfmt.obj $(NOASMDIR)/filepic.obj $(NOASMDIR)/egregsh.obj
+NOASM_END_OBJ := $(NOASM_END_COBJ) $(NOASM_SHARED_COBJ) $(NOASMDIR)/egregsh.obj
 $(NOASM_END_COBJ): $(END_BASEHDR)
 # /Ox breaks the timer-polled busy-waits (MSC 5.1 hoists the non-volatile poll
 # out of the loop and its `volatile` is non-functional), so stay at /Gs.
@@ -508,6 +494,18 @@ $(BUILDDIR)/%.obj: $(SRCDIR)/%.asm | $(BUILDDIR) $(ASM)
 
 $(DEBUGDIR)/%.obj: $(SRCDIR)/%.asm | $(DEBUGDIR) $(ASM)
 	$(ASM) $(ASMFLAGS) -Fo$@ $<
+
+$(BUILDDIR)/%.obj: $(SRCDIR)/shared/%.c $(HDRS) | $(BUILDDIR)
+	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
+
+$(DEBUGDIR)/%.obj: $(SRCDIR)/shared/%.c $(HDRS) | $(DEBUGDIR)
+	@$(DOSBUILD) cc $(C_TOOLCHAIN) -i $< -o $@ -f "$(MSC_CFLAGS)"
+
+$(BUILDDIR)/%.obj: $(SRCDIR)/shared/%.asm | $(BUILDDIR) $(ASM)
+	$(ASM) $(ASMFLAGS) -Fo$@ $<
+
+$(DEBUGDIR)/%.obj: $(SRCDIR)/shared/%.asm | $(DEBUGDIR) $(ASM)
+	$(ASM) $(ASMFLAGS) -Fo$@ $<
 #	@$(DOSBUILD) as $(ASM_TOOLCHAIN) -i $< -o $@ -f "$(ASFLAGS)"
 
 verify: verify-start verify-egame verify-end verify-strict verify-exact
@@ -546,11 +544,11 @@ verify-strict: $(START_EXE) $(EGAME_EXE) $(END_EXE) $(START_VRF_REF) $(EGAME_VRF
 # routines, including assembly and library ones, match apart from addresses.
 verify-exact: verify-exact-start verify-exact-egame verify-exact-end
 verify-exact-start: $(START_EXE) $(START_VRF_REF)
-	$(TOOLDIR)/exact_check.py start --max-different 69
+	$(TOOLDIR)/exact_check.py start --max-different 9
 verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
-	$(TOOLDIR)/exact_check.py egame --max-different 27
+	$(TOOLDIR)/exact_check.py egame --max-different 10
 verify-exact-end: $(END_EXE) $(END_VRF_REF)
-	$(TOOLDIR)/exact_check.py end --max-different 33
+	$(TOOLDIR)/exact_check.py end --max-different 7
 
 # this does not work yet because the noasm build does not use correct cflags
 verify-noasm: $(MZDIFF) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF) $(START_NOASM) $(EGAME_NOASM) $(END_NOASM)

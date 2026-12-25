@@ -625,10 +625,10 @@ STATIC_ASSERT(sizeof(struct VertexProj) == 0x1474);
 
 /* VtxScratch: the full overlaid scratch region. The original deliberately
  * time-shares this memory: the LZW
- * pic-decoder dictionary (egcode.asm picMakeDict writes 6144 bytes from the
+ * pic-decoder dictionary (shared/picdec.asm picMakeDict writes 6144 bytes from the
  * base) during cockpit-PIC load, and the render-header / per-vertex numerator
  * arrays + the vertex-projection cluster during flight. They never overlap in
- * time, so one allocation serves both. The egseg1.asm / egcode.asm consumers
+ * time, so one allocation serves both. The egseg1.asm / picdec.asm consumers
  * reach the individual sub-objects via offset EQUs off the _vtxScratch base;
  * the C flight code uses the typed vproj member. head covers the pre-cluster
  * portion (dict base + scattered asm scratch; unused gaps are harmlessly

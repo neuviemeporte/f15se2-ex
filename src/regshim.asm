@@ -54,7 +54,7 @@ EXTRN _gfx_complexRender_impl:NEAR
 .CODE
 
 ; Slot 0x3a — DI = y; returns row byte offset in AX.
-; MUST also leave DI = rowOffset on return: decodePicRow (pic_lzw.inc) does
+; MUST also leave DI = rowOffset on return: decodePicRow (picdec.asm) does
 ; `shr di,1; jnz` on entry to decide whether to (re)initialise the LZW
 ; dictionary — it expects DI = rowOffset (0 on the first row, >=320 after), not
 ; the row number. Leaving DI = y would re-init the dict on row 1 and corrupt

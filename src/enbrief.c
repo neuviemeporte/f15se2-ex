@@ -7,10 +7,9 @@
 #include "shared/common.h"
 #include "endtypes.h"
 #include "endata.h"
-#include "endcode.h"
 #include "enbrief.h"
 #include "eninput.h"
-#include "entext.h"
+#include <string.h>
 
 /* Private helpers for this translation unit. */
 int16 mapToScreenY(uint8 mapCoord);
@@ -26,17 +25,8 @@ void showEventPopup(void);
 void drawFlightLine(int16 p1, int16 p2, int16 p3, int16 p4);
 char *formatFlightTime(int16 timeValue, char *buffer);
 void plotMapPoint(int16 x, int16 y, int16 color, int16 unused);
-void timerWait(uint16 ticks);
 void processDebriefInput(const int16 *cursorBounds, const MenuItem *menuItem, int16 *gfxPage);
 void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage);
-
-void computeMissionResult(void) {
-    uint16 gridX, gridY;
-
-    gridX = commData->worldX >> 0x0b;
-    gridY = commData->worldY >> 0x0b;
-    missionResult = gridFlags[gridX + gridY * 16] & 3;
-}
 
 void processMenuItems(MenuItem *items, int16 unused, int16 itemCount, int16 cursorStartX, int16 cursorStartY, int16 *gfxPage) {
     char p[2];
@@ -216,7 +206,7 @@ int16 isPointInRect(const MenuItem *p) {
     (void)unusedL;
 
     colorTablePtr = (uint16 *)((char *)colorStyleTable + menuItem->colorTableIdx * 14);
-    timerCounter2 = 0;
+    timerCounter3 = 0;
     joyBtn0 = joyBtn1 = 0;
     inputChanged = enterPressed = animDone = repeatActive = 0;
     if (joyRepeatFlag == 1) {
@@ -233,7 +223,7 @@ int16 isPointInRect(const MenuItem *p) {
 
     /* main loop */
     for (;;) {
-        if ((char)misc_checkKeyBuf() == 0 || joyBtn0 != 0 || joyBtn1 != 0 || joyAxisX < JOY_DEADZONE_LO || joyAxisX > JOY_DEADZONE_HI || joyAxisY < JOY_DEADZONE_LO || joyAxisY > JOY_DEADZONE_HI) {
+        if ((char)misc_checkKeyBuf() == 0 || joyBtn0 != 0 || joyBtn1 != 0 || joyAxes[0] < JOY_DEADZONE_LO || joyAxes[0] > JOY_DEADZONE_HI || joyAxes[1] < JOY_DEADZONE_LO || joyAxes[1] > JOY_DEADZONE_HI) {
             if (repeatActive != 1)
                 break;
         }
@@ -253,7 +243,7 @@ int16 isPointInRect(const MenuItem *p) {
         }
 
         /* quit check */
-        if (quitFlag != 0) {
+        if (cbreakHit != 0) {
             cleanup();
             restoreCbreakHandler();
             exit(0);
@@ -261,8 +251,8 @@ int16 isPointInRect(const MenuItem *p) {
 
         /* animation */
         if (colorAnimEnabled == 1) {
-            if (timerCounter2 > 6) {
-                timerCounter2 = 0;
+            if (timerCounter3 > 6) {
+                timerCounter3 = 0;
                 fromColor = colorTablePtr[colorAnimIdx + 1] >> 4;
                 toColor = colorTablePtr[colorAnimIdx + 1] & 0xF;
                 gfx_switchColor(gfxPage, menuItem->colorX1, menuItem->colorY1, menuItem->colorX2, menuItem->colorY2, fromColor, toColor);
@@ -274,8 +264,8 @@ int16 isPointInRect(const MenuItem *p) {
         /* sprite section */
         if (!(menuItem->flags & MENUITEM_HAS_SPRITE)) goto skip_sprite;
         if (!(menuItem->flags & MENUITEM_SPRITE_BLINK)) goto skip_sprite;
-        if (timerCounter3 <= 18) goto skip_sprite;
-        timerCounter3 = 0;
+        if (timerCounter4 <= 18) goto skip_sprite;
+        timerCounter4 = 0;
         if (spriteToggle != 0) {
             switch (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
             case EVENT_AIR_KILL:
@@ -330,16 +320,16 @@ int16 isPointInRect(const MenuItem *p) {
             keyPressed = KEYCODE_ENTER;
         } else if (joyBtn1 == 1) {
             keyPressed = KEYCODE_ESC;
-        } else if (joyAxisX < JOY_DEADZONE_LO) {
+        } else if (joyAxes[0] < JOY_DEADZONE_LO) {
             keyPressed = KEYCODE_LEFTARROW;
             joyRepeatFlag = 1;
-        } else if (joyAxisX > JOY_DEADZONE_HI) {
+        } else if (joyAxes[0] > JOY_DEADZONE_HI) {
             keyPressed = KEYCODE_RIGHTARROW;
             joyRepeatFlag = 1;
-        } else if (joyAxisY < JOY_DEADZONE_LO) {
+        } else if (joyAxes[1] < JOY_DEADZONE_LO) {
             keyPressed = KEYCODE_UPARROW;
             joyRepeatFlag = 1;
-        } else if (joyAxisY > JOY_DEADZONE_HI) {
+        } else if (joyAxes[1] > JOY_DEADZONE_HI) {
             keyPressed = KEYCODE_DNARROW;
             joyRepeatFlag = 1;
         }
@@ -350,7 +340,7 @@ int16 isPointInRect(const MenuItem *p) {
         enterPressed = 1;
     }
     if (keyPressed == KEYCODE_ALTQ) {
-        quitFlag = 1;
+        cbreakHit = 1;
         enterPressed = 1;
     }
     if (keyPressed == KEYCODE_UPARROW) {
@@ -422,8 +412,8 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
             /* Section 1: mission complete display */
             clearRect(gfxPage, 235, 10, 319, 149);
             gfxPage[2] = 0;
-            mystrcpy(scoreString, promptColor);
-            mystrcat(scoreString, "Press Selector to exit Debriefing");
+            strcpy(scoreString, promptColor);
+            strcat(scoreString, "Press Selector to exit Debriefing");
             drawWrappedText(gfxPage, scoreString, 80, 240, 130, 8);
             clearRect(gfxPage, 240, 100, 300, 126);
             if (popupVisible == 1) {
@@ -433,44 +423,44 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
             curRecordIdx = 0;
             totalFlightRecords = drawFlightPath(gfxPage, ALL_RECORDS);
             missionScore = calcMissionScore(totalFlightRecords);
-            mystrcpy(scoreString, "\x8d");
-            mystrcat(scoreString, "OVERALL");
+            strcpy(scoreString, "\x8d");
+            strcat(scoreString, "OVERALL");
             drawStringCentered(gfxPage, scoreString, 232, 70, 87);
-            mystrcpy(scoreString, "MISSION RATING");
+            strcpy(scoreString, "MISSION RATING");
             drawStringCentered(gfxPage, scoreString, 232, 78, 87);
-            mystrcpy(scoreString, "\x80");
+            strcpy(scoreString, "\x80");
             my_ltoa(missionScore, numBuf);
-            mystrcat(scoreString, numBuf);
+            strcat(scoreString, numBuf);
             drawStringCentered(gfxPage, scoreString, 232, 86, 87);
             if (commData->trainingFlag != 0) {
                 drawStringCentered(gfxPage, "\x84Training Score", 232, 96, 87);
                 drawStringCentered(gfxPage, "NOT Recorded !", 232, 104, 87);
             } else {
-                mystrcpy(scoreString, "\x8d");
-                mystrcat(scoreString, "CAREER TOTAL");
+                strcpy(scoreString, "\x8d");
+                strcat(scoreString, "CAREER TOTAL");
                 drawStringCentered(gfxPage, scoreString, 232, 108, 87);
-                mystrcpy(scoreString, "\x80");
+                strcpy(scoreString, "\x80");
                 my_ltoa(gameData->totalScore + missionScore, numBuf);
-                mystrcat(scoreString, numBuf);
+                strcat(scoreString, numBuf);
                 drawStringCentered(gfxPage, scoreString, 232, 116, 87);
             }
             gfxPage[2] = FONT_TITLE;
-            mystrcpy(scoreString, "MISSION SUMMARY");
+            strcpy(scoreString, "MISSION SUMMARY");
             drawStringCentered(gfxPage, scoreString, 232, 20, 87);
             gfxPage[2] = 0;
-            mystrcpy(scoreString, "Pri/Sec Targets");
+            strcpy(scoreString, "Pri/Sec Targets");
             drawStringAt(gfxPage, scoreString, 240, 30);
             my_itoa(primaryHit + secondaryHit, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 30);
-            mystrcpy(scoreString, "Other Targets");
+            strcpy(scoreString, "Other Targets");
             drawStringAt(gfxPage, scoreString, 240, 38);
             my_itoa(groundKilled + airKilled - primaryHit - secondaryHit, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 38);
-            mystrcpy(scoreString, "Enemy Planes");
+            strcpy(scoreString, "Enemy Planes");
             drawStringAt(gfxPage, scoreString, 240, 46);
             my_itoa(samKilled, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 46);
-            mystrcpy(scoreString, "Friendly Targets");
+            strcpy(scoreString, "Friendly Targets");
             drawStringAt(gfxPage, scoreString, 240, 54);
             my_itoa(groundMissed + airMissed + samMissed, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 54);
@@ -486,88 +476,88 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
             curRecordIdx = prevDrawX = prevDrawY = 0;
             clearRect(gfxPage, 235, 10, 319, 149);
             missionScore = calcMissionScore(SCORE_ALL_EVENTS);
-            mystrcpy(scoreString, "\x8d");
-            mystrcat(scoreString, "OVERALL");
+            strcpy(scoreString, "\x8d");
+            strcat(scoreString, "OVERALL");
             drawStringCentered(gfxPage, scoreString, 232, 100, 87);
-            mystrcpy(scoreString, "MISSION RATING");
+            strcpy(scoreString, "MISSION RATING");
             drawStringCentered(gfxPage, scoreString, 232, 108, 87);
-            mystrcpy(scoreString, "\x80");
+            strcpy(scoreString, "\x80");
             my_ltoa(missionScore, numBuf);
-            mystrcat(scoreString, numBuf);
+            strcat(scoreString, numBuf);
             drawStringCentered(gfxPage, scoreString, 232, 116, 87);
         }
         clearRect(gfxPage, 235, 10, 319, 99);
         gfxPage[2] = FONT_TITLE;
-        mystrcpy(scoreString, "MISSION EVENT");
+        strcpy(scoreString, "MISSION EVENT");
         drawStringCentered(gfxPage, scoreString, 232, 20, 87);
-        mystrcpy(scoreString, "TIME: \x80");
-        mystrcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
+        strcpy(scoreString, "TIME: \x80");
+        strcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
         drawStringAt(gfxPage, scoreString, 240, 30);
         unitId = flightRecords[curRecordIdx].unitId & UNIT_ID_MASK;
         switch (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
         case EVENT_AIR_KILL:
         case EVENT_AIR_KILL2:
             if (worldObjects[unitId].unitRef != 0) {
-                mystrcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
-                mystrcat(scoreString, " ");
-                mystrcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                mystrcat(scoreString, " destroyed");
+                strcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
+                strcat(scoreString, " ");
+                strcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(scoreString, " destroyed");
             } else {
-                mystrcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                mystrcat(scoreString, " destroyed");
+                strcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(scoreString, " destroyed");
             }
             break;
         case EVENT_SAM_KILL:
-            mystrcpy(scoreString, planeArray[unitId].name);
-            mystrcat(scoreString, " ");
-            mystrcat(scoreString, &planeArray[unitId].name[7]);
-            mystrcat(scoreString, " shot down");
+            strcpy(scoreString, planeArray[unitId].name);
+            strcat(scoreString, " ");
+            strcat(scoreString, &planeArray[unitId].name[7]);
+            strcat(scoreString, " shot down");
             break;
         case EVENT_GROUND_KILL:
-            mystrcpy(scoreString, worldStrings[unitId]);
-            mystrcat(scoreString, " destroyed");
+            strcpy(scoreString, worldStrings[unitId]);
+            strcat(scoreString, " destroyed");
             break;
         case EVENT_WAYPOINT:
             if (worldObjects[unitId].unitRef != 0) {
-                mystrcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
-                mystrcat(scoreString, " ");
-                mystrcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                mystrcat(scoreString, " - Rearmed/Refueled");
+                strcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
+                strcat(scoreString, " ");
+                strcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(scoreString, " - Rearmed/Refueled");
             } else {
-                mystrcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                mystrcat(scoreString, " - Rearmed/Refueled");
+                strcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(scoreString, " - Rearmed/Refueled");
             }
             break;
         case EVENT_BOMB_HIT:
-            mystrcpy(scoreString, "Hit by ");
-            mystrcat(scoreString, samWeaponTable[unitId].name);
-            mystrcat(scoreString, " missile");
+            strcpy(scoreString, "Hit by ");
+            strcat(scoreString, samWeaponTable[unitId].name);
+            strcat(scoreString, " missile");
             break;
         case EVENT_EJECTED:
             if (curRecordIdx == 0) {
-                mystrcpy(scoreString, "Takeoff point:");
+                strcpy(scoreString, "Takeoff point:");
                 if (worldObjects[targetBlock.waypointData].unitRef != 0) {
-                    mystrcat(scoreString, worldStrings[worldObjects[targetBlock.waypointData].unitRef]);
+                    strcat(scoreString, worldStrings[worldObjects[targetBlock.waypointData].unitRef]);
                 } else {
-                    mystrcat(scoreString, worldStrings[(uint8)worldObjects[targetBlock.waypointData].objectIdx]);
+                    strcat(scoreString, worldStrings[(uint8)worldObjects[targetBlock.waypointData].objectIdx]);
                 }
             } else {
-                mystrcpy(scoreString, "Mission end:\n");
+                strcpy(scoreString, "Mission end:\n");
                 switch (commData->landingType) {
                 case LANDING_CRASHED:
-                    mystrcat(scoreString, "Crashed");
+                    strcat(scoreString, "Crashed");
                     break;
                 case LANDING_EJECTED:
                     if (commData->bailoutSurvived == 0 && missionResult != 0) {
-                        mystrcat(scoreString, "Good Bailout");
+                        strcat(scoreString, "Good Bailout");
                     } else if (commData->bailoutSurvived == 0 && missionResult == 0) {
-                        mystrcat(scoreString, "Captured");
+                        strcat(scoreString, "Captured");
                     } else {
-                        mystrcat(scoreString, "Bailed & Died");
+                        strcat(scoreString, "Bailed & Died");
                     }
                     break;
                 case LANDING_SAFE:
-                    mystrcat(scoreString, "Good Landing");
+                    strcat(scoreString, "Good Landing");
                     break;
                 }
             }
@@ -575,28 +565,28 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
         }
         drawWrappedText(gfxPage, scoreString, 80, 240, 38, 8);
         if ((uint8)flightRecords[curRecordIdx].status & STATUS_PRIMARY_HIT) {
-            mystrcpy(scoreString, "\x8c"
-                                  "PRIMARY OBJECTIVE");
+            strcpy(scoreString, "\x8c"
+                                "PRIMARY OBJECTIVE");
             drawStringCentered(gfxPage, scoreString, 232, gfxPage[5], 87);
         }
         if ((uint8)flightRecords[curRecordIdx].status & STATUS_SECONDARY_HIT) {
-            mystrcpy(scoreString, "\x8c"
-                                  "SECNDRY OBJECTIVE");
+            strcpy(scoreString, "\x8c"
+                                "SECNDRY OBJECTIVE");
             drawStringCentered(gfxPage, scoreString, 232, gfxPage[5], 87);
         }
         missionScore = calcMissionScore(curRecordIdx);
-        mystrcpy(scoreString, "\x8d");
-        mystrcat(scoreString, "CUMULATIVE");
+        strcpy(scoreString, "\x8d");
+        strcat(scoreString, "CUMULATIVE");
         drawStringCentered(gfxPage, scoreString, 232, 70, 87);
-        mystrcpy(scoreString, "MISSION RATING");
+        strcpy(scoreString, "MISSION RATING");
         drawStringCentered(gfxPage, scoreString, 232, 78, 87);
-        mystrcpy(scoreString, "\x80");
+        strcpy(scoreString, "\x80");
         my_ltoa(missionScore, numBuf);
-        mystrcat(scoreString, numBuf);
+        strcat(scoreString, numBuf);
         drawStringCentered(gfxPage, scoreString, 232, 86, 87);
         showEventPopup();
-        mystrcpy(scoreString, promptColor);
-        mystrcat(scoreString, "Press Selector for next mission event");
+        strcpy(scoreString, promptColor);
+        strcat(scoreString, "Press Selector for next mission event");
         drawWrappedText(gfxPage, scoreString, 80, 240, 130, 8);
     } // 35db
 }
@@ -655,9 +645,9 @@ loop_top:
     if (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
         if ((flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) == EVENT_TIMESTAMP) {
             clearRect(gfxPage, 240, 30, 319, 37);
-            mystrcpy(scoreString, "\x8d"
-                                  "TIME: \x80");
-            mystrcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
+            strcpy(scoreString, "\x8d"
+                                "TIME: \x80");
+            strcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
             drawStringAt(gfxPage, scoreString, 240, 30);
             gfx_setColor(0);
             if (prevDrawX == 0 && prevDrawY == 0) {
@@ -672,9 +662,9 @@ loop_top:
                 prevDrawY = lastDrawY;
             }
             missionScore = calcMissionScore(curRecordIdx);
-            mystrcpy(scoreString, "\x80");
+            strcpy(scoreString, "\x80");
             my_ltoa(missionScore, numBuf);
-            mystrcat(scoreString, numBuf);
+            strcat(scoreString, numBuf);
             clearRect(gfxPage, 232, 86, 319, 94);
             drawStringCentered(gfxPage, scoreString, 232, 86, 87);
             timerCounter = 0;
@@ -743,7 +733,7 @@ char *formatFlightTime(int16 timeValue, char *buffer) {
         nightMission = 1;
     }
     timeValue += (timeBits & 0xF) << 8;
-    mystrcpy(buffer, "00:00:00");
+    strcpy(buffer, "00:00:00");
     hours = (uint16)timeValue / 1800;
     buffer[0] += nightMission + 1;
     buffer[1] += hours % 10;
@@ -776,13 +766,6 @@ void plotMapPoint(int16 x, int16 y, int16 color, int16 unused) {
         (uint16)sy < (uint16)mapViewY2) {
         drawMapPixel(sx, sy, color);
     }
-}
-
-void timerWait(uint16 ticks) {
-    timerCounter = 0;
-    setTimerIrqHandler();
-    while (ticks >= timerCounter);
-    restoreTimerIrqHandler();
 }
 
 void drawFlightLine(int16 p1, int16 p2, int16 p3, int16 p4) {

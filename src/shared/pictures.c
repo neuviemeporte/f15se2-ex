@@ -1,29 +1,13 @@
 /*
- * filepic.c - file/picture open-close wrappers, loadPic, and mystrcpy
- * Compiled with /Gs (no /Zi). Shared between start.exe and end.exe.
+ * pictures.c - load pictures by name; shared between start.exe, egame.exe and end.exe
  */
 
 #include "common.h"
 #include "../log.h"
 
-void fileClose(int16 handle);
-void decodePic(int16 handle, int16 segment);
-
-void mystrcpy(char *dest, const char *source) {
-    do {
-    } while ((*dest++ = *source++) != '\0');
-}
-
-int16 openFileWrapper(const char *filename, int16 mode) /* Original: OpenFile(file, attrib). Open resident file service; returns a file handle. */
-{
-    return openFile(filename, mode);
-}
-
-void closeFileWrapper(int16 handle) /* Original: CloseFile(fh). Close a resident file-service handle. */
-{
-    /* Close through file_io.c so the handle bookkeeping stays centralized. */
-    fileClose(handle);
-}
+#ifndef NO_ASM
+#include <io.h> /* lseek */
+#endif
 
 #ifdef BUGFIX
 void openShowPic(const char *filename, int16 page) /* Original chain: OpenFile + show/decode + CloseFile. Open, draw PIC to page, then close. */
@@ -44,6 +28,16 @@ void openShowPic(const char *filename, int16 page, int16 garbage) /* Original ch
     Log(("openShowPic: file closed, returning"));
 }
 
+#ifndef NO_ASM
+/* not used */
+void loadPicRaw(const char *filename, uint16 segment) {
+    int16 handle;
+    handle = openFileWrapper(filename, 0);
+    decodePicRaw(handle, segment);
+    closeFileWrapper(handle);
+}
+#endif
+
 void loadPic(const char *filename, uint16 segment) { /* Original chain: OpenFile + DecodePic(InSeg, OutSeg) + CloseFile. Load PIC into segment. */
     int16 handle;
     handle = openFileWrapper(filename, 0);
@@ -51,3 +45,14 @@ void loadPic(const char *filename, uint16 segment) { /* Original chain: OpenFile
     decodePic(handle, segment);
     closeFileWrapper(handle);
 }
+
+#ifndef NO_ASM
+/* not used: like loadPic, for a picture inside a file */
+void loadPicAt(const char *filename, uint16 segment, int32 offset) {
+    int16 handle;
+    handle = openFileWrapper(filename, 0);
+    lseek(handle, offset, 0);
+    decodePic(handle, segment);
+    closeFileWrapper(handle);
+}
+#endif

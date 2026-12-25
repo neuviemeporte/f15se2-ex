@@ -839,7 +839,7 @@ void gfx_buildVirtualOverlay(uint16 ovlSeg) {
     *(uint16 FAR *)MK_FP(ovlSeg, 0x22) = GFX_SLOT_COUNT; /* OVL_HDR_SLOTCOUNT */
 
     /* Slot offset table at 0x24 (immediately after slotCount@0x22): one uint16
-     * per slot. This is where the ASM setupOverlaySlots (overlay_slots.inc reads
+     * per slot. This is where the ASM setupOverlaySlots (ovlload.asm reads
      * `mov si,24h`) expects it — NOT 0x244. */
     for (i = 0; i < GFX_SLOT_COUNT; i++)
         *(uint16 FAR *)MK_FP(ovlSeg, 0x24 + i * 2) = PTR_OFF(gfxSlotTable[i]);

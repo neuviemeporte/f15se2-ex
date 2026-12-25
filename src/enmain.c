@@ -1,4 +1,4 @@
-/* enmain.c — main/init, compiled with /Gs */
+/* enmain.c — main/init */
 #include "slot.h"
 #include <dos.h>
 #include "offsets.h"
@@ -8,13 +8,11 @@
 #include <stdlib.h>
 #include "endtypes.h"
 #include "endata.h"
-#include "endcode.h"
 #include "enaward.h"
 #include "enbrief.h"
 #include "endbrf.h"
 #include "eninput.h"
-#include "enmisc.h"
-#include "enrand.h"
+#include "enworld.h"
 
 /* Private helpers for this translation unit. */
 void initGraphics(void);
@@ -47,7 +45,7 @@ int main(void) {
     if (commData->setupUseJoy == 1) {
         copyJoystickData(commData->joyData);
     } else {
-        joyAxisX = joyAxisY = JOY_CENTER;
+        joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
     loadWorldStrings();
     auxBufSize = gfx_getAuxBufSize();
@@ -73,7 +71,7 @@ int main(void) {
 }
 
 void checkQuitFlag(void) {
-    if (quitFlag != 0) {
+    if (cbreakHit != 0) {
         cleanup();
         restoreCbreakHandler();
         exit(0);
@@ -97,4 +95,15 @@ void initGraphics(void) {
     gfx_setMonoFlag(commData->setupMono);
     gfx_setDac(1);
     gfx_storeBufPtr(commData->gfxInitResult, 1);
+}
+
+void cleanup(void) {
+    uint8 regs[0xe];
+    if (timerHandlerInstalled == 1) {
+        restoreTimerIrqHandler();
+    }
+    regs[1] = 0; // func 0
+    regs[0] = 3; // mode 3 (80x25)
+    intDispatch(IRQ_VIDEO, regs, regs);
+    misc_clearKeyFlags();
 }

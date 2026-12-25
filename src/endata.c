@@ -4363,132 +4363,26 @@ MenuItem debriefMenuItems[2] = {
     }};
 char *menuItemsBase = (char *)&debriefMenuItems[1];
 
-/* Ctrl-Break handler state */
-uint8 quitFlag = 0;
-int16 origCBreakSeg = 0;
-int16 origCBreakOfs = 0;
-
-/* Timer variables */
-uint8 var_timerFlag = 0;
+#ifdef NO_ASM
+/* In the reference build these belong to the assembly modules */
+uint8 cbreakHit = 0;
 uint8 timerHandlerInstalled = 0;
-int16 timerCountLo = 0;
-int16 timerCountHi = 0;
-int16 timerTarget = 0;
-int16 timerDivisor = 0;
-int16 timerTickCnt = 0;
-int16 timerReload = 0;
-uint8 timerDivider = 0;
-int16 timerMode = 0;
-int16 timerCalSumLo = 0;
-int16 timerCalSumHi = 0;
-uint8 timerSyncRetrace = 0;
-int16 timerTick = 0;
-int16 timerRetrace = 0;
 uint8 timerCounter = 0;
-uint8 timerCounter4 = 0;
 uint8 timerCounter2 = 0;
 uint8 timerCounter3 = 0;
-
-/* Random number generator */
-int16 randSeed = 1;
-int16 randState = 0;
-
-/* File I/O variables */
-uint8 errorCodeStr = 0;
-uint8 errorCodeTerminator = 0;
-uint8 fileReadBuf[512] = {0};
-char str_fileNotFound[] = ":File not found$";
-char str_noFileBufs[] = ":No file buffers available$";
-char str_openError[] = ":Open error $";
-char str_fileCloseError[] = "File closing error$";
-char str_readError[] = "Read error$";
-char str_writeError[] = "Write error$";
-int16 fileIoVar1 = 0;
-int16 fileIoVar2 = 0;
-int16 fileIoVar3 = 0;
-int16 fileReadPos = 0;
-int16 tmpFileHandle = 0;
-
-/* Pic decoder state */
-uint8 picDecodedRowBuf[320] = {0};
-int16 picScreenBufSize = 0;
-int16 picPageIndex = 0;
-int16 picRowOffset = 0;
-int16 picRowPad = 0;
-int16 picRow = 0;
-int16 picReadFromFilePtr = 0;
-
-/* Clear rect parameters */
-int16 clearRectX = 0;
-int16 clearRectY = 0;
-int16 clearRectWidth = 0;
-int16 clearRectHeight = 0;
-uint8 clearRectHeightPad = 0;
-
-/* Line drawing parameters */
+uint8 timerCounter4 = 0;
+uint8 joyAxes[4] = {0};
 int16 lineX1 = 0;
 int16 lineX2 = 0;
 int16 lineY1 = 0;
 int16 lineY2 = 0;
-
-/* Clipping state */
-uint8 clipOutcode = 0;
-int16 clipDx = 0;
-int16 clipDy = 0;
-int16 clipDxHalf = 0;
-int16 clipDyHalf = 0;
 int16 clipMaxX = 319;
 int16 clipMaxY = 111;
-uint8 clipMaxYPad = 0;
-
-/* Joystick calibration arrays */
-int16 joyMinValues[4] = {0};
-int16 joyMaxValues[4] = {0};
-int16 joyCenterValues[4] = {0};
-int16 joyRangeBelow[4] = {0};
-int16 joyRangeAbove[4] = {0};
-int16 joyRawAxis0 = 0;
-int16 joyRawAxis1 = 0;
-int16 joyRawAxis2 = 0;
-int16 joyRawAxis3 = 0;
-uint8 joyAxisX = 0;
-uint8 joyAxisY = 0;
-
-/* Pic decoder state */
-int16 worldBufOffset = 0;
-int16 worldBufSegment = 0;
-int16 picReadBufEndPtr = 0;
-int16 picWorkDataPtr = 0;
-int16 picRowLength = 0;
-uint8 picProcessFlag = 0;
-uint8 picLookupResult = 0;
-uint8 picTmp9BitCount = 0;
-uint8 picByte = 0;
-int16 picFileReadBufEnd = 0;
-int16 picNumberDictSlots = 0;
-int16 picFileWord = 0;
-uint8 picRemainingBitCount = 0;
-uint8 picByteUnsignedFlag = 0;
-int16 picSlotCounter = 0;
-
-/* Second LZW decoder state */
-uint8 lzw2CodeBitWidth = 0;
-uint8 lzw2MaxBitWidth = 0;
-int16 lzw2CodeMask = 0;
-int16 lzw2NextSlot = 0;
-uint8 lzw2ReadByte = 0;
-uint8 lzw2BitPos = 0;
-uint8 lzw2DictBuf[64] = {0};
-int16 lzw2StackPtr = 0;
-int16 lzw2PrevCode = 0;
-int16 lzw2CurCode = 0;
-int16 lzw2FirstChar = 0;
-uint8 lzw2WorkBuf[10] = {0};
-
-/* Overlay insane flag - used by overlay slot setup */
-uint8 ovlInsaneFlag = 0;
+uint8 picDecodedRowBuf[320] = {0};
+#endif
 
 /* BSS variables */
+uint8 FAR *worldBuf = 0;
 uint8 worldMiscHeader[4] = {0};
 struct Game FAR *gameData = 0;
 uint8 bssPad179[4] = {0};
