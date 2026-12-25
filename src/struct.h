@@ -9,6 +9,26 @@ struct JoyAxes {
 };
 STATIC_ASSERT(sizeof(struct JoyAxes) == 2);
 
+/* Bits in SimObject.flags, which start fills in as FlightUnit.flags. For flags.b[1],
+ * shift the constant right by 8. The .wld files set IN_USE, AWACS, PATROL and ESCORT.
+ * 0x800 has no name: it makes a kill count down g_enemyAirRemaining, but nothing sets it. */
+#define AIRCRAFTF_IN_USE 0x01            /* slot takes part in the mission */
+#define AIRCRAFTF_PRESENT 0x02           /* in the world, flying or parked */
+#define AIRCRAFTF_RETURNING 0x04         /* heading for its base to land */
+#define AIRCRAFTF_TRACKING 0x08          /* its radar has the player in range */
+#define AIRCRAFTF_NEAR_MISS 0x10         /* missile or gunfire close by; cleared every frame */
+#define AIRCRAFTF_SHOT_DOWN 0x20         /* falling */
+#define AIRCRAFTF_AWACS 0x40             /* only set on the IL-76: keeps to its route, reacts only to a fresh alert */
+#define AIRCRAFTF_PATROL 0x80            /* out from the start of the mission, replaced without an alert */
+#define AIRCRAFTF_ESCORT 0x100           /* keeps formation with g_padlockAircraft */
+#define AIRCRAFTF_APPROACH 0x200         /* reached the approach point, now flying to the runway */
+#define AIRCRAFTF_TAKEOFF 0x400          /* taking off and climbing out */
+#define AIRCRAFTF_LANDED 0x1000          /* on the runway, slowing down */
+#define AIRCRAFTF_PULL_UP 0x2000         /* touching a 3D object, so it climbs */
+#define AIRCRAFTF_DETECTED_PLAYER 0x4000 /* its radar has locked on to the player at least once */
+/* what is left when an aircraft lands or crashes and its slot is freed for the next one */
+#define AIRCRAFTF_PERSISTENT (AIRCRAFTF_IN_USE | AIRCRAFTF_AWACS | AIRCRAFTF_PATROL | AIRCRAFTF_ESCORT)
+
 #pragma pack(1)
 struct FlightUnit {
     int16 waypointIdx;
@@ -21,7 +41,7 @@ struct FlightUnit {
     int16 pitch;
     int16 roll;
     int16 planeType;
-    int16 flags;
+    int16 flags; /* AIRCRAFTF_* */
     int16 maxSpeed;
     uint16 fuel;
     uint8 reserved[6]; /* +0x1E loaded/saved with the record but unused by start/egame */
@@ -29,6 +49,20 @@ struct FlightUnit {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct FlightUnit) == 36);
 #define FLIGHTUNIT_SIZE 36
+
+/* Bits in WorldObject.targetFlags, which egame reads as MapTarget.flags. The .wld files
+ * hold all but TRACKING and DESTROYED, which egame sets in flight.
+ * 2, 4 and 0x1000 have no name: egame sets 2 when a site sweeps its radar and 4 on the
+ * first sweep that reaches the player, but nothing reads either. 0x1000 makes a
+ * destroyed target count down g_enemyGroundRemaining, but nothing sets it. */
+#define TARGETF_AIRFIELD 0x01  /* has a runway: airbase or airstrip */
+#define TARGETF_BOAT 0x08      /* patrol or missile boat; anti-ship missiles need it */
+#define TARGETF_NEUTRAL 0x100  /* neutral country: can land here, its radar raises no alert */
+#define TARGETF_CARRIER 0x200  /* aircraft carrier */
+#define TARGETF_FRIENDLY 0x400 /* friendly country: can land here */
+#define TARGETF_AIRSTRIP 0x800 /* bare airstrip: not used as a base, no rearming */
+#define TARGETF_TRACKING 0x10  /* the site's radar has the player in range */
+#define TARGETF_DESTROYED 0x80
 
 /* WorldObject: 16-byte world target/object entry from .wld files.
  * Each entry describes a placeable object in the game world.
@@ -40,7 +74,7 @@ struct WorldObject {
     uint16 x_coord;     /* world X coordinate */
     uint16 y_coord;     /* world Y coordinate */
     int16 unitType;     /* unit type: 0=empty, 21=special */
-    int16 targetFlags;  /* target flags bitfield (0x100=airbase, 0x200=large, 0x400=waypoint, 0x500=base, 0x800=disabled) */
+    int16 targetFlags;  /* TARGETF_* */
     int16 occupantType; /* plane type index of unit stationed here */
     int16 patrolCount;  /* patrol/spawn count */
     int16 objectIdx;    /* index into wld_obj_table, masked with 0x7f */
@@ -232,7 +266,7 @@ struct SimObject {
     union {
         uint16 w;
         uint8 b[2];
-    } flags;            // +0x18  b[0] low byte, b[1] high byte
+    } flags;            // +0x18  AIRCRAFTF_*; b[0] low byte, b[1] high byte
     int16 speed;        // +0x1A  velocity magnitude / fuel
     int16 timer;        // +0x1C  countdown
     int16 weaponType;   // +0x1E  AI weapon index (sams[] lookup)
@@ -246,7 +280,7 @@ struct MapTarget {
     uint16 mapX;              // +0x00  map X coord (worldX = mapX << 5)
     uint16 mapY;              // +0x02  map Y coord (worldY = mapY << 5)
     int16 active;             // +0x04  alive/valid gate (0 = empty slot)
-    int16 flags;              // +0x06  0x100 air / 0x200 ground / 0x8 ...
+    int16 flags;              // +0x06  TARGETF_*
     int16 alertLevel;         // +0x08  SAM radar-alert accumulator (clamp 255)
     int16 threatTimer;        // +0x0A  threat-site countdown timer
     int16 nameIndex;          // +0x0C  g_targetNameTable index (&0x7f); bit8 = identified

@@ -60,7 +60,7 @@ void drawTacticalMap(char page) {
         i += 2;
     }
     for (i = 0; i < g_groundUnitCount; i++) {
-        if ((g_simObjects[i].flags.b[0] & 2) && g_simObjects[i].speed != 0) {
+        if ((g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) && g_simObjects[i].speed != 0) {
             projectMapPoint(g_simObjects[i].posX, g_simObjects[i].posY);
             if (g_projDepth != -1) {
                 if (g_currentWeaponType == 1 && i == g_airTargetLock) {
@@ -106,20 +106,20 @@ void drawTacticalMap(char page) {
         }
     }
     for (i = 0; i < g_mapTargetCount; i++) {
-        if (!(g_mapTargets.targets[i].flags & 0x80)) {
+        if (!(g_mapTargets.targets[i].flags & TARGETF_DESTROYED)) {
             projectMapPoint(g_mapTargets.targets[i].mapX, g_mapTargets.targets[i].mapY);
             if (g_projDepth != -1) {
                 if (g_currentWeaponType == 2 && i == g_groundTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 code = 5;
-                if (g_mapTargets.targets[i].flags & 0x201) {
+                if (g_mapTargets.targets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) {
                     code = (((-g_ourHead + 0x1000) >> 13) & 3) + 8;
                 }
                 if (g_mapTargets.targets[i].active != 0) {
                     code = 1;
                 }
-                if (g_mapTargets.targets[i].flags & 8) {
+                if (g_mapTargets.targets[i].flags & TARGETF_BOAT) {
                     code = 7;
                 }
                 if (i == g_targetSlots[0].targetIndex || i == g_targetSlots[1].targetIndex) {

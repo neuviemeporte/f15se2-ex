@@ -65,7 +65,7 @@ void updateFrame(void) {
         if (gameData->difficulty == 4) {
             gameData->difficulty = 2;
             g_autopilotEngaged = 1;
-            g_playerPlaneFlags |= 0x1000;
+            g_playerPlaneFlags |= PLAYERF_TRAINING;
             *(char FAR *)&commData->trainingFlag |= 1;
         }
         i = (uint8)commData->sndOvlName[0];
@@ -93,9 +93,9 @@ void updateFrame(void) {
         tmp = g_northSouthSign = (gameData->theater == 6) ? 1 : (gameData->theater & 1) ? 1
                                                                                         : -1;
 
-        if (((g_mapTargets.targets[g_targetSlots[0].viewIndex].flags) & 0x200) != 0) {
+        if (((g_mapTargets.targets[g_targetSlots[0].viewIndex].flags) & TARGETF_CARRIER) != 0) {
             g_playerWorldX -= (int32)(tmp * 0x80);
-            *(char *)&g_playerPlaneFlags |= 8;
+            *(char *)&g_playerPlaneFlags |= PLAYERF_BRAKES;
         } else {
             g_playerWorldY -= (int32)(1800 * g_northSouthSign);
         }
@@ -118,12 +118,12 @@ void updateFrame(void) {
             g_velocity = 8100;
             g_setThrust = 100;
             UpdateThrottleState();
-            *(char *)&g_playerPlaneFlags |= 1;
-            *(char *)&g_playerPlaneFlags &= ~8;
+            *(char *)&g_playerPlaneFlags |= PLAYERF_GEAR_UP;
+            *(char *)&g_playerPlaneFlags &= ~PLAYERF_BRAKES;
             if (gameData->totalScore == 0 && gameData->theater != 6) {
                 for (i = 0; i < g_groundUnitCount - 4; i++) {
                     if ((i & 1) == 0) {
-                        g_simObjects[i].flags.b[0] |= 2;
+                        g_simObjects[i].flags.b[0] |= AIRCRAFTF_PRESENT;
                         g_simObjects[i].alt = 2200;
                         g_simObjects[i].speed = 300;
                         g_simObjects[i].posX = i * 12 + g_playerMapX - 36;
@@ -136,7 +136,7 @@ void updateFrame(void) {
             }
         }
         if (gameData->theater != 6) {
-            g_simObjects[1].flags.b[0] |= 2;
+            g_simObjects[1].flags.b[0] |= AIRCRAFTF_PRESENT;
             g_simObjects[1].alt = 2100;
             g_simObjects[1].speed = 700;
             g_wingmanX = g_playerMapX;
@@ -207,9 +207,9 @@ void updateFrame(void) {
     g_prevThreatIndex = g_closestThreatIndex;
     g_nearestThreatRange = 0x7fff;
     for (i = 0; i < g_mapTargetCount; i++) {
-        if ((g_mapTargets.targets[i].flags & 0x201) != 0 &&
-            (g_mapTargets.targets[i].flags & 0x500) != 0 &&
-            (g_mapTargets.targets[i].flags & 0x800) == 0) {
+        if ((g_mapTargets.targets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0 &&
+            (g_mapTargets.targets[i].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0 &&
+            (g_mapTargets.targets[i].flags & TARGETF_AIRSTRIP) == 0) {
             tmp = rangeApprox(g_playerMapX - g_mapTargets.targets[i].mapX, g_playerMapY - g_mapTargets.targets[i].mapY);
             if (tmp < g_nearestThreatRange) {
                 g_nearestThreatRange = tmp;
@@ -231,21 +231,21 @@ void updateFrame(void) {
         }
     }
 
-    if (g_prevThreatIndex != g_closestThreatIndex && (g_mapTargets.targets[g_closestThreatIndex].flags & 0x800) == 0) {
+    if (g_prevThreatIndex != g_closestThreatIndex && (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_AIRSTRIP) == 0) {
         for (i = 1; i <= 2; i++) {
-            g_simObjects[g_groundUnitCount - i].flags.b[0] &= ~2;
-            g_simObjects[g_groundUnitCount - i].spec = g_mapTargets.targets[g_closestThreatIndex].flags & 0x400 ? 13 : 0;
-            if (g_mapTargets.targets[g_closestThreatIndex].flags & 0x100) {
+            g_simObjects[g_groundUnitCount - i].flags.b[0] &= ~AIRCRAFTF_PRESENT;
+            g_simObjects[g_groundUnitCount - i].spec = g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_FRIENDLY ? 13 : 0;
+            if (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_NEUTRAL) {
                 g_simObjects[g_groundUnitCount - i].spec = 18;
             }
             g_simObjects[g_groundUnitCount - i].objType = g_closestThreatIndex;
         }
         for (i = 3; i <= 4; i++) {
             objIdx = g_groundUnitCount - i;
-            g_simObjects[objIdx].flags.b[0] |= 2;
+            g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_PRESENT;
             g_simObjects[objIdx].posX = g_mapTargets.targets[g_closestThreatIndex].mapX;
             g_simObjects[objIdx].posY = g_mapTargets.targets[g_closestThreatIndex].mapY;
-            if ((g_mapTargets.targets[g_closestThreatIndex].flags & 0x200) != 0) {
+            if ((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) != 0) {
                 g_simObjects[objIdx].posX += g_northSouthSign * 5;
                 g_simObjects[objIdx].posY += (i & 1) * g_northSouthSign * 0x10;
                 g_simObjects[objIdx].alt = 132;
@@ -257,19 +257,19 @@ void updateFrame(void) {
             g_simObjects[objIdx].worldX = (int32)g_simObjects[objIdx].posX << 5;
             g_simObjects[objIdx].worldY = (int32)g_simObjects[objIdx].posY << 5;
             g_simObjects[objIdx].heading.w = -randomRange(0x4000);
-            g_simObjects[objIdx].spec = g_mapTargets.targets[g_closestThreatIndex].flags & 0x400 ? 8 : 11;
-            if (g_mapTargets.targets[g_closestThreatIndex].flags & 0x100) {
+            g_simObjects[objIdx].spec = g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
+            if (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_NEUTRAL) {
                 g_simObjects[objIdx].spec = 9;
             }
         }
     }
 
     if ((frameTick & 0x7f) == 0) {
-        if ((g_mapTargets.targets[g_closestThreatIndex].flags & 0x800) == 0) {
+        if ((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_AIRSTRIP) == 0) {
             objIdx = frameTick & 0x80 ? g_groundUnitCount - 1 : g_groundUnitCount - 2;
-            if ((g_simObjects[objIdx].flags.b[0] & 2) == 0) {
+            if ((g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PRESENT) == 0) {
                 spawnEnemyAircraft(objIdx, g_closestThreatIndex);
-                g_simObjects[objIdx].flags.w = 0x207;
+                g_simObjects[objIdx].flags.w = AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
                 g_simObjects[objIdx].alt = 1000;
                 g_simObjects[objIdx].speed = 250;
                 g_simObjects[objIdx].worldY += g_northSouthSign * 0x3000;
@@ -285,10 +285,10 @@ skip_target_section:
         g_groundAltitude = 0;
         g_attackRangeX = 0xa0;
         g_attackRangeY = 0x800;
-        if (g_mapTargets.targets[g_closestThreatIndex].flags & 0x800) {
+        if (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_AIRSTRIP) {
             g_attackRangeY = 0x400;
         }
-        if (g_mapTargets.targets[g_closestThreatIndex].flags & 0x200) {
+        if (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) {
             g_groundAltitude = 0x80;
             g_attackRangeX = 0x100;
             g_attackRangeY = 0x3c0;
@@ -311,7 +311,7 @@ skip_target_section:
             g_inLandingCorridor = 0;
         } else {
             g_inLandingCorridor = 1;
-            if ((g_knots <= 1) && ((frameTick & 7) == 0) && g_mapTargets.targets[g_closestThreatIndex].flags & 0x500 && g_landingTimer != 0 && !(g_mapTargets.targets[g_closestThreatIndex].flags & 0x800)) {
+            if ((g_knots <= 1) && ((frameTick & 7) == 0) && g_mapTargets.targets[g_closestThreatIndex].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY) && g_landingTimer != 0 && !(g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_AIRSTRIP)) {
                 g_gearDownArmed = 1;
                 g_landingDoneFlag = 1;
                 if (g_landingTimer++ == 1) {
@@ -320,7 +320,7 @@ skip_target_section:
                     g_autoLandingActive = 0;
                     playVoiceCue(4);
                 }
-                if ((g_playerPlaneFlags & 0x6000) == 0x6000) {
+                if ((g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) == (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
                     if (g_landingTimer > g_frameRateScaling) {
                         finalizeMission(0);
                     }
@@ -341,7 +341,7 @@ skip_target_section:
             }
         }
     end_landing_check:
-        if ((g_landingDoneFlag == 0) && (g_missionStatus == 0) && g_playerPlaneFlags & 0x6000) {
+        if ((g_landingDoneFlag == 0) && (g_missionStatus == 0) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
             if (abs(g_playerMapX - g_mapTargets.targets[g_closestThreatIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets.targets[g_closestThreatIndex].mapY) < 0x10) {
                 g_setThrust = g_velocity = g_altitude = 0;
                 g_playerWorldX = (int32)g_mapTargets.targets[g_closestThreatIndex].mapX << 5;
@@ -397,7 +397,7 @@ skip_autopilot:
         }
     }
 
-    g_targetLeadAngle = (g_mapTargets.targets[g_closestThreatIndex].flags & 0x200 && g_nearestThreatRange < 0x500) ? (((g_northSouthSign << 8) / g_frameRateScaling) + g_targetLeadAngle) & 0xfff : 0;
+    g_targetLeadAngle = (g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER && g_nearestThreatRange < 0x500) ? (((g_northSouthSign << 8) / g_frameRateScaling) + g_targetLeadAngle) & 0xfff : 0;
 
     frameTick++;
     if (frameTick % g_frameRateScaling == 0) {
@@ -429,14 +429,14 @@ skip_autopilot:
         g_enemyAlertFlag = 0;
         for (i = 3; i < g_targetEntityCount; i++) {
             if (g_mapTargets.targets[i].alertLevel > 0xc0 &&
-                (g_mapTargets.targets[i].flags & 0x80) == 0) {
+                (g_mapTargets.targets[i].flags & TARGETF_DESTROYED) == 0) {
                 g_enemyAlertFlag++;
                 break;
             }
         }
         for (i = 0; i < g_groundUnitCount; i++) {
             if (g_simObjects[i].damage > 0xc0 &&
-                (g_simObjects[i].flags.b[0] & 2) != 0) {
+                (g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) != 0) {
                 g_enemyAlertFlag++;
                 break;
             }

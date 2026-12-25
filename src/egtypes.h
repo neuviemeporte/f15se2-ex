@@ -34,6 +34,15 @@
 #define OVL_HDR_FIRSTPTR 0x24
 #define UNIT_STATE_COUNT 100
 
+/* Bits in g_playerPlaneFlags. 0x10 and 0x200 have no name because nothing sets them:
+ * 0x10 halves how fast enemy aircraft radar locks on, 0x200 draws a small white cross
+ * in the HUD and is cleared every frame. */
+#define PLAYERF_GEAR_UP 0x01
+#define PLAYERF_BRAKES 0x08
+#define PLAYERF_TRAINING 0x1000       /* no damage, debug keys work */
+#define PLAYERF_SECONDARY_DONE 0x2000 /* must be PLAYERF_PRIMARY_DONE >> 1, see markTargetReached() */
+#define PLAYERF_PRIMARY_DONE 0x4000
+
 typedef enum {
     VIEW_COCKPIT = 0,
     VIEW_REAR = 0x41,

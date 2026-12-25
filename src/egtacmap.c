@@ -83,8 +83,8 @@ void renderHudFrame(int16 unused) {
             speedBarLen = clampRange((((g_cornerSpeed - g_knots) * 2) / 5) + 29, 0, 61);
             if (speedBarLen) drawViewportLine(72, 85 - speedBarLen, 72, 85);
             drawViewportLine(247, 56, 247, clampRange(-((g_climbRate >> 4) - 56), 20, 85));
-            if ((g_playerPlaneFlags & 1) == 0 && (frameTick & 1) != 0 && gameData->unk4 != 0 && g_climbRate < 0) {
-                climbMarkerY = (((g_mapTargets.targets[g_closestThreatIndex].flags & 0x200 ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
+            if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0 && (frameTick & 1) != 0 && gameData->unk4 != 0 && g_climbRate < 0) {
+                climbMarkerY = (((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
                 setDrawColor(0xf);
                 drawViewportLine(242, climbMarkerY - 2, 244, climbMarkerY);
                 drawViewportLine(242, climbMarkerY + 2, 244, climbMarkerY);
@@ -127,7 +127,7 @@ void renderHudFrame(int16 unused) {
             if ((int16)g_timeAccelMode > 1) {
                 drawStringBothPages("ACCEL", 150, 4, 0xf);
             }
-            if (g_playerPlaneFlags & 0x1000) {
+            if (g_playerPlaneFlags & PLAYERF_TRAINING) {
                 drawStringBothPages("TRAINING", 234, 16, 0xf);
             }
             if (g_autopilotAltitude != 0) {
@@ -229,17 +229,17 @@ void redrawTacMap(int16 centerX, int16 centerY) {
     savedPage = g_drawPage;
     g_drawPage = gfx_getDisplayPage();
     for (idx = 1; idx < g_mapTargetCount; idx++) {
-        if (g_mapTargets.targets[idx].active != 0 && !(g_mapTargets.targets[idx].flags & 0x80) &&
+        if (g_mapTargets.targets[idx].active != 0 && !(g_mapTargets.targets[idx].flags & TARGETF_DESTROYED) &&
             objectToScreen(g_mapTargets.targets[idx].mapX, g_mapTargets.targets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, 0xa4, 0, 4, 4, 0);
         }
-        if (((g_mapTargets.targets[idx].flags & 0x481) == 0x401 || (g_mapTargets.targets[idx].flags & 0x200)) &&
+        if (((g_mapTargets.targets[idx].flags & (TARGETF_AIRFIELD | TARGETF_DESTROYED | TARGETF_FRIENDLY)) == (TARGETF_AIRFIELD | TARGETF_FRIENDLY) || (g_mapTargets.targets[idx].flags & TARGETF_CARRIER)) &&
             objectToScreen(g_mapTargets.targets[idx].mapX, g_mapTargets.targets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, (uint8)gfxModeUnset != 0 ? 0xac : 0xb0, 0, 4, 4, 0);
         }
     }
     for (idx = 0; idx < 2; idx++) {
-        if (!(g_playerPlaneFlags & (0x4000 >> idx)) &&
+        if (!(g_playerPlaneFlags & (PLAYERF_PRIMARY_DONE >> idx)) &&
             objectToScreen(waypoints[idx + 1].mapX, waypoints[idx + 1].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, (uint8)gfxModeUnset != 0 ? 0xb4 : 0xa8, 0, 4, 4, 0);
         }

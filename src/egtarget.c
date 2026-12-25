@@ -104,7 +104,7 @@ void updateTargetLock(void) {
     for (idx = 1; idx < g_mapTargetCount; idx++) {
         computeMapTargetRange(idx);
         if (abs((int16)(g_ourHead + g_viewHeadingOffset - g_targetBearing)) < 0x1800 &&
-            idx + 0x80 != g_groundTargetLock && !(g_mapTargets.targets[idx].flags & 0x80)) {
+            idx + 0x80 != g_groundTargetLock && !(g_mapTargets.targets[idx].flags & TARGETF_DESTROYED)) {
             if (g_mapTargets.targets[idx].active != 0) {
                 g_targetRange -= 0x280;
             }
@@ -168,14 +168,14 @@ skip_aam:
 
     best = -1;
     for (idx = 0; idx < g_groundUnitCount; idx++) {
-        if (!(g_simObjects[idx].flags.b[0] & 2))
+        if (!(g_simObjects[idx].flags.b[0] & AIRCRAFTF_PRESENT))
             goto next2;
 
         if (computeSimObjectRange(idx) >= 4800 && g_directorMode == 0)
             goto next2;
 
         if (range > g_targetRange && lockedRange < g_targetRange && !(g_viewMode & 0x80) &&
-            !(g_simObjects[idx].flags.b[0] & 0x20) &&
+            !(g_simObjects[idx].flags.b[0] & AIRCRAFTF_SHOT_DOWN) &&
             g_simObjects[idx].speed != 0) {
             computeTargetBearing(g_simObjects[idx].posX, g_simObjects[idx].posY, 1);
             if (abs((int16)(g_ourHead + g_viewHeadingOffset - g_targetBearing)) < 0x2000) {
@@ -194,7 +194,7 @@ skip_aam:
         if (g_projDepth > -0x20) {
             if (g_simObjects[idx].alt < 999 && g_nightMode == 0) {
                 marker = 0;
-                if ((g_mapTargets.targets[g_closestThreatIndex].flags & 0x200) &&
+                if ((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) &&
                     abs(g_simObjects[idx].posX - g_mapTargets.targets[g_closestThreatIndex].mapX) < g_attackRangeX >> 5 &&
                     abs(g_simObjects[idx].posY - g_mapTargets.targets[g_closestThreatIndex].mapY) < g_attackRangeY >> 5) {
                     marker = 0x80;
@@ -268,7 +268,7 @@ skip_aam:
     if (g_viewMode == 0x8b) goto done;
     if (g_playerViewAlt == 0 && g_ejectState != 0) goto done;
 
-    drawWorldObject(((g_playerPlaneFlags & 1) == 0) + 6, (int32)g_playerWorldX,
+    drawWorldObject(((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0) + 6, (int32)g_playerWorldX,
                     0x01000000L - g_playerWorldY, g_playerViewAlt + 0x10, g_ourHead, g_ourPitch, g_ourRoll,
                     2 - depthShift);
 
@@ -324,7 +324,7 @@ void drawHudWorldOverlay(void) {
 
                     if (idx < g_bulletTrackCount) {
                         for (objIdx = 0; objIdx < g_groundUnitCount; objIdx++) {
-                            if ((g_simObjects[objIdx].flags.b[0] & 0x22) == 2) {
+                            if ((g_simObjects[objIdx].flags.b[0] & (AIRCRAFTF_PRESENT | AIRCRAFTF_SHOT_DOWN)) == AIRCRAFTF_PRESENT) {
 
                                 dist = (abs(bulletTracks[idx].alt -
                                             g_simObjects[objIdx].alt) >>
@@ -338,7 +338,7 @@ void drawHudWorldOverlay(void) {
                                 if (dist < gunRadius / (g_missionStatus + 1)) {
 
                                     hitFlag = 1;
-                                    g_simObjects[objIdx].flags.b[0] |= 0x10;
+                                    g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
                                     g_hitEffectTimer = 1;
 
                                     if (dist * 2 < gunRadius / (g_missionStatus + 1)) {
@@ -380,7 +380,7 @@ void drawHudWorldOverlay(void) {
                         bulletTracks[idx].posX = 0;
 
                         wpEntry = findWaypointEntry(g_hitMapX, g_hitMapY);
-                        if (wpEntry != -1 && !(g_mapTargets.targets[wpEntry].flags & 0x80)) {
+                        if (wpEntry != -1 && !(g_mapTargets.targets[wpEntry].flags & TARGETF_DESTROYED)) {
                             pointX = (int16)(g_nearestTileObj->x >> 5);
                             pointY = 0x8000 - (int16)(g_nearestTileObj->y >> 5);
 
@@ -527,7 +527,7 @@ void drawHudWorldOverlay(void) {
                     drawStringActivePage("Secondary Target", 236, 142, 0x0f);
                 } else if (!(frameTick & 1) &&
                            ((g_difficultyTier < 2 && (g_shapeTargetCategory[g_mapTargets.targets[wpIdx].nameIndex & 0x7f] & 0xc0) != 0) ||
-                            (g_mapTargets.targets[wpIdx].flags & 0x500) != 0 ||
+                            (g_mapTargets.targets[wpIdx].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0 ||
                             (g_mapCellFlags[((uint16)g_mapTargets.targets[wpIdx].mapX >> 11) +
                                             ((uint16)g_mapTargets.targets[wpIdx].mapY >> 11) * 16] &
                              1) != 0)) {

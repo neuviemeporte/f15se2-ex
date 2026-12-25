@@ -70,11 +70,11 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_L:
         if (g_playerViewAlt != g_groundAltitude) {
-            *(char *)&g_playerPlaneFlags ^= 1;
+            *(char *)&g_playerPlaneFlags ^= PLAYERF_GEAR_UP;
             g_gearDownArmed = 0;
             makeSound(32, 2);
         }
-        if (!(*(char *)&g_playerPlaneFlags & 1)) {
+        if (!(*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
             exitTimeAccel();
         }
         break;
@@ -131,8 +131,8 @@ void keyDispatch(uint16 scanCode) {
             setupDac();
         break;
     case SCAN_ALT_T:
-        g_playerPlaneFlags ^= 0x1000;
-        if (g_playerPlaneFlags & 0x1000) {
+        g_playerPlaneFlags ^= PLAYERF_TRAINING;
+        if (g_playerPlaneFlags & PLAYERF_TRAINING) {
             *(char FAR *)&commData->trainingFlag |= 1;
         }
         break;
@@ -254,7 +254,7 @@ void keyDispatch(uint16 scanCode) {
         break;
     }
 
-    if (g_playerPlaneFlags & 0x1000) {
+    if (g_playerPlaneFlags & PLAYERF_TRAINING) {
         switch (scanCode) {
         case 0x1300:
             initWeaponLoadout();
@@ -287,13 +287,13 @@ end_dispatch:
         g_fireCooldown = 4;
     }
 
-    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & 1)             ? 4
-                            : (g_knots < 250 || (*(char *)&frameTick & 1)) ? 2
-                                                                           : 10);
+    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP) ? 4
+                            : (g_knots < 250 || (*(char *)&frameTick & 1))   ? 2
+                                                                             : 10);
 
-    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & 8) ? 14
-                            : *(char *)&gfxModeUnset != 0      ? 3
-                                                               : 2);
+    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & PLAYERF_BRAKES) ? 14
+                            : *(char *)&gfxModeUnset != 0                   ? 3
+                                                                            : 2);
 }
 
 // ==== seg000:0xd9db ====

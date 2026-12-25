@@ -163,7 +163,7 @@ int16 computeLoftAngle() {
 
 // ==== seg000:0xc864 ====
 int16 getTargetSymbol(int16 wpIdx) {
-    if (g_mapTargets.targets[wpIdx].flags & 0x80) {
+    if (g_mapTargets.targets[wpIdx].flags & TARGETF_DESTROYED) {
         return (isTargetOverWater(wpIdx) ? (int16)(char)g_waterTargetId[0] : (int16)(char)g_landTargetId[0]) + 0x100;
     } else {
         return g_mapTargets.targets[wpIdx].nameIndex;

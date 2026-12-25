@@ -77,7 +77,7 @@ void stepFlightModel(void) {
                             : ((gameData->theater & 1) ? 0 : 0x8000); // Else, evaluate the second condition
         }
 
-        if (g_mapTargets.targets[g_targetSlots[0].viewIndex].flags & 0x200) {
+        if (g_mapTargets.targets[g_targetSlots[0].viewIndex].flags & TARGETF_CARRIER) {
             *((uint8 *)&g_ourHead + 1) += 4;
         }
 
@@ -107,17 +107,17 @@ void stepFlightModel(void) {
     case SCAN_EQUAL:
         g_setThrust = clampRange(g_setThrust + ((g_setThrust < 10) ? 5 : 10), 0, 100);
         UpdateThrottleState();
-        *((uint8 *)&g_playerPlaneFlags) &= 0xF7; // ~8
+        *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
         goto switch_break;
     case SCAN_A:
         g_setThrust = 0x90;
         UpdateThrottleState();
-        *((uint8 *)&g_playerPlaneFlags) &= 0xF7; // ~8
+        *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
         goto switch_break;
     case SCAN_SHIFT_EQUAL:
         g_setThrust = 100;
         UpdateThrottleState();
-        *((uint8 *)&g_playerPlaneFlags) &= 0xF7; // ~8
+        *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
         goto post_key_B_check;
     case SCAN_SHIFT_MINUS:
         g_setThrust = 0;
@@ -125,9 +125,9 @@ void stepFlightModel(void) {
         UpdateThrottleState();
         goto switch_break;
     case SCAN_B:
-        *((uint8 *)&g_playerPlaneFlags) ^= 8;
+        *((uint8 *)&g_playerPlaneFlags) ^= PLAYERF_BRAKES;
     post_key_B_check:
-        if (!(*((uint8 *)&g_playerPlaneFlags) & 8) && g_groundAltitude != 0 && g_setThrust == 100) {
+        if (!(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES) && g_groundAltitude != 0 && g_setThrust == 100) {
             g_velocity = 1350;
             makeSound(28, 2);
         }
@@ -201,15 +201,15 @@ switch_break:
         g_pitchInput = 0;
     }
 
-    if (g_knots > 350 && !(*((uint8 *)&g_playerPlaneFlags) & 1) && g_gearDownArmed != 0) {
+    if (g_knots > 350 && !(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_GEAR_UP) && g_gearDownArmed != 0) {
         g_gearDownArmed = 0;
-        *((uint8 *)&g_playerPlaneFlags) |= 1;
+        *((uint8 *)&g_playerPlaneFlags) |= PLAYERF_GEAR_UP;
         hudMessage("Landing gear raised");
         makeSound(32, 2);
     }
 
-    if (g_groundAltitude == g_playerViewAlt && g_setThrust == 0 && !(*((uint8 *)&g_playerPlaneFlags) & 8)) {
-        *((uint8 *)&g_playerPlaneFlags) |= 8;
+    if (g_groundAltitude == g_playerViewAlt && g_setThrust == 0 && !(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES)) {
+        *((uint8 *)&g_playerPlaneFlags) |= PLAYERF_BRAKES;
         hudMessage("Brakes on");
     }
 
@@ -236,11 +236,11 @@ switch_break:
             dx = g_mapTargets.targets[tgtIdx].mapX - g_playerMapX;
             dy = g_mapTargets.targets[tgtIdx].mapY - g_playerMapY;
 
-            if (!(g_mapTargets.targets[tgtIdx].flags & 0x200)) {
+            if (!(g_mapTargets.targets[tgtIdx].flags & TARGETF_CARRIER)) {
                 nsSign = -signOf(dy);
             }
 
-            dy += ((g_mapTargets.targets[tgtIdx].flags & 0x200) ? 30 : 0x40) * nsSign;
+            dy += ((g_mapTargets.targets[tgtIdx].flags & TARGETF_CARRIER) ? 30 : 0x40) * nsSign;
 
             headingErr = abs((int16)g_ourHead);
             if (nsSign == -1) {
@@ -254,7 +254,7 @@ switch_break:
                 exitTimeAccel();
             }
 
-            if (g_mapTargets.targets[tgtIdx].flags & 0x200) {
+            if (g_mapTargets.targets[tgtIdx].flags & TARGETF_CARRIER) {
                 tmpVal += 100;
             }
 
@@ -262,11 +262,11 @@ switch_break:
                 tmpVal = -20;
             }
 
-            dy = g_mapTargets.targets[tgtIdx].mapY + (((g_mapTargets.targets[tgtIdx].flags & 0x200) ? 28 : 56) * nsSign);
+            dy = g_mapTargets.targets[tgtIdx].mapY + (((g_mapTargets.targets[tgtIdx].flags & TARGETF_CARRIER) ? 28 : 56) * nsSign);
 
             dy += clampRange((abs(dx) * 4) + (headingErr / 16), 0, 0xC00) * nsSign;
 
-            *((uint8 *)&g_playerPlaneFlags) &= 0xF7;
+            *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
 
             if (headingErr > 0x4000) {
                 dx = g_mapTargets.targets[tgtIdx].mapX;
@@ -274,7 +274,7 @@ switch_break:
             } else {
                 dx = g_mapTargets.targets[tgtIdx].mapX + (nsSign * dx * 2);
                 if (g_setThrust * 80 < g_knots) {
-                    *((uint8 *)&g_playerPlaneFlags) |= 8;
+                    *((uint8 *)&g_playerPlaneFlags) |= PLAYERF_BRAKES;
                 }
             }
 
@@ -297,13 +297,13 @@ switch_break:
             g_pitchInput = clampRange(tmpVal - (g_ourPitch >> 7), -16, 16);
 
             if (g_knots < 350) {
-                *((uint8 *)&g_playerPlaneFlags) &= 0xFE;
+                *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_GEAR_UP;
             }
 
             if (g_groundAltitude == g_playerViewAlt) {
                 g_setThrust = 0;
                 g_rollInput = 0;
-                g_playerPlaneFlags |= 8;
+                g_playerPlaneFlags |= PLAYERF_BRAKES;
                 g_pitchInput = 0;
             }
         }
@@ -314,7 +314,7 @@ switch_break:
         turbulence = 0;
     }
 
-    if (!((g_playerPlaneFlags) & 1)) {
+    if (!(g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
         turbulence += clampRange((g_knots - 200) >> 5, 0, 32);
     }
 
@@ -323,7 +323,7 @@ switch_break:
         g_pitchInput += (randomRange(turbulence) - (turbulence >> 1)) >> 1;
     }
 
-    if ((g_playerPlaneFlags & 1) && g_pitchInput <= 0 && ((uint16)g_stallSpeed) < ((uint16)g_velocity) && gameData->unk4 < 2 && abs((int16)g_ourRoll) < 0x3000 && g_gunFiredFlag == 0) {
+    if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) && g_pitchInput <= 0 && ((uint16)g_stallSpeed) < ((uint16)g_velocity) && gameData->unk4 < 2 && abs((int16)g_ourRoll) < 0x3000 && g_gunFiredFlag == 0) {
         tmpVal = ((((g_rollPitchTrim) - (g_ourPitch)) >> 2) - g_playerViewAlt + 300) >> 2;
         if (tmpVal > 0) {
             g_pitchInput = clampRange(tmpVal, 0, 32);
@@ -438,7 +438,7 @@ switch_break:
     g_cornerSpeed = ((int32)isqrt(g_gees * 4) * (int32)g_cornerSpeed) >> 3;
     g_cornerSpeed = abs(g_cornerSpeed);
 
-    if (!(*((uint8 *)&g_playerPlaneFlags) & 1)) {
+    if (!(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_GEAR_UP)) {
         speedCalc -= speedCalc >> 3;
     }
 
@@ -452,7 +452,7 @@ switch_break:
 
     g_rollPitchTrim = cosMul(g_ourRoll, g_liftForce - 0x300);
 
-    if (*((uint8 *)&g_playerPlaneFlags) & 8) {
+    if (*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES) {
         if (g_groundAltitude == g_playerViewAlt) {
             g_velocity -= (-((gameData->unk4 * 8) - 32) * 27) / g_frameRateScaling;
             if (g_groundAltitude != 0 && (uint16)g_velocity < 0x1B0) {
@@ -573,9 +573,9 @@ switch_break:
             makeSound(12, 2);
             // temp_bx = g_closestThreatIndex << 4;
 
-            if (((((g_mapTargets.targets[g_closestThreatIndex].flags & 0x200) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_missionStatus) / 2))) ||
+            if (((((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_missionStatus) / 2))) ||
                 ((gameData->unk4 != 0 &&
-                  (((g_playerPlaneFlags & 1) != 0) ||
+                  (((g_playerPlaneFlags & PLAYERF_GEAR_UP) != 0) ||
                    (((int16)abs(g_ourRoll)) > (int16)((0x30 / (g_missionStatus + 1)) << 8)))))) {
                 makeSound(0, 2);
                 waitFrameSync(60);
@@ -842,7 +842,7 @@ void renderFrame() {
         } else {
             g_viewTargetX = (uint32)g_mapTargets.targets[g_viewTargetObj & 0x3f].mapX << 5;
             g_viewTargetY = (uint32)g_mapTargets.targets[g_viewTargetObj & 0x3f].mapY << 5;
-            g_viewTargetAlt = g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & 0x200 ? 200 : 50;
+            g_viewTargetAlt = g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & TARGETF_CARRIER ? 200 : 50;
             camDist = 7;
             if (g_autopilotEngaged != 0 && g_directorEventDeadline == -1) camDist = 6;
         }
@@ -864,7 +864,7 @@ void renderFrame() {
                 g_camEyeX = sinMul(g_viewHeading, camOffset) + g_viewTargetX;
                 g_camEyeY = cosMul(g_viewHeading, camOffset) - g_viewTargetY + 0x100000;
                 g_camEyeZ = (4 << camDist) - sinMul(g_viewPitch, 0x18 << camDist) + g_viewTargetAlt;
-                if (g_viewTargetObj & 0x40 && g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & 0x200 && g_camEyeZ < 132) {
+                if (g_viewTargetObj & 0x40 && g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & TARGETF_CARRIER && g_camEyeZ < 132) {
                     g_camEyeZ = 132;
                 }
                 g_viewHeading += 0x8000;

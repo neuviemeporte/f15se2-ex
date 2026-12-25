@@ -50,7 +50,7 @@ void fireAirThreat(int16 objIdx) {
 
         if (g_simObjects[objIdx].damage > 0xc0) {
             g_enemyAlertFlag++;
-            g_simObjects[objIdx].flags.b[1] |= 0x40;
+            g_simObjects[objIdx].flags.b[1] |= AIRCRAFTF_DETECTED_PLAYER >> 8;
             updateThreatAlert();
 
             slot = objIdx % (g_missionStatus + 1);
@@ -96,7 +96,7 @@ void fireAirThreat(int16 objIdx) {
                                 scheduleEventCheck(objIdx + 0x20, 2);
 
                                 if (randomRange(4) == 0) {
-                                    g_simObjects[objIdx].flags.b[0] |= 4;
+                                    g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_RETURNING;
                                 }
                             }
                         }
@@ -104,9 +104,9 @@ void fireAirThreat(int16 objIdx) {
                 }
             }
         }
-        g_simObjects[objIdx].flags.b[0] |= 8;
+        g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_TRACKING;
     } else {
-        g_simObjects[objIdx].flags.b[0] &= 0xf7;
+        g_simObjects[objIdx].flags.b[0] &= ~AIRCRAFTF_TRACKING;
         g_simObjects[objIdx].damage -= 0x20;
     }
 
@@ -120,7 +120,7 @@ void spawnEnemyAircraft(int16 slot, int16 objType) {
 
     spec = g_simObjects[slot].spec;
     g_simObjects[slot].heading.w = (g_northSouthSign == 1) ? 0 : (int16)0x8000;
-    if (g_mapTargets.targets[objType].flags & 0x200) {
+    if (g_mapTargets.targets[objType].flags & TARGETF_CARRIER) {
         g_simObjects[slot].posX = g_northSouthSign * 3 + g_mapTargets.targets[objType].mapX;
         g_simObjects[slot].posY = g_mapTargets.targets[objType].mapY - g_northSouthSign * 12;
         g_simObjects[slot].alt = 140;
@@ -136,12 +136,12 @@ void spawnEnemyAircraft(int16 slot, int16 objType) {
     g_simObjects[slot].worldY = (int32)(uint16)g_simObjects[slot].posY << 5;
     g_simObjects[slot].pitch = 0;
     g_simObjects[slot].bank.w = 0;
-    g_simObjects[slot].flags.w |= 0x403;
+    g_simObjects[slot].flags.w |= AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_TAKEOFF;
     g_simObjects[slot].objType = objType;
     g_simObjects[slot].timer = (int16)(((int32)aircraftTypes[spec].range << 11) * (int32)g_frameRateScaling / (int32)aircraftTypes[spec].maxSpeed);
     g_simObjects[slot].terrainColor = readMapPixelColor(g_mapTargets.targets[objType].mapX, g_mapTargets.targets[objType].mapY);
     if (g_padlockAircraft == -1) {
-        g_simObjects[slot].flags.b[1] &= 0xfe;
+        g_simObjects[slot].flags.b[1] &= ~(AIRCRAFTF_ESCORT >> 8);
     }
     placeString(objType);
     strcat(strBuf, " - ");
@@ -206,10 +206,10 @@ void updateThreatTargeting(void) {
 
                 if (best > 0x200) {
                     if (g_projectiles[slot].targetRef > 2 &&
-                        !(g_mapTargets.targets[g_projectiles[slot].targetRef].flags & 0x10))
+                        !(g_mapTargets.targets[g_projectiles[slot].targetRef].flags & TARGETF_TRACKING))
                         locked = 0;
                     if (g_projectiles[slot].targetRef <= 0 &&
-                        !(g_simObjects[-g_projectiles[slot].targetRef].flags.b[0] & 8))
+                        !(g_simObjects[-g_projectiles[slot].targetRef].flags.b[0] & AIRCRAFTF_TRACKING))
                         locked = 0;
                 }
                 if (g_projectiles[slot].speed < (sams[spec].maxSpeed >> 6) && (frameTick & 1))
@@ -218,7 +218,7 @@ void updateThreatTargeting(void) {
                 best = 0x7fff;
                 if (mode == 7) {
                     for (scan = 0; scan < g_groundUnitCount; scan++) {
-                        if ((g_simObjects[scan].flags.b[0] & 2) &&
+                        if ((g_simObjects[scan].flags.b[0] & AIRCRAFTF_PRESENT) &&
                             g_simObjects[scan].speed != 0) {
                             acq = samCanAcquireTarget(slot, g_simObjects[scan].posX,
                                                       g_simObjects[scan].posY,
@@ -230,7 +230,7 @@ void updateThreatTargeting(void) {
                                 alt0 = g_simObjects[scan].alt;
                                 locked = 1;
                                 if (best < 0x180) {
-                                    g_simObjects[scan].flags.b[0] |= 0x10;
+                                    g_simObjects[scan].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
                                     scheduleEventCheck(scan + 0x20, 1);
                                 }
                             }
@@ -245,8 +245,8 @@ void updateThreatTargeting(void) {
                     if (g_projectiles[slot].targetLock == -1) {
                         for (scan = 0; scan < g_mapTargetCount; scan++) {
                             if ((mode != 4 || g_mapTargets.targets[scan].active != 0) &&
-                                (((mode == 5 || mode == 6) && (g_mapTargets.targets[scan].flags & 8)) ||
-                                 (mode != 5 && !(g_mapTargets.targets[scan].flags & 8))) &&
+                                (((mode == 5 || mode == 6) && (g_mapTargets.targets[scan].flags & TARGETF_BOAT)) ||
+                                 (mode != 5 && !(g_mapTargets.targets[scan].flags & TARGETF_BOAT))) &&
                                 (acq = samCanAcquireTarget(slot, g_mapTargets.targets[scan].mapX,
                                                            g_mapTargets.targets[scan].mapY, 0, mode),
                                  g_acqRange < best && acq != 0)) {
@@ -366,7 +366,7 @@ void updateThreatTargeting(void) {
                         g_hitAlt = 0;
                     } else {
                         wp = findWaypointEntry(g_hitMapX, g_hitMapY);
-                        if (wp == -1 || (g_mapTargets.targets[wp].flags & 0x80))
+                        if (wp == -1 || (g_mapTargets.targets[wp].flags & TARGETF_DESTROYED))
                             goto msg_done;
                         wpX = (int16)(g_nearestTileObj->x >> 5);
                         wpY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
@@ -409,7 +409,7 @@ void updateThreatTargeting(void) {
                         g_particles[ring].posX = g_hitMapX;
                         g_particles[ring].posY = g_hitMapY;
                         g_particles[ring].alt = g_hitAlt;
-                        if (!(g_playerPlaneFlags & 0x1000))
+                        if (!(g_playerPlaneFlags & PLAYERF_TRAINING))
                             appendMapEvent(5, spec);
                     }
                 } else {
@@ -500,7 +500,7 @@ int16 samCanAcquireTarget(int16 slot, int16 targetX, int16 targetY, int16 target
 void destroyAircraft(int16 objIdx) {
     int16 eventType;
 
-    if (!(g_simObjects[objIdx].flags.b[0] & 0x20)) {
+    if (!(g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_SHOT_DOWN)) {
         aircraftTypes[g_simObjects[objIdx].spec].killCount += 1;
         if (g_simObjects[objIdx].flags.w & 0x800) {
             g_enemyAirRemaining--;
@@ -508,16 +508,16 @@ void destroyAircraft(int16 objIdx) {
         if (objIdx == g_padlockAircraft) {
             g_padlockAircraft = -1;
         }
-        g_simObjects[objIdx].flags.b[0] |= 0x20;
+        g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_SHOT_DOWN;
         g_smokeSourceIdx = -1;
         g_wreckX = g_simObjects[objIdx].posX;
         g_wreckY = g_simObjects[objIdx].posY;
         g_wreckAlt = g_simObjects[objIdx].alt;
         g_wreckFallVel = 0x80;
         eventType = 3;
-        appendMapEvent(eventType, (g_simObjects[objIdx].flags.w & 0x4000 ? 0x80 : 0) + g_simObjects[objIdx].spec);
+        appendMapEvent(eventType, (g_simObjects[objIdx].flags.w & AIRCRAFTF_DETECTED_PLAYER ? 0x80 : 0) + g_simObjects[objIdx].spec);
         if (g_simObjects[objIdx].speed != 0) goto done;
-        g_simObjects[objIdx].flags.w &= 0x1c1;
+        g_simObjects[objIdx].flags.w &= AIRCRAFTF_PERSISTENT;
     done:;
     }
     strcpy(strBuf, aircraftTypes[g_simObjects[objIdx].spec].name);
@@ -532,7 +532,7 @@ void destroyGroundTarget(int16 targetIdx) {
 
     placeString(targetIdx);
     eventType = 1;
-    if ((g_mapTargets.targets[targetIdx].flags & 0x80) == 0) {
+    if ((g_mapTargets.targets[targetIdx].flags & TARGETF_DESTROYED) == 0) {
         if (g_mapTargets.targets[targetIdx].flags & 0x1000) {
             g_enemyGroundRemaining--;
         }
@@ -545,7 +545,7 @@ void destroyGroundTarget(int16 targetIdx) {
             if (g_mapTargets.targets[targetIdx].active == 0) {
                 eventType = 12;
             }
-            *((uint8 *)&g_mapTargets.targets[targetIdx].flags) |= 0x80;
+            *((uint8 *)&g_mapTargets.targets[targetIdx].flags) |= TARGETF_DESTROYED;
             g_mapTargets.targets[targetIdx].active = 0;
             for (slot = 0; slot < 2; slot++) {
                 if (g_targetSlots[slot].targetIndex == targetIdx) {
@@ -591,7 +591,7 @@ void destroyGroundTarget(int16 targetIdx) {
 
 // ==== seg000:0x89aa ====
 int16 markTargetReached(int16 targetIdx) {
-    if (g_playerPlaneFlags & (0x4000 >> targetIdx)) {
+    if (g_playerPlaneFlags & (PLAYERF_PRIMARY_DONE >> targetIdx)) {
         return 0;
     }
     if (g_targetSlots[targetIdx].state == 4 || g_targetSlots[targetIdx].state == 3) {
@@ -600,13 +600,13 @@ int16 markTargetReached(int16 targetIdx) {
     if (targetIdx != 0) {
         strcpy(strBuf, "Second. target");
         waypointIndex = 1;
-        g_playerPlaneFlags |= 0x2000;
+        g_playerPlaneFlags |= PLAYERF_SECONDARY_DONE;
     } else {
         strcpy(strBuf, "Primary target");
         waypointIndex = 2;
-        g_playerPlaneFlags |= 0x4000;
+        g_playerPlaneFlags |= PLAYERF_PRIMARY_DONE;
     }
-    if ((g_playerPlaneFlags & 0x6000) == 0x6000) {
+    if ((g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) == (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
         waypointIndex = 3;
     }
     return 1;
@@ -615,7 +615,7 @@ int16 markTargetReached(int16 targetIdx) {
 extern int16 randomRange(int16);
 void bombTarget(void) {
     int16 hit;
-    if (!(g_playerPlaneFlags & 0x1000) && g_autopilotEngaged != -1) {
+    if (!(g_playerPlaneFlags & PLAYERF_TRAINING) && g_autopilotEngaged != -1) {
         hit = 0;
         goto check;
         do {
@@ -707,7 +707,7 @@ void fireMissile() {
         g_projectiles[slot].targetLock = g_groundTargetLock;
     }
 
-    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == 5 && (g_mapTargets.targets[g_groundTargetLock].flags & 8)) {
+    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == 5 && (g_mapTargets.targets[g_groundTargetLock].flags & TARGETF_BOAT)) {
         g_projectiles[slot].targetLock = g_groundTargetLock;
     }
 
