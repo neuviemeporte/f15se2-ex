@@ -186,13 +186,17 @@ $(START_NOASM): $(NOASM_OBJ)
 # f15.exe NO_ASM build (virtual gfx overlay — no Mgraphic.exe required)
 #
 F15_NOASM := $(NOASMDIR)/f15.exe
-NOASM_F15_SRC := f15.c dosfunc.c biosfunc.c log.c overlay.c f15util.c gfx_impl.c
+NOASM_F15_SRC := f15.c dosfunc.c biosfunc.c log.c overlay.c f15util.c gfx_impl.c gfx_blit.c
 NOASM_F15_COBJ := $(call cobj,$(NOASMDIR),$(NOASM_F15_SRC))
 # regshim.asm: register-call ABI glue for the register-passed gfx slots
 NOASM_F15_OBJ := $(NOASM_F15_COBJ) $(NOASMDIR)/regshim.obj
 # Not byte-matched against an original (no verify target), so build for
 # maximum optimization. /Ox = max opt favoring speed (implies /Gs).
 $(NOASM_F15_COBJ): MSC_CFLAGS := /Ox /Id:\f15-se2 /DNO_ASM /DBUGFIX /DDEBUG
+# The pixel loops use the memset/memcpy intrinsics on far pointers, which takes the
+# compact model (/AC). Its code is near, so it links with the small model; /Zl drops
+# the record that would pull in the compact model's own library.
+$(NOASMDIR)/gfx_blit.obj: MSC_CFLAGS := /Ox /AC /Zl /Id:\f15-se2 /DNO_ASM /DBUGFIX
 $(F15_NOASM): | $(NOASMDIR)
 $(F15_NOASM): $(NOASM_F15_OBJ)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(NOASM_F15_OBJ) -o $@ -f "$(LINKFLAGS)"
@@ -216,7 +220,7 @@ EGAME_NOASM := $(NOASMDIR)/egame.exe
 # Source set mirrors CMakeLists.txt's EGAME_SOURCES: the full eg*.c list plus
 # egstubs.c (C stand-ins for the not-yet-migrated asm helpers) and the gfx
 # trampolines (slottram.c/ovlpatch.c).
-EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egfileio.c egpic.c egdata.c egfarbuf.c eg3dmath.c eghudm.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
+EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egfileio.c egpic.c egdata.c egfarbuf.c eg3dmath.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
 # Shared gfx-slot / timer / misc / pic / overlay basics, the same C
 # implementations noasm-start and noasm-end use. egame keeps its own egfileio.c
 # file layer and egtacmap.c string helpers, so it omits the shared
@@ -232,23 +236,19 @@ $(EGAME_NOASM_COBJ): MSC_CFLAGS := /Gs /Os /Id:\f15-se2 /DNO_ASM /DBUGFIX
 # timer.c stays at /Gs: MSC's size/speed optimiser hoists its timer-polled
 # busy-waits (its `volatile` is non-functional in 5.1), breaking frame pacing.
 $(NOASMDIR)/timer.obj: MSC_CFLAGS := /Gs /Id:\f15-se2 /DNO_ASM /DBUGFIX
-# eghudr.c is the C analogue of the hand-written egseg2.asm; like seg002 it is
-# large enough that it must live in its own code segment so it does not push the
-# shared _TEXT past 64K. /NT names that segment; its far entry points
-# (drawInstrumentGaugesFar / setupInstrumentLayoutFar / drawClipLineGlobal)
-# and the eghudm.c far helpers keep every cross-segment call far.
-$(NOASMDIR)/eghudr.obj: MSC_CFLAGS := /Gs /Ot /Id:\f15-se2 /DNO_ASM /DBUGFIX /NT EGHUD_TEXT
-# eg3drast.c is the C 2D rasterizer / model decoder (the egseg1.asm analogue).
-# Like eghudr.c it is too large for the shared _TEXT, so it gets its own far
-# code segment; its far entry points are far-called and it does its 32-bit math
-# inline (no near call to the _TEXT long-runtime helpers from this segment).
-$(NOASMDIR)/eg3drast.obj: MSC_CFLAGS := /Gs /Ot /Id:\f15-se2 /DNO_ASM /DBUGFIX /NT EG3D_TEXT
+# The HUD and the 3D renderer are too large for the shared _TEXT, so they each get
+# their own code segment (/NT). MSC emits near calls to its `long` math helpers in
+# the small model, which can't leave the segment; the medium model (/AM) makes them
+# far calls, to the copies in mlibcr.lib. /Zl drops the default library record, which
+# would name the medium model's combined library.
+$(NOASMDIR)/eghudr.obj: MSC_CFLAGS := /Gs /Ot /AM /Zl /Id:\f15-se2 /DNO_ASM /DBUGFIX /NT EGHUD_TEXT
+$(NOASMDIR)/eg3drast.obj: MSC_CFLAGS := /Gs /Ot /AM /Zl /Id:\f15-se2 /DNO_ASM /DBUGFIX /NT EG3D_TEXT
 # egtick.c (per-tick timer hook) lives in its own far segment: shared _TEXT is
 # full and the hook is reached via a far function pointer (segment irrelevant).
 $(NOASMDIR)/egtick.obj: MSC_CFLAGS := /Gs /Os /Id:\f15-se2 /DNO_ASM /DBUGFIX /NT EGTICK_TEXT
 $(EGAME_NOASM): | $(NOASMDIR)
 $(EGAME_NOASM): $(EGAME_NOASM_OBJ)
-	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(EGAME_NOASM_OBJ) -o $@ -f "$(LINKFLAGS)" -l "slibce.lib"
+	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(EGAME_NOASM_OBJ) -o $@ -f "$(LINKFLAGS)" -l "slibce.lib mlibcr.lib"
 
 #
 # egame.exe reconstruction

@@ -24,6 +24,7 @@ PUBLIC _gfx_setPage1
 PUBLIC _gfx_setCurPageSeg
 PUBLIC _gfx_getCurPageSeg
 PUBLIC _gfx_setDrawColor
+PUBLIC _gfx_setBlitOffsetReg
 PUBLIC _gfx_dirtyRect2
 PUBLIC _gfx_drawLine
 PUBLIC _gfx_blitCore
@@ -43,6 +44,7 @@ EXTRN _gfx_setPage1_impl:NEAR
 EXTRN _gfx_setCurPageSeg_impl:NEAR
 EXTRN _gfx_getCurPageSeg_impl:NEAR
 EXTRN _gfx_setFillColor_impl:NEAR
+EXTRN _gfx_setBlitOffset:FAR
 EXTRN _gfx_dirtyRectFill_impl:NEAR
 EXTRN _gfx_drawLine_impl:NEAR
 EXTRN _gfx_blitCore_impl:NEAR
@@ -147,17 +149,35 @@ _gfx_setCurPageSeg proc far
     retf
 _gfx_setCurPageSeg endp
 
-; Slot 0x20 — AH = fill colour; store it for the next clear/fill. Preserve ES.
+; Slot 0x20 — AH = fill colour; store it for the next clear/fill. Preserves
+; everything but AX: clearRect needs ES, and loc_1828 in egseg1.asm keeps the edge
+; it is about to draw in BX.
 _gfx_setDrawColor proc far
-    push es                         ; preserve caller's ES (clearRect's stosw seg)
+    push bx
+    push cx
+    push dx
+    push es
     mov al, ah                      ; arg: colour (AH -> low byte)
     xor ah, ah
     push ax
     call _gfx_setFillColor_impl
     add sp, 2
     pop es
+    pop dx
+    pop cx
+    pop bx
     retf
 _gfx_setDrawColor endp
+
+; Slot 0x1b — AX = offset of the window that lines and spans are relative to.
+_gfx_setBlitOffsetReg proc far
+    push es
+    push ax                         ; arg: offset
+    call far ptr _gfx_setBlitOffset
+    add sp, 2
+    pop es
+    retf
+_gfx_setBlitOffsetReg endp
 
 ; Slot 0x25/0x28 — BX = &dirtyMinBuf (caller DS near), AX = yMin, CX = yMax.
 ; cdecl args right-to-left: yMax, yMin, minBufOff.

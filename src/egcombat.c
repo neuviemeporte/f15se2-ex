@@ -68,11 +68,11 @@ void fireAirThreat(int16 objIdx) {
                             if (idx != 0) {
 
                                 /* launch missile into slot j */
-                                idx = idx;
+                                idx = idx; /* needed to match */
                                 g_projectiles[slot].mapX = g_simObjects[objIdx].posX;
                                 g_projectiles[slot].mapY = g_simObjects[objIdx].posY;
-                                slot = slot;
-                                objIdx = objIdx;
+                                slot = slot;     /* needed to match */
+                                objIdx = objIdx; /* needed to match */
                                 g_projectiles[slot].alt = g_simObjects[objIdx].alt - 25;
                                 g_projectiles[slot].speed = sams[idx].maxSpeed >> 6;
                                 g_projectiles[slot].heading = g_simObjects[objIdx].heading.w;
@@ -82,10 +82,10 @@ void fireAirThreat(int16 objIdx) {
                                 g_projectiles[slot].ttl = (int16)((((int32)sams[idx].lockRange << 3) * (int32)g_frameRateScaling) / (int32)g_projectiles[slot].speed);
 
                                 g_projectiles[slot].specIdx = idx;
-                                slot = slot;
+                                slot = slot; /* needed to match */
                                 g_projectiles[slot].targetRef = -objIdx;
 
-                                idx = idx;
+                                idx = idx; /* needed to match */
                                 strcpy(strBuf, sams[idx].name);
                                 strcat(strBuf, " fired by ");
                                 strcat(strBuf, aircraftTypes[g_threatSpec].name);
@@ -176,7 +176,7 @@ void updateThreatTargeting(void) {
             mode = sams[spec].weaponClass;
 
             if (slot < 8) {
-                slot = slot;
+                slot = slot; /* needed to match */
 #ifdef BUGFIX
                 plotMapObject(g_projectiles[slot].mapX, g_projectiles[slot].mapY, g_projectiles[slot].targetLock, 0);
 #else
@@ -392,7 +392,7 @@ void updateThreatTargeting(void) {
                     (uint16)((g_projectiles[slot].speed << 4) / g_frameRateScaling) &&
                 locked != 0) {
                 g_hitMapX = g_projectiles[slot].mapX;
-                slot = slot;
+                slot = slot; /* needed to match */
                 g_hitMapY = g_projectiles[slot].mapY;
                 g_hitAlt = g_projectiles[slot].alt;
                 g_hitEffectTimer = 8;
@@ -420,8 +420,8 @@ void updateThreatTargeting(void) {
                             g_simObjects[bestIdx].posX;
                         g_particles[ring].posY = g_hitMapY =
                             g_simObjects[bestIdx].posY;
-                        bestIdx = bestIdx;
-                        ring = ring;
+                        bestIdx = bestIdx; /* needed to match */
+                        ring = ring;       /* needed to match */
                         g_particles[ring].alt = g_hitAlt =
                             g_simObjects[bestIdx].alt;
                     } else {
@@ -680,14 +680,14 @@ void fireMissile() {
     g_projectiles[slot].mapY = g_playerMapY;
     g_projectiles[slot].alt = g_playerViewAlt - 20;
     g_projectiles[slot].speed = (uint16)g_velocity >> 11;
-    slot = slot;
+    slot = slot; /* needed to match */
     g_projectiles[slot].heading = g_ourHead;
     g_projectiles[slot].pitch = g_ourPitch;
     g_projectiles[slot].bank = g_ourRoll;
 
     g_projectiles[slot].ttl = (int16)(((int32)sams[spec].lockRange << (6 - (sams[spec].weaponClass == WCLASS_AIR_TO_GROUND ? 3 : 2))) * (int32)g_frameRateScaling / (int32)((sams[spec].maxSpeed >> 6) + 1)) + 6;
 
-    slot = slot;
+    slot = slot; /* needed to match */
     if (g_projectiles[slot].ttl <= 6) {
         g_projectiles[slot].ttl = 999;
     }

@@ -338,7 +338,7 @@ IRQ_CBREAK	 = 1Bh
 ; enum Game, mappedto_5
 GAMEDATA_THEATER  = 38h
 GAMEDATA_DIFFICULTY  = 3Eh
-GAMEDATA_UNK4	 = 40h
+GAMEDATA_FLIGHT_REALISM	 = 40h
 
 ; ---------------------------------------------------------------------------
 

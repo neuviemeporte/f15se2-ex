@@ -27,7 +27,7 @@ struct GameComm {
     int16 continueFlag; /* in end.exe: bailoutSurvived (0=survived) */
     int16 setup2;
     int16 restartFlag;
-    int16 unk4;        /* nonzero enables crash exit in egame (set from theater table in start.exe) */
+    int16 unk4;        /* not used by start, egame or end */
     int16 gfxModeChar; /* setup writes the gfx driver letter; start/end use it as trainingFlag (nonzero if training mission) */
     int16 setupDetail;
     int16 bombDamage;     /* egame writes mission bomb-damage result here for the debrief */
@@ -101,7 +101,10 @@ struct Game {
     int16 isCampaignMission;
     uint16 missionReady;
     int16 difficulty;
-    uint16 unk4; // checked in egame
+    /* egame always sets this to 1, so its code for 0 and 2 never runs.
+     * 0: no turbulence, and most crashes into the ground or on landing are not fatal.
+     * 2: stalls drop the nose faster, brakes are weaker, no automatic pull-up near the ground. */
+    uint16 flightRealism;
     int16 rand;
     int16 hallOfFameEligible; // desk job?
     uint8 pad4[8];
@@ -121,7 +124,7 @@ STATIC_ASSERT(sizeof(struct Game) == 80);
 #define GAME_IS_CAMPAIGN_MISSION_OFFSET 0x3a
 #define GAME_MISSION_READY_OFFSET 0x3c
 #define GAME_START_DIFFICULTY 0x3e
-#define GAME_UNK4_OFFSET 0x40
+#define GAME_FLIGHT_REALISM_OFFSET 0x40
 #define GAME_RAND_OFFSET 0x42
 #define GAME_RAND_OFFSET 0x42
 #define GAME_HOF_ELIGIBLE_OFFSET 0x44

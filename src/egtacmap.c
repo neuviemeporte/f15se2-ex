@@ -83,8 +83,8 @@ void renderHudFrame(int16 unused) {
             speedBarLen = clampRange((((g_cornerSpeed - g_knots) * 2) / 5) + 29, 0, 61);
             if (speedBarLen) drawViewportLine(72, 85 - speedBarLen, 72, 85);
             drawViewportLine(247, 56, 247, clampRange(-((g_climbRate >> 4) - 56), 20, 85));
-            if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0 && (frameTick & 1) != 0 && gameData->unk4 != 0 && g_climbRate < 0) {
-                climbMarkerY = (((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
+            if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0 && (frameTick & 1) != 0 && gameData->flightRealism != 0 && g_climbRate < 0) {
+                climbMarkerY = (((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER ? 0x100 : 0x80) / gameData->flightRealism) >> 4) + 56;
                 setDrawColor(0xf);
                 drawViewportLine(242, climbMarkerY - 2, 244, climbMarkerY);
                 drawViewportLine(242, climbMarkerY + 2, 244, climbMarkerY);
@@ -444,7 +444,7 @@ void drawScreenLineOnePage(int16 x1, int16 y1, int16 x2, int16 y2) {
 // ==== seg000:0x9db0 ====
 void drawHudViewLine(int16 x1, int16 y1, int16 x2, int16 y2) {
     if (g_halfScaleRender != 0) {
-        if (gameData->unk4 < 2) {
+        if (gameData->flightRealism < 2) {
             drawViewportLine(x1, y1, x2, y2);
         } else {
             drawClippedLineRegion(x1, y1, x2, y2, 104, 216, 62, 96, 0);

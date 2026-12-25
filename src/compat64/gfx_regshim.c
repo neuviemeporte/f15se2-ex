@@ -23,6 +23,7 @@
 
 #include "inttype.h"
 #include "pointers.h"
+#include "struct.h"
 #include "slot.h"
 
 #if !defined(MSDOS)
@@ -40,7 +41,7 @@ extern void gfx_setFillColor_impl(uint16 color);
 extern void gfx_dirtyRectFill_impl(uint16 minBufOff, uint16 yMin, uint16 yMax);
 extern void gfx_drawLine_impl(uint16 ux1, uint16 uy1, uint16 ux2, uint16 uy2);
 extern void gfx_drawStringClipped_impl(int16 *params, const char *string, int16 mode);
-extern void gfx_blitCore_impl(int16 *blk);
+extern void gfx_blitCore_impl(struct SpriteParams *sprite);
 extern void gfx_complexRender_impl(int16 bxArg, int16 dxArg, int16 cxArg, int16 siArg);
 
 void FAR CDECL gfx_clearPage(void) { gfx_clearPage_impl(0); }
@@ -52,6 +53,7 @@ void FAR CDECL gfx_copyRow(void) { gfx_copyRow_impl(0); }
 void FAR CDECL gfx_setPage1(void) { gfx_setPage1_impl(0); }
 int16 FAR CDECL gfx_getCurPageSeg(void) { return gfx_getCurPageSeg_impl(); }
 void FAR CDECL gfx_setDrawColor(void) { gfx_setFillColor_impl(0); }
+void FAR CDECL gfx_setBlitOffsetReg(void) { gfx_setBlitOffset(0); }
 void FAR CDECL gfx_dirtyRect2(void) { gfx_dirtyRectFill_impl(0, 0, 0); }
 /* gfx_drawLine is declared with 4 explicit params in slot.h (register-called in
  * DOS); provide the definition here so fillSlotTable can take its address. */

@@ -308,7 +308,7 @@ switch_break:
             }
         }
     }
-    if (gameData->unk4 != 0) {
+    if (gameData->flightRealism != 0) {
         turbulence = ((int32)g_knots * (1000 - g_playerViewAlt)) >> 15;
     } else {
         turbulence = 0;
@@ -323,7 +323,7 @@ switch_break:
         g_pitchInput += (randomRange(turbulence) - (turbulence >> 1)) >> 1;
     }
 
-    if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) && g_pitchInput <= 0 && ((uint16)g_stallSpeed) < ((uint16)g_velocity) && gameData->unk4 < 2 && abs((int16)g_ourRoll) < 0x3000 && g_gunFiredFlag == 0) {
+    if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) && g_pitchInput <= 0 && ((uint16)g_stallSpeed) < ((uint16)g_velocity) && gameData->flightRealism < 2 && abs((int16)g_ourRoll) < 0x3000 && g_gunFiredFlag == 0) {
         tmpVal = ((((g_rollPitchTrim) - (g_ourPitch)) >> 2) - g_playerViewAlt + 300) >> 2;
         if (tmpVal > 0) {
             g_pitchInput = clampRange(tmpVal, 0, 32);
@@ -454,7 +454,7 @@ switch_break:
 
     if (*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES) {
         if (g_groundAltitude == g_playerViewAlt) {
-            g_velocity -= (-((gameData->unk4 * 8) - 32) * 27) / g_frameRateScaling;
+            g_velocity -= (-((gameData->flightRealism * 8) - 32) * 27) / g_frameRateScaling;
             if (g_groundAltitude != 0 && (uint16)g_velocity < 0x1B0) {
                 g_velocity = 0;
             }
@@ -516,7 +516,7 @@ switch_break:
     computeAttitudeAngles();
 
     if ((uint16)g_stallSpeed > (uint16)g_velocity && (uint16)g_groundAltitude < (uint16)g_playerViewAlt) {
-        g_ourPitch -= ((uint16)g_stallSpeed - (uint16)g_velocity) >> ((gameData->unk4 == 2 || g_gunHits > 8) ? 1 : 2);
+        g_ourPitch -= ((uint16)g_stallSpeed - (uint16)g_velocity) >> ((gameData->flightRealism == 2 || g_gunHits > 8) ? 1 : 2);
         g_orientationDirty = 1;
         if (g_ourPitch < 0 || (uint16)g_playerViewAlt < 200) {
             makeSound(SOUND_STALL, 1);
@@ -574,7 +574,7 @@ switch_break:
             // temp_bx = g_closestThreatIndex << 4;
 
             if (((((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_difficulty) / 2))) ||
-                ((gameData->unk4 != 0 &&
+                ((gameData->flightRealism != 0 &&
                   (((g_playerPlaneFlags & PLAYERF_GEAR_UP) != 0) ||
                    (((int16)abs(g_ourRoll)) > (int16)((0x30 / (g_difficulty + 1)) << 8)))))) {
                 makeSound(SOUND_BIG_EXPLOSION, 2);

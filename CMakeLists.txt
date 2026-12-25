@@ -80,7 +80,6 @@ set(EGAME_SOURCES
     ${SRC_DIR}/egdata.c
     ${SRC_DIR}/egfarbuf.c
     ${SRC_DIR}/eg3dmath.c
-    ${SRC_DIR}/eghudm.c
     ${SRC_DIR}/eghudr.c
     ${SRC_DIR}/eg3drast.c
     ${SRC_DIR}/egsys.c
@@ -115,6 +114,7 @@ set(F15_SOURCES
     ${SRC_DIR}/overlay.c
     ${SRC_DIR}/f15util.c
     ${SRC_DIR}/gfx_impl.c
+    ${SRC_DIR}/gfx_blit.c
     ${SRC_DIR}/compat64/gfx_regshim.c
 )
 

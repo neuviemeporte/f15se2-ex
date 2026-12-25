@@ -586,6 +586,22 @@ STATIC_ASSERT(sizeof(struct MapEvent) == 12);
  * scratch starts at y.v[120]) are intrinsic to the original data, hence the
  * unions. */
 #pragma pack(1)
+/* The region's shared vertex pool, transformed once per frame. Every scene object
+ * then only adds its own origin to the pool entries it refers to. */
+struct SharedVertices {
+    int32 x[150], y[150], depth[150]; /* camera space, relative to the object origin */
+    /* view matrix times each value of the three model coordinate tables */
+    struct {
+        int32 x[32], y[32], depth[32];
+    } alongX;
+    struct {
+        int32 x[8], y[8], depth[8];
+    } alongZ;
+    struct {
+        int32 x[32], y[32], depth[32];
+    } alongY;
+};
+
 struct VertexProj {
     struct {
         int16 num;
@@ -598,8 +614,11 @@ struct VertexProj {
     union {
         int32 v[121];
         int16 lo;
-    } y;                 /* projected screen Y; .lo = HUD Y */
-    uint8 scratch[3784]; /* near-clip / depth-sort transform scratch */
+    } y; /* projected screen Y; .lo = HUD Y */
+    union {
+        uint8 raw[3784];
+        struct SharedVertices shared;
+    } scratch; /* transform scratch */
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct VertexProj) == 0x1474);
@@ -611,12 +630,18 @@ STATIC_ASSERT(sizeof(struct VertexProj) == 0x1474);
  * arrays + the vertex-projection cluster during flight. They never overlap in
  * time, so one allocation serves both. The egseg1.asm / egcode.asm consumers
  * reach the individual sub-objects via offset EQUs off the _vtxScratch base;
- * the C flight code uses the typed vproj member. dictHead covers the pre-cluster
+ * the C flight code uses the typed vproj member. head covers the pre-cluster
  * portion (dict base + scattered asm scratch; unused gaps are harmlessly
  * overlaid by the dict). */
 #pragma pack(1)
 struct VtxScratch {
-    uint8 dictHead[0x404];   /* LZW dict base + asm scratch (asm reaches sub-objects via EQU) */
+    union {
+        uint8 dict[0x404]; /* LZW dict base + asm scratch (asm reaches sub-objects via EQU) */
+        struct {
+            uint8 unused[0x3c];
+            int32 x[121], y[121]; /* camera-space vertex X and Y; the depth is vproj.in */
+        } cam;
+    } head;
     struct VertexProj vproj; /* +0x404 vertex cluster */
 };
 #pragma pack()

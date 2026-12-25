@@ -107,7 +107,7 @@ void updateFrame(void) {
         g_groundTargetLock = g_airTargetLock = -1;
         g_difficultyTier = 2;
         g_difficulty = gameData->difficulty;
-        gameData->unk4 = 1;
+        gameData->flightRealism = 1;
         g_detailLevel = commData->setupDetail;
         setupLodDistances();
         commData->landingType = 1;
@@ -301,7 +301,7 @@ skip_target_section:
                 }
             }
         }
-        if (gameData->unk4 == 1) {
+        if (gameData->flightRealism == 1) {
             g_attackRangeX += 0x100;
             g_attackRangeY += 0x200;
         }
@@ -370,7 +370,7 @@ skip_target_section:
 skip_autopilot:
     if (g_inLandingCorridor == 0) {
         if (g_playerViewAlt == 0) {
-            if ((gameData->unk4 != 0 || g_gunHits > 4 || g_fuelRemaining == 0) &&
+            if ((gameData->flightRealism != 0 || g_gunHits > 4 || g_fuelRemaining == 0) &&
                 g_ejectState == 0 && g_knots > 50) {
                 LogInfo(("DEATH: altitude-zero crash, tick=%d var547=%d 3AA5A=%d", frameTick, g_playerViewAlt, g_knots));
                 makeSound(SOUND_BIG_EXPLOSION, 2);
@@ -385,8 +385,8 @@ skip_autopilot:
     }
 
     if (g_savedPosVisible != 0 && (g_viewMode & VIEWF_EXTERNAL) == 0) {
-        LogInfo(("DEATH-path collision: g_savedPosVisible=%d unk4=%d var548=%d tick=%d", g_savedPosVisible, gameData->unk4, g_altitude, frameTick));
-        if (gameData->unk4 != 0 && g_altitude != 0) {
+        LogInfo(("DEATH-path collision: g_savedPosVisible=%d flightRealism=%d var548=%d tick=%d", g_savedPosVisible, gameData->flightRealism, g_altitude, frameTick));
+        if (gameData->flightRealism != 0 && g_altitude != 0) {
             makeSound(SOUND_BIG_EXPLOSION, 2);
             gfx_waitRetrace();
             waitFrameSync(120);

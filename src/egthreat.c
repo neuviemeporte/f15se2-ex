@@ -136,10 +136,10 @@ void fireGroundThreat(int16 targetIdx) {
                                 slot = (g_difficulty != 0) ? targetIdx % g_difficulty : 0;
                                 if (g_projectiles[slot].ttl == 0) {
                                     if (sams[threatType].lockRange > (uint16)range[0]) {
-                                        threatType = threatType;
+                                        threatType = threatType; /* needed to match */
                                         g_projectiles[slot].mapX = g_mapTargets.targets[targetIdx].mapX + 8;
-                                        slot = slot;
-                                        targetIdx = targetIdx;
+                                        slot = slot;           /* needed to match */
+                                        targetIdx = targetIdx; /* needed to match */
                                         g_projectiles[slot].mapY = g_mapTargets.targets[targetIdx].mapY;
                                         g_projectiles[slot].alt = 0;
                                         g_projectiles[slot].speed = 1;
@@ -303,7 +303,7 @@ void updateObjects(void) {
                     tgtY = g_mapTargets.targets[tgtIdx].mapY;
                     tgtZ = clampRange(g_playerViewAlt + 1000, 5000, 20000);
                 set_target_alt:
-                    tgtZ = tgtZ;
+                    tgtZ = tgtZ; /* needed to match */
                     goto got_target;
                 padlock_target:
                     tgtX = mapEvents[0].mapX;

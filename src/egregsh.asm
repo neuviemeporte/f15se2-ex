@@ -9,7 +9,7 @@ DOSSEG
 ; This is the INVERSE of regshim.asm. regshim bridges register-call -> cdecl so
 ; the overlay's *C* reimplementation (gfx_impl.c) can be reached from the
 ; register-passing game asm. Here the overlay is the real MGRAPHIC binary
-; (register-called slots), and the caller is the C renderer (eghudr/eghudm/
+; (register-called slots), and the caller is the C renderer (eg3drast/eghudr/
 ; egtacmap), which only knows cdecl. The verified ASM build sidesteps this: its
 ; egslots.asm slot trampolines are bare `JMP FAR` thunks, so the register args
 ; the hand-asm (egseg1/egseg2) sets up pass straight through. The C trampolines
@@ -22,6 +22,7 @@ PUBLIC _gfx_drawLine
 PUBLIC _gfx_setCurPageSegReg
 PUBLIC _gfx_dirtyRect
 PUBLIC _gfx_drawGlyphStr
+PUBLIC _gfx_drawTapeTicks
 
 EXTRN _gfxFarTableExported:WORD
 
@@ -57,6 +58,30 @@ _gfx_drawGlyphStr proc far
     pop bp
     retf
 _gfx_drawGlyphStr endp
+
+; Slot 0x0b (gfxFarTableExported[11]) — the ticks of the scale next to a HUD tape.
+; BX = row to start from, DX = first label of the tape, CX = whether the HUD is
+; small, SI = 0 for the left scale and 2 for the right one. cdecl args (far):
+;   [bp+6]=startRow [bp+8]=firstLabel [bp+10]=smallHud [bp+12]=side
+_gfx_drawTapeTicks proc far
+    push bp
+    mov bp, sp
+    push si
+    push di
+    push ds
+    push es
+    mov bx, [bp+6]
+    mov dx, [bp+8]
+    mov cx, [bp+10]
+    mov si, [bp+12]
+    call dword ptr [_gfxFarTableExported + 11*4]
+    pop es
+    pop ds
+    pop di
+    pop si
+    pop bp
+    retf
+_gfx_drawTapeTicks endp
 
 ; Slot 0x0f (gfxFarTableExported[15]) — AX = segment; set the current page seg.
 ; (slottram.c's gfx_setCurPageSeg is void/register-broken; this is the cdecl
