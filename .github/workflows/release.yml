@@ -303,7 +303,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build upx-ucl zip
+          sudo apt-get install -y --no-install-recommends cmake ninja-build upx-ucl zip libfl2
 
       - name: Install DJGPP
         run: |
