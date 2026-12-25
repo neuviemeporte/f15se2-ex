@@ -352,7 +352,7 @@ void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angl
     setViewPosition(posX, posY, posZ);
     if (renderScene != 0) {
         g_posVisibleFlag = 0;
-        if (g_detailLevel == 0) {
+        if (g_detailLevel == DETAIL_LOW) {
             g_offscreenRender = 1;
         }
         if (g_offscreenRender == 0) {

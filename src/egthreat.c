@@ -31,7 +31,7 @@ void updateThreatSites() {
     int16 p, arcRadius, b, c, siteIdx, e;
 
     if ((g_scopeSweepTimer == 0 || g_prevScopeRange != g_threatScopeRange) && g_hudVisible != 0) {
-        if (g_scopeSweepTimer == 0 && g_mapMode == 0) {
+        if (g_scopeSweepTimer == 0 && g_mapMode == MAPMODE_MAP) {
             restoreScopePanel();
             g_scopeArcStart = 0;
             g_scopeArcEnd = 0x100;
@@ -64,8 +64,8 @@ void updateThreatSites() {
         g_scopeArcColor = 0;
     }
 
-    if (g_mapMode == 0 && g_scopeSweepTimer > 0 && g_hudVisible != 0 && g_scopeArcRange > 1) {
-        if (g_detailLevel != 0 && commData->gfxModeNum != 0) {
+    if (g_mapMode == MAPMODE_MAP && g_scopeSweepTimer > 0 && g_hudVisible != 0 && g_scopeArcRange > 1) {
+        if (g_detailLevel != DETAIL_LOW && commData->gfxModeNum != 0) {
             captureScopePanel();
             arcRadius = (int16)((int32)clampRange(g_frameRateScaling - g_scopeSweepTimer, 1, g_frameRateScaling) * (int32)g_scopeArcRange / (int32)g_frameRateScaling) << 6;
         } else {
@@ -153,8 +153,8 @@ void fireGroundThreat(int16 targetIdx) {
                                         strcat(strBuf, " firing ");
                                         strcat(strBuf, (char *)&sams[threatType]);
                                         hudMessage(strBuf);
-                                        makeSound(6, 2);
-                                        scheduleEventCheck(targetIdx + 0x40, 2);
+                                        makeSound(SOUND_ENEMY_LAUNCH, 2);
+                                        scheduleEventCheck(targetIdx + VIEWOBJ_TARGET, 2);
                                         commData->restartFlag++;
                                     }
                                 }
@@ -589,7 +589,7 @@ void updateObjects(void) {
                                                 if ((uint16)(acRange / 2) > (uint16)range) {
                                                     g_lastSpawnTick = g_missionTick;
                                                     spawnEnemyAircraft(objIdx, tgtIdx);
-                                                    scheduleEventCheck(objIdx + 0x20, 2);
+                                                    scheduleEventCheck(objIdx + VIEWOBJ_AIRCRAFT, 2);
                                                 }
                                             }
                                         }

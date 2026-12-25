@@ -38,7 +38,7 @@ void gameMainLoop(void) {
     do {
         renderFrame();
         renderHudFrame(0);
-        if (g_viewMode == 0)
+        if (g_viewMode == VIEW_COCKPIT)
             drawInstrumentGaugesFar();
         gfx_dacAnimate();
         g_frameSyncPending = 1;

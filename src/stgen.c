@@ -90,7 +90,7 @@ restart_40a8:
                 } while ((targets[1].targetIdx == -1) || ((missionPick == 0 && (worldObjects[targets[1].targetIdx].unitType == 0))));
             }
         } while ((targets[0].targetIdx == targets[1].targetIdx) || (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) > 200);
-    } while ((gameData->theater != THEATER_DS) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
+    } while ((gameData->theater != THEATER_DESERT_STORM) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
     for (slot = 0; slot < 2; slot++) {
         baseDist[slot] = 0x7fff;
         for (idx = worldObjectCount; idx < readItemSize; idx++) {
@@ -104,7 +104,7 @@ restart_40a8:
             }
         }
     }
-    if (gameData->theater != THEATER_DS) {
+    if (gameData->theater != THEATER_DESERT_STORM) {
         totalDist = (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) + (baseDist[0] >> 6) + (baseDist[1] >> 6);
         if (((attempt + 740 < totalDist) || (totalDist < minDist)) && ((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) == 0)) {
             minDist -= 5 - difficultySaved;
@@ -284,7 +284,7 @@ counterMore1k:
     commData->weaponType[1] = 1;
     commData->weaponType[2] = 5;
     commData->weaponType[0] = 0;
-    if (gameData->theater == THEATER_DS) {
+    if (gameData->theater == THEATER_DESERT_STORM) {
         commData->weaponType[1] = 3;
         if (missionPick != -1) {
             commData->weaponType[2] = missionPickType[missionPick];
@@ -465,37 +465,37 @@ char *formatGridRef(int16 wx, int16 wy, int16 theater) {
     int16 gridOffX, gridOffY;
     (void)theater;
     switch (gameData->theater) {
-    case 0:
+    case THEATER_LIBYA:
         mystrcpy(bufCoordStr, "TD00");
         gridOffX = 6;
         gridOffY = 4;
         break;
-    case 1:
+    case THEATER_PERSIAN_GULF:
         mystrcpy(bufCoordStr, "JZ00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 2:
+    case THEATER_VIETNAM:
         mystrcpy(bufCoordStr, "XV00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 3:
+    case THEATER_MIDDLE_EAST:
         mystrcpy(bufCoordStr, "ES00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 4:
+    case THEATER_NORTH_CAPE:
         mystrcpy(bufCoordStr, "WX00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 5:
+    case THEATER_CENTRAL_EUROPE:
         mystrcpy(bufCoordStr, "CC00");
         gridOffX = 3;
         gridOffY = 5;
         break;
-    case 6:
+    case THEATER_DESERT_STORM:
         mystrcpy(bufCoordStr, "HZ00");
         gridOffX = 0;
         gridOffY = 0;

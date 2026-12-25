@@ -66,7 +66,7 @@ int main(void) {
     gfxInit();
     gfx_initOverlay();
     gfx_setMonoFlag(commData->setupMono);
-    if (gameData->theater < 2) {
+    if (gameData->theater < THEATER_VIETNAM) {
         gfx_setFadeSteps(12);
     } else {
         gfx_setFadeSteps(16);
@@ -101,7 +101,7 @@ void drawCockpit() {
     }
     gfx_setDac(1);
     gfx_waitRetrace();
-    if (gfx_getModecode() == 3) {
+    if (gfx_getModecode() == GFX_MODE_VGA) {
         openBlitClosePic("256pit.PIC", 1);
     } else {
         openBlitClosePic("cockpit.PIC", 1);

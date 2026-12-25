@@ -72,7 +72,7 @@ void keyDispatch(uint16 scanCode) {
         if (g_playerViewAlt != g_groundAltitude) {
             *(char *)&g_playerPlaneFlags ^= PLAYERF_GEAR_UP;
             g_gearDownArmed = 0;
-            makeSound(32, 2);
+            makeSound(SOUND_GEAR, 2);
         }
         if (!(*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
             exitTimeAccel();
@@ -80,8 +80,8 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_ALT_D:
         g_detailLevel--;
-        if (g_detailLevel < 0) {
-            g_detailLevel = gfx_getModecode() == 3 ? 3 : 2;
+        if (g_detailLevel < DETAIL_LOW) {
+            g_detailLevel = gfx_getModecode() == GFX_MODE_VGA ? DETAIL_VGA : DETAIL_HIGH;
         }
         strcpy(strBuf, "Detail Level ");
         strcat(strBuf, itoa(g_detailLevel, g_itoaScratch, 10));
@@ -145,6 +145,8 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_M:
         missileSpecIndex = 1;
+        // BUGFIX: the type is set before it is checked, so g_lockedTargetKilled is never reset here.
+        // The check should come first, as in SCAN_S and SCAN_G.
         g_currentWeaponType = 1;
         if (g_currentWeaponType != 1)
             g_lockedTargetKilled = 0;
@@ -239,8 +241,8 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_ESCAPE:
         if (g_ejectState == 0) {
-            makeSound(2, 2);
-            makeSound(34, 2);
+            makeSound(SOUND_EXPLOSION, 2);
+            makeSound(SOUND_EJECT, 2);
             if ((abs((int16)g_ourRoll) >> 5) + (abs(g_ourPitch) >> 5) + g_knots > randomRange(500) + 500) {
                 finalizeMission(6);
             } else {
@@ -256,19 +258,19 @@ void keyDispatch(uint16 scanCode) {
 
     if (g_playerPlaneFlags & PLAYERF_TRAINING) {
         switch (scanCode) {
-        case 0x1300:
+        case SCAN_ALT_R:
             initWeaponLoadout();
             break;
-        case 0x1f00:
+        case SCAN_ALT_S:
             g_playerWorldY += 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2d00:
+        case SCAN_ALT_X:
             g_playerWorldY -= 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2c00:
+        case SCAN_ALT_Z:
             g_playerWorldX -= 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2e00:
+        case SCAN_ALT_C:
             g_playerWorldX += 0x20000L >> g_mapZoomLevel;
             break;
         }
@@ -349,11 +351,11 @@ void recalcTimeScale(void) {
 void setupLodDistances(void) {
     int16 lod;
     for (lod = 0; lod < 6; lod++) {
-        ((int16 *)(colorLut + 0x10))[lod] = 0x20 << ((char)lod + (char)(g_detailLevel > 2 ? 2 : g_detailLevel));
+        ((int16 *)(colorLut + 0x10))[lod] = 0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? DETAIL_HIGH : g_detailLevel));
     }
     g_lodDistNear = g_lodDistScale + g_lodDistBase;
     g_lodDistFar = clampRange(g_lodDistScale << 1, 0x1000, 9999);
-    *(int16 *)(colorLut + 0x20) = (g_detailLevel > 2 ? 2 : g_detailLevel) * 0xD05 + 0xD05;
+    *(int16 *)(colorLut + 0x20) = (g_detailLevel > DETAIL_HIGH ? DETAIL_HIGH : g_detailLevel) * 0xD05 + 0xD05;
 }
 
 // ==== seg000:0xdb9c ====

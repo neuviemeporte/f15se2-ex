@@ -52,14 +52,14 @@ void renderHudFrame(int16 unused) {
     if (g_hudVisible != 0) {
         if (g_damageTakenFlag != 0) {
             g_damageTakenFlag = 0;
-            if (!(g_viewMode & 0x80)) {
+            if (!(g_viewMode & VIEWF_EXTERNAL)) {
                 setDrawColor(0xd);
                 fillRectBoth(0, 0, 319, 96);
                 gfx_setDacAnimCount(60);
             }
         }
         g_hudDrawnFlag = 1;
-        if (g_viewMode == 0 && g_halfScaleRender == 0) {
+        if (g_viewMode == VIEW_COCKPIT && g_halfScaleRender == 0) {
             // draw stick position indicator
             if (!commData->setupUseJoy) {
                 setDrawColor(0);
@@ -107,8 +107,7 @@ void renderHudFrame(int16 unused) {
                 if (markerX > 10 && markerX < 309 && markerY > 8 && markerY < 91) {
                     blitSprite(markerX - 6, markerY - 5, 0x91, 0x4, 0xd, 0xb, 0xe);
                 }
-                // 7 = air to air? Only Sidewinder and Amraam have it
-                if (sams[missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex].weaponClass == 7) {
+                if (sams[missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex].weaponClass == WCLASS_AIR_TO_AIR) {
                     setDrawColor((uint8)gfxModeUnset != 0 ? 0xf : 7);
                     for (angle = 0; angle <= 0x100; angle += 0x10) {
                         angleFixed = angle << 8;
@@ -143,14 +142,14 @@ void renderHudFrame(int16 unused) {
     somewhere:
         drawTacticalMap(g_drawPage);
     }
-    if (g_hudMsgTimer != 0 && ((g_viewMode == 0 && g_halfScaleRender == 0) || (g_directorMode != 0))) {
+    if (g_hudMsgTimer != 0 && ((g_viewMode == VIEW_COCKPIT && g_halfScaleRender == 0) || (g_directorMode != 0))) {
         drawStringActivePage(tempString, -(((int16)strlen(tempString) >> 1) - 40) * 4, 24, 0xf);
         g_hudMsgTimer--;
         if (g_autopilotEngaged == 1) {
             drawStringActivePage("Press any key to play", 120, 1, g_nightMode != 0 ? 0xe : 0);
         }
     }
-    if (g_dirMsgTimer != 0 && g_viewMode == 0 && g_halfScaleRender == 0) {
+    if (g_dirMsgTimer != 0 && g_viewMode == VIEW_COCKPIT && g_halfScaleRender == 0) {
         drawStringActivePage(string_3C04A, -(((int16)strlen(string_3C04A) >> 1) - 40) * 4, 90, 0xf);
         g_dirMsgTimer--;
     }
@@ -195,7 +194,7 @@ void refreshActivePanel(int16 panelId) {
 
 // ==== seg000:0x9595 ====
 void initTacMapView(void) {
-    g_mapMode = 0;
+    g_mapMode = MAPMODE_MAP;
     g_scopeClipLeft = 24;
     g_scopeClipRight = 96;
     g_scopeClipTop = 112;
@@ -209,7 +208,7 @@ void initTacMapView(void) {
 void redrawTacMap(int16 centerX, int16 centerY) {
     int16 screenX, screenY, idx, c, savedPage;
 
-    g_mapMode = 0;
+    g_mapMode = MAPMODE_MAP;
     if (g_hudVisible == 0) {
         return;
     }
@@ -221,7 +220,7 @@ void redrawTacMap(int16 centerX, int16 centerY) {
     loadColorPalette(commData->gfxModeNum != 0 ? 0 : 3);
     gfx_setFadeSteps(19);
     renderMapTerrain(g_mapTerrainMode, g_mapCenterX / 2, -(g_mapCenterY / 2 - 0x4000), 9 - g_mapZoomLevel);
-    if (gameData->theater < 2) {
+    if (gameData->theater < THEATER_VIETNAM) {
         gfx_setFadeSteps(12);
     } else {
         gfx_setFadeSteps(16);
@@ -256,14 +255,14 @@ void redrawTacMap(int16 centerX, int16 centerY) {
 
 // ==== seg000:0x9875 ====
 void zoomIn(void) {
-    if (g_viewMode & 0x80) {
+    if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist--;
     } else {
-        if (g_mapMode == 0 && g_mapZoomLevel < 9) {
+        if (g_mapMode == MAPMODE_MAP && g_mapZoomLevel < 9) {
             g_mapZoomLevel++;
             redrawTacMap(g_playerMapX, g_playerMapY);
         }
-        if (g_mapMode == 1) {
+        if (g_mapMode == MAPMODE_RADAR) {
             g_radarScopeRange++;
         }
     }
@@ -271,14 +270,14 @@ void zoomIn(void) {
 
 // ==== seg000:0x98b1 ====
 void zoomOut(void) {
-    if (g_viewMode & 0x80) {
+    if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist++;
     } else {
-        if (g_mapMode == 0 && g_mapZoomLevel > 2) {
+        if (g_mapMode == MAPMODE_MAP && g_mapZoomLevel > 2) {
             g_mapZoomLevel--;
             redrawTacMap(g_playerMapX, g_playerMapY);
         }
-        if (g_mapMode == 1 && g_radarScopeRange != 0) {
+        if (g_mapMode == MAPMODE_RADAR && g_radarScopeRange != 0) {
             g_radarScopeRange--;
         }
     }
@@ -297,7 +296,7 @@ int16 mapYToScreen(int16 mapY) {
 // ==== seg000:0x993a ====
 int16 plotMapObject(int16 mapX, int16 mapY, int16 color, int16 big) {
     int16 screenX, screenY;
-    if (g_mapMode != 0 || g_hudVisible == 0) {
+    if (g_mapMode != MAPMODE_MAP || g_hudVisible == 0) {
         return 0;
     }
     screenX = mapXToScreen(mapX);
@@ -336,7 +335,7 @@ extern int16 mapYToScreen(int16);
 
 int16 readMapPixelColor(int16 mapX, int16 mapY) {
     int16 screenX, screenY, color;
-    if (g_mapMode != 0) return 0;
+    if (g_mapMode != MAPMODE_MAP) return 0;
     screenX = mapXToScreen(mapX);
     screenY = mapYToScreen(mapY);
     screenX = clampRange(screenX, g_scopeClipLeft, g_scopeClipRight);
@@ -450,7 +449,7 @@ void drawHudViewLine(int16 x1, int16 y1, int16 x2, int16 y2) {
         } else {
             drawClippedLineRegion(x1, y1, x2, y2, 104, 216, 62, 96, 0);
         }
-    } else if (g_missionStatus != 0) {
+    } else if (g_missionStatus != DIFFICULTY_ROOKIE) {
         drawClippedLineRegion(x1, y1, x2, y2, 48, 271, 15, 96, 0);
     } else {
         drawViewportLine(x1, y1, x2, y2);

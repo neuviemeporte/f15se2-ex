@@ -55,8 +55,8 @@ void updateTargetLock(void) {
 
     deadInit = 0;
 
-    /* Fire at g_viewMode == 0x8b (sidewinder lock) */
-    if (g_viewMode == 0x8b) {
+    /* The target view draws the player's plane here instead of further down. */
+    if (g_viewMode == VIEW_TARGET) {
         drawWorldObject(6, (int32)g_playerWorldX, 0x01000000L - g_playerWorldY,
                         g_playerViewAlt + 0x10, g_ourHead, g_ourPitch, g_ourRoll, 2);
     }
@@ -72,7 +72,7 @@ void updateTargetLock(void) {
     if (g_activePanelMode != 0x13) goto skip_aam;
     if (g_aamLockCooldown != 0) goto skip_aam;
     if (g_currentWeaponType == 1) goto skip_aam;
-    if (g_viewMode & 0x80) goto skip_aam;
+    if (g_viewMode & VIEWF_EXTERNAL) goto skip_aam;
 
     if (!(g_groundTargetLock & 0x80)) {
         g_groundTargetLock = best = -1;
@@ -174,7 +174,7 @@ skip_aam:
         if (computeSimObjectRange(idx) >= 4800 && g_directorMode == 0)
             goto next2;
 
-        if (range > g_targetRange && lockedRange < g_targetRange && !(g_viewMode & 0x80) &&
+        if (range > g_targetRange && lockedRange < g_targetRange && !(g_viewMode & VIEWF_EXTERNAL) &&
             !(g_simObjects[idx].flags.b[0] & AIRCRAFTF_SHOT_DOWN) &&
             g_simObjects[idx].speed != 0) {
             computeTargetBearing(g_simObjects[idx].posX, g_simObjects[idx].posY, 1);
@@ -242,7 +242,7 @@ skip_aam:
                                 g_projectiles[idx].alt,
                                 g_projectiles[idx].heading, g_projectiles[idx].pitch,
                                 g_projectiles[idx].bank + 0x2000,
-                                ((g_viewMode & 0x80) && g_viewMode != 0x8b) ? 3 : 1);
+                                ((g_viewMode & VIEWF_EXTERNAL) && g_viewMode != VIEW_TARGET) ? 3 : 1);
             } else {
                 setDrawColor(idx < 8 ? 0x0c : 0x0d);
                 drawViewportLine(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
@@ -264,8 +264,8 @@ skip_aam:
     }
 
     /* Player's own aircraft fire */
-    if (!(g_viewMode & 0x80)) goto done;
-    if (g_viewMode == 0x8b) goto done;
+    if (!(g_viewMode & VIEWF_EXTERNAL)) goto done;
+    if (g_viewMode == VIEW_TARGET) goto done;
     if (g_playerViewAlt == 0 && g_ejectState != 0) goto done;
 
     drawWorldObject(((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0) + 6, (int32)g_playerWorldX,
@@ -438,14 +438,14 @@ void drawHudWorldOverlay(void) {
     g_lockToneFlag = 0;
 
     if (g_currentWeaponType == 2) {
-        if (g_viewMode == 0) {
+        if (g_viewMode == VIEW_COCKPIT) {
             if (g_groundTargetLock >= 0) {
 
                 projectWorldToHud(g_mapTargets.targets[g_groundTargetLock].mapX, g_mapTargets.targets[g_groundTargetLock].mapY, 0);
 
                 missileSpec = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-                if (missileSpec == 28 && computeMapTargetRange(g_groundTargetLock) < (g_playerViewAlt >> 5) * 5 && g_projDepth < 0) {
+                if (missileSpec == SAM_IDX_LGBOMB && computeMapTargetRange(g_groundTargetLock) < (g_playerViewAlt >> 5) * 5 && g_projDepth < 0) {
                     g_lockToneFlag = 1;
                 }
 
@@ -456,13 +456,16 @@ void drawHudWorldOverlay(void) {
 
                     compat = missileTargetCompat(missleSpec[missileSpecIndex].weaponIdx, g_groundTargetLock) != 0 ? 4 : 0;
 
+                    // BUGFIX: this compares the sams[] index, and 4 is the SA-10, which the player never carries.
+                    // It should probably be sams[missileSpec].weaponClass != WCLASS_ANTI_RADAR, as the HARM
+                    // only homes in on active targets.
                     if (compat != 0 && (missileSpec != 4 || g_mapTargets.targets[g_groundTargetLock].active != 0)) {
                         if (missleSpec[missileSpecIndex].ammo != 0) {
                             setDrawColor(0x0f);
                             if ((rangeApprox(vtxScratch.vproj.x.lo - 160, vtxScratch.vproj.y.lo - 56) < 48 || g_lockToneFlag != 0) &&
                                 -g_projDepth / 7 < sams[missileSpec].lockRange &&
-                                sams[missileSpec].weaponClass != 7) {
-                                if (sams[missileSpec].weaponClass != 28 || g_lockToneFlag != 0) {
+                                sams[missileSpec].weaponClass != WCLASS_AIR_TO_AIR) {
+                                if (sams[missileSpec].weaponClass != WCLASS_GUIDED_BOMB || g_lockToneFlag != 0) {
                                     g_lockToneFlag = 1;
                                     lockFlag = 1;
                                     if (sams[missileSpec].lockRange > (-g_projDepth >> 1 >> 1)) {
@@ -544,7 +547,7 @@ void drawHudWorldOverlay(void) {
     g_axisInput1 = readAxisInput(1);
 
     if (g_currentWeaponType == 1) {
-        if (g_viewMode == 0) {
+        if (g_viewMode == VIEW_COCKPIT) {
             if (!(g_airTargetLock & 0x80)) {
 
                 projectWorldToHud(g_simObjects[g_airTargetLock].posX,
@@ -558,7 +561,7 @@ void drawHudWorldOverlay(void) {
 
                     missileSpec = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-                    if (missleSpec[missileSpecIndex].ammo != 0 && sams[missileSpec].weaponClass == 7) {
+                    if (missleSpec[missileSpecIndex].ammo != 0 && sams[missileSpec].weaponClass == WCLASS_AIR_TO_AIR) {
                         setDrawColor(0x0f);
                         if (rangeApprox(vtxScratch.vproj.x.lo - 160, vtxScratch.vproj.y.lo - 56) < 48) {
                             if (-g_projDepth >> 3 < sams[missileSpec].lockRange) {
@@ -601,7 +604,7 @@ void drawHudWorldOverlay(void) {
             drawStringActivePage("No Target", 252, 140, 0x0f);
         }
 
-        if (g_detailLevel != 0 && (frameTick & 1)) {
+        if (g_detailLevel != DETAIL_LOW && (frameTick & 1)) {
             g_aamLeadDist = (int16)(((uint32)(uint16)(0x8000 - g_simObjects[wpIdx].pitch) *
                                      (int32)g_simObjects[wpIdx].speed) >>
                                     15);
@@ -621,10 +624,10 @@ void drawHudWorldOverlay(void) {
                         g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
-    if (g_currentWeaponType == 2 && g_viewMode == 0) {
+    if (g_currentWeaponType == 2 && g_viewMode == VIEW_COCKPIT) {
         missileSpecD = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-        if (missileSpecD == 30 && abs((int16)g_ourRoll) < 0x2000) {
+        if (missileSpecD == SAM_IDX_FFBOMB && abs((int16)g_ourRoll) < 0x2000) {
             tmp = computeLoftAngle();
             loftDist = cosMul(tmp, g_altitude) / (sinMul(-tmp, 0x20) + 1);
             pointX = sinMul(g_ourHead, loftDist) + g_playerMapX;
@@ -641,13 +644,13 @@ void drawHudWorldOverlay(void) {
             drawHudViewLine(160, g_flightPathMarkerY, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
         }
 
-        if ((missileSpecD == 30 || missileSpecD == 29) && g_groundTargetLock >= 0) {
+        if ((missileSpecD == SAM_IDX_FFBOMB || missileSpecD == SAM_IDX_RTBOMB) && g_groundTargetLock >= 0) {
             projectWorldToHud(g_mapTargets.targets[g_groundTargetLock].mapX + sinMul(g_ourHead, 0x80),
                               g_mapTargets.targets[g_groundTargetLock].mapY - cosMul(g_ourHead, 0x80),
                               g_playerViewAlt);
 
             if (vtxScratch.vproj.x.lo != -1) {
-                if (missileSpecD == 30) {
+                if (missileSpecD == SAM_IDX_FFBOMB) {
                     g_projDepth = clampRange(
                         rangeApprox(pointX - g_mapTargets.targets[g_groundTargetLock].mapX,
                                     pointY - g_mapTargets.targets[g_groundTargetLock].mapY) >>

@@ -59,7 +59,7 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
     relY = worldY - g_playerMapY;
     relZ = (worldZ - g_playerViewAlt) >> 5;
 
-    if (g_viewMode & 0x80) {
+    if (g_viewMode & VIEWF_EXTERNAL) {
         relX -= (int16)((g_playerWorldX - g_camEyeX) >> 5);
         relY -= (int16)((g_playerWorldY - g_camEyeY) >> 5);
         relZ -= (int16)((-((int32)(uint16)g_playerViewAlt - (int32)g_camEyeZ)) >> 5);

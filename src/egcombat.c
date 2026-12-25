@@ -91,9 +91,9 @@ void fireAirThreat(int16 objIdx) {
                                 strcat(strBuf, aircraftTypes[g_threatSpec].name);
                                 hudMessage(strBuf);
 
-                                makeSound(6, 2);
+                                makeSound(SOUND_ENEMY_LAUNCH, 2);
                                 commData->restartFlag++;
-                                scheduleEventCheck(objIdx + 0x20, 2);
+                                scheduleEventCheck(objIdx + VIEWOBJ_AIRCRAFT, 2);
 
                                 if (randomRange(4) == 0) {
                                     g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_RETURNING;
@@ -188,10 +188,10 @@ void updateThreatTargeting(void) {
                 aimY = g_acqAimY;
                 scan = 1;
                 do {
-                    if ((mapEvents[scan].type == 1 && mode <= 0) ||
+                    if ((mapEvents[scan].type == 1 && mode <= WCLASS_HEAT_REAR) ||
                         (mapEvents[scan].type == 2 &&
-                         (mode == 1 || mode == 2 ||
-                          (mode == 3 &&
+                         (mode == WCLASS_RADAR_1 || mode == WCLASS_RADAR_2 ||
+                          (mode == WCLASS_RADAR_3 &&
                            -(g_missionStatus * 12 - 0x40) >
                                abs(abs((int16)(aimY - g_ourHead) >> 8) - 0x40))))) {
                         acq = samCanAcquireTarget(slot, mapEvents[scan].mapX,
@@ -216,7 +216,7 @@ void updateThreatTargeting(void) {
                     g_projectiles[slot].speed++;
             } else {
                 best = 0x7fff;
-                if (mode == 7) {
+                if (mode == WCLASS_AIR_TO_AIR) {
                     for (scan = 0; scan < g_groundUnitCount; scan++) {
                         if ((g_simObjects[scan].flags.b[0] & AIRCRAFTF_PRESENT) &&
                             g_simObjects[scan].speed != 0) {
@@ -231,7 +231,7 @@ void updateThreatTargeting(void) {
                                 locked = 1;
                                 if (best < 0x180) {
                                     g_simObjects[scan].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
-                                    scheduleEventCheck(scan + 0x20, 1);
+                                    scheduleEventCheck(scan + VIEWOBJ_AIRCRAFT, 1);
                                 }
                             }
                         }
@@ -241,12 +241,12 @@ void updateThreatTargeting(void) {
                     g_projectiles[slot].speed++;
                     aimY = g_projectiles[slot].heading;
                 }
-                if (mode == 4 || mode == 6 || mode == 5 || mode == 28) {
+                if (mode == WCLASS_ANTI_RADAR || mode == WCLASS_AIR_TO_GROUND || mode == WCLASS_ANTI_SHIP || mode == WCLASS_GUIDED_BOMB) {
                     if (g_projectiles[slot].targetLock == -1) {
                         for (scan = 0; scan < g_mapTargetCount; scan++) {
-                            if ((mode != 4 || g_mapTargets.targets[scan].active != 0) &&
-                                (((mode == 5 || mode == 6) && (g_mapTargets.targets[scan].flags & TARGETF_BOAT)) ||
-                                 (mode != 5 && !(g_mapTargets.targets[scan].flags & TARGETF_BOAT))) &&
+                            if ((mode != WCLASS_ANTI_RADAR || g_mapTargets.targets[scan].active != 0) &&
+                                (((mode == WCLASS_ANTI_SHIP || mode == WCLASS_AIR_TO_GROUND) && (g_mapTargets.targets[scan].flags & TARGETF_BOAT)) ||
+                                 (mode != WCLASS_ANTI_SHIP && !(g_mapTargets.targets[scan].flags & TARGETF_BOAT))) &&
                                 (acq = samCanAcquireTarget(slot, g_mapTargets.targets[scan].mapX,
                                                            g_mapTargets.targets[scan].mapY, 0, mode),
                                  g_acqRange < best && acq != 0)) {
@@ -268,7 +268,7 @@ void updateThreatTargeting(void) {
                             alt0 = 0;
                             locked = 1;
                             if (best < 0xc0)
-                                scheduleEventCheck(scan + 0x40, 1);
+                                scheduleEventCheck(scan + VIEWOBJ_TARGET, 1);
                         }
                     }
                 }
@@ -276,12 +276,12 @@ void updateThreatTargeting(void) {
 
             if (locked != 0 && slot < 8 &&
                 abs(g_acqAimY - g_projectiles[slot].heading) < 0x1000 && mapEvents[0].ttl == 0) {
-                if (mode <= 0 && (frameTick & 2))
+                if (mode <= WCLASS_HEAT_REAR && (frameTick & 2))
                     switchIndicatorColor(1, 0xc);
-                if (mode != 0 && !(frameTick & 2))
+                if (mode != WCLASS_HEAT_REAR && !(frameTick & 2))
                     switchIndicatorColor(0, 0xe);
                 if ((frameTick & 3) == 0 && best < (uint16)(g_projectiles[slot].speed << 5)) {
-                    makeSound(10, 1);
+                    makeSound(SOUND_MISSILE_CLOSE, 1);
                     scheduleEventCheck(slot, 2);
                 }
             }
@@ -307,21 +307,21 @@ void updateThreatTargeting(void) {
                                   sams[spec].turnRate << 9);
                 g_projectiles[slot].pitch += (bear << 2) / g_frameRateScaling;
             } else {
-                if (g_projectiles[slot].pitch > 0 && mode != 30)
+                if (g_projectiles[slot].pitch > 0 && mode != WCLASS_FREE_FALL_BOMB)
                     g_projectiles[slot].pitch -=
                         (signOf(g_projectiles[slot].pitch) << 0xc) / g_frameRateScaling;
             }
 
-            if (mode == 28 && g_projectiles[slot].pitch > -0x800)
+            if (mode == WCLASS_GUIDED_BOMB && g_projectiles[slot].pitch > -0x800)
                 g_projectiles[slot].pitch = -0x800;
-            if (mode == 30 || g_projectiles[slot].alt == 1) {
+            if (mode == WCLASS_FREE_FALL_BOMB || g_projectiles[slot].alt == 1) {
                 if ((g_projectiles[slot].pitch -= 0x800 / g_frameRateScaling) <
                     g_projectiles[slot].targetRef)
                     g_projectiles[slot].pitch = g_projectiles[slot].targetRef;
             }
 
             step = (cosMul(g_projectiles[slot].pitch, g_projectiles[slot].speed) << 3) / g_frameRateScaling;
-            if (mode == 30) {
+            if (mode == WCLASS_FREE_FALL_BOMB) {
                 step /= 2;
                 g_projectiles[slot].alt += sinMul(g_projectiles[slot].pitch,
                                                   (g_projectiles[slot].speed << 7) / g_frameRateScaling);
@@ -351,9 +351,9 @@ void updateThreatTargeting(void) {
                 (g_projectiles + slot)->ttl = 0;
                 strcpy(strBuf,
                        missiles[g_projectiles[slot].weaponIdx].longName);
-                if (mode == 30 || mode == 29 || mode == 28) {
+                if (mode == WCLASS_FREE_FALL_BOMB || mode == WCLASS_RETARDED_BOMB || mode == WCLASS_GUIDED_BOMB) {
                     scheduleTimedEvent(VIEW_COCKPIT, 1);
-                    makeSound(2, 2);
+                    makeSound(SOUND_EXPLOSION, 2);
                     strcat(strBuf, " misses ");
                     dist = rangeApprox(g_hitMapX - g_mapTargets.targets[g_loftTargetIdx].mapX,
                                        g_hitMapY - g_mapTargets.targets[g_loftTargetIdx].mapY);
@@ -413,7 +413,7 @@ void updateThreatTargeting(void) {
                             appendMapEvent(5, spec);
                     }
                 } else {
-                    if (mode == 7) {
+                    if (mode == WCLASS_AIR_TO_AIR) {
                         destroyAircraft(bestIdx);
                         ring = (frameTick >> 1) & 7;
                         g_particles[ring].posX = g_hitMapX =
@@ -471,7 +471,7 @@ int16 samCanAcquireTarget(int16 slot, int16 targetX, int16 targetY, int16 target
         return 1;
     }
     bearDiff = abs((int16)(g_acqAimY - g_projectiles[slot].heading));
-    if (bearDiff > 0x1000 && mode != 3) {
+    if (bearDiff > 0x1000 && mode != WCLASS_RADAR_3) {
         if (bearDiff > 0x6000 && slot < 8) {
             if ((g_projectiles[slot].speed << 4) / g_frameRateScaling < range) {
                 g_projectiles[slot].ttl = clampRange(g_projectiles[slot].ttl, 0, g_frameRateScaling << 4);
@@ -479,12 +479,12 @@ int16 samCanAcquireTarget(int16 slot, int16 targetX, int16 targetY, int16 target
         }
         return 0;
     }
-    if (mode == 0) {
+    if (mode == WCLASS_HEAT_REAR) {
         if (abs((int16)(g_projectiles[slot].heading - g_ourHead)) > 0x2000) {
             return 0;
         }
     }
-    if (mode == 0) {
+    if (mode == WCLASS_HEAT_REAR) {
         g_acqRange = range;
         return 1;
     }
@@ -521,7 +521,7 @@ void destroyAircraft(int16 objIdx) {
     done:;
     }
     strcpy(strBuf, aircraftTypes[g_simObjects[objIdx].spec].name);
-    makeSound(2, 2);
+    makeSound(SOUND_EXPLOSION, 2);
     if (g_currentWeaponType == 1 && objIdx == g_airTargetLock) {
         g_lockedTargetKilled = 1;
     }
@@ -552,7 +552,7 @@ void destroyGroundTarget(int16 targetIdx) {
                     markTargetReached(slot);
                     eventType |= (slot != 0 ? 0x40 : 0x80);
                     g_destroyedCueDeadline = frameTick + g_frameRateScaling;
-                    makeSound(0, 2);
+                    makeSound(SOUND_BIG_EXPLOSION, 2);
                 }
             }
             appendMapEvent(eventType, targetIdx);
@@ -577,14 +577,14 @@ void destroyGroundTarget(int16 targetIdx) {
     }
 
     g_smokeSourceIdx = targetIdx;
-    makeSound(2, 2);
+    makeSound(SOUND_EXPLOSION, 2);
     if (g_currentWeaponType == 2 && targetIdx == g_groundTargetLock) {
         g_lockedTargetKilled = 1;
     }
-    if (g_mapMode == 0) {
+    if (g_mapMode == MAPMODE_MAP) {
         redrawTacMap(g_playerMapX, g_playerMapY);
     }
-    if (g_missionStatus < 2) {
+    if (g_missionStatus < DIFFICULTY_VETERAN) {
         updateThreatAlert();
     }
 }
@@ -626,7 +626,7 @@ void bombTarget(void) {
         } while (hit <= g_missionStatus);
         refreshActivePanel(0x16);
         g_damageTakenFlag = 1;
-        makeSound(0, 2);
+        makeSound(SOUND_BIG_EXPLOSION, 2);
     }
 }
 
@@ -685,7 +685,7 @@ void fireMissile() {
     g_projectiles[slot].pitch = g_ourPitch;
     g_projectiles[slot].bank = g_ourRoll;
 
-    g_projectiles[slot].ttl = (int16)(((int32)sams[spec].lockRange << (6 - (sams[spec].weaponClass == 6 ? 3 : 2))) * (int32)g_frameRateScaling / (int32)((sams[spec].maxSpeed >> 6) + 1)) + 6;
+    g_projectiles[slot].ttl = (int16)(((int32)sams[spec].lockRange << (6 - (sams[spec].weaponClass == WCLASS_AIR_TO_GROUND ? 3 : 2))) * (int32)g_frameRateScaling / (int32)((sams[spec].maxSpeed >> 6) + 1)) + 6;
 
     slot = slot;
     if (g_projectiles[slot].ttl <= 6) {
@@ -696,22 +696,22 @@ void fireMissile() {
     g_projectiles[slot].weaponIdx = weaponIdx;
     g_projectiles[slot].targetLock = -1;
 
-    if (spec != 30) {
+    if (spec != SAM_IDX_FFBOMB) {
         g_projectiles[slot].pitch -= 0x1000;
     } else {
         g_projectiles[slot].targetRef = computeLoftAngle() - 0x400;
         g_loftTargetIdx = g_groundTargetLock;
     }
 
-    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == 6) {
+    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == WCLASS_AIR_TO_GROUND) {
         g_projectiles[slot].targetLock = g_groundTargetLock;
     }
 
-    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == 5 && (g_mapTargets.targets[g_groundTargetLock].flags & TARGETF_BOAT)) {
+    if (g_groundTargetLock >= 0 && sams[spec].weaponClass == WCLASS_ANTI_SHIP && (g_mapTargets.targets[g_groundTargetLock].flags & TARGETF_BOAT)) {
         g_projectiles[slot].targetLock = g_groundTargetLock;
     }
 
-    if (spec == 29) {
+    if (spec == SAM_IDX_RTBOMB) {
         g_projectiles[slot].pitch = (int16)0xc000;
         g_projectiles[slot].speed = 1;
     }
@@ -721,7 +721,7 @@ void fireMissile() {
     strcat(strBuf, " fired");
     hudMessage(strBuf);
 
-    makeSound(sams[spec].lockRange != 0 ? 18 : 24, 2);
+    makeSound(sams[spec].lockRange != 0 ? SOUND_MISSILE_FIRED : SOUND_BOMB_RELEASED, 2);
 
     scheduleEventCheck(slot, 1);
 

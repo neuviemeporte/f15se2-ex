@@ -7,7 +7,8 @@
 #define PORT_MDA_STATUS 0x3ba
 #define PORT_CGA_STATUS 0x3da
 
-/* Bug? Bit 7 does notthing in the MDA status port according to docs */
+/* Bit 7 is unused on a plain MDA but is the vertical sync bit on a Hercules, which is the mono
+ * card the game supports. It is 0 during retrace, the opposite of the CGA bit. */
 #define MDA_STATUS_RETRACE 0x80
 #define CGA_STATUS_RETRACE 0x8
 

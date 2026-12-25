@@ -59,7 +59,7 @@ void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, 
     relX = worldX - g_playerWorldX;
     relY = worldY + g_playerWorldY - 0x01000000L;
     altDiff = altitude - g_playerViewAlt;
-    if ((g_viewMode & 0x80) != 0) {
+    if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
         relX += g_playerWorldX - g_camEyeX;
         relY += g_camEyeY - g_playerWorldY;
         altDiff += g_playerViewAlt - g_camEyeZ;
@@ -91,7 +91,7 @@ void drawTargetView(int16 shapeId, int16 worldX, int16 worldY, int16 altitude, i
     char categoryLow;
 
     g_targetInHudFlag = 1;
-    if (mode == 1 && g_detailLevel == 0 && *(char *)&gfxModeUnset != 0 && (frameTick & 3) != 0) {
+    if (mode == 1 && g_detailLevel == DETAIL_LOW && *(char *)&gfxModeUnset != 0 && (frameTick & 3) != 0) {
         return;
     }
 

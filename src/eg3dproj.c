@@ -34,7 +34,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
     worldY = g_proj3d.y;
     worldZ = g_proj3d.z;
     dirSector = (uint16)(-heading + 0x1000) >> 13;
-    g_curLod = (g_detailLevel != 0) ? 4 : 3;
+    g_curLod = (g_detailLevel != DETAIL_LOW) ? 4 : 3;
     goto outer_test;
     do {
         g_curLod--;
@@ -55,7 +55,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
         if ((uint32)scaled < 0x7FFFUL) {
             g_objLocalZ = (int16)(((uint32)scaled < 2UL) ? 2UL : (uint32)scaled);
             for (sampleIdx = 0;; sampleIdx++) {
-                if (g_curLod == 4 && g_detailLevel >= 2) {
+                if (g_curLod == 4 && g_detailLevel >= DETAIL_HIGH) {
                     if (sampleIdx == 15) {
                         break;
                     }
@@ -71,7 +71,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                     if (sampleIdx == 9) {
                         break;
                     }
-                    if (g_curLod != 4 && g_detailLevel < 2 && sampleIdx < 4) {
+                    if (g_curLod != 4 && g_detailLevel < DETAIL_HIGH && sampleIdx < 4) {
                         goto next_iter;
                     }
                     if (rangeGate < (int16)0xd555) {
@@ -89,8 +89,8 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                 if (cell == -1) {
                     goto next_iter;
                 }
-                if (sampleIdx >= 4 || g_detailLevel >= 2) {
-                    g_objColorBase = (g_detailLevel == 2) ? 0 : ((uint8)g_curLod << 8);
+                if (sampleIdx >= 4 || g_detailLevel >= DETAIL_HIGH) {
+                    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((uint8)g_curLod << 8);
                     g_curTileEntry = matrix3dt_2[g_curLod][cell];
                     for (subIdx = 0; subIdx < matrix3dt[g_curLod][cell]; subIdx++) {
                         if (g_curTileEntry->shape & 0x80) {

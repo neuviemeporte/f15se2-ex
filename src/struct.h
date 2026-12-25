@@ -425,15 +425,35 @@ struct Missile {
                            * the short name in "X hit by Y" reports comes from sams[].name) */
     char longName[12];    /* +0x0A display name, e.g. "Sidewinder" (shown in all missiles[] weapon messages) */
     int16 specIndex;      /* +0x16 sams[] index; -1 = camera, -2 = fuel */
-    int16 weaponCategory; /* +0x18 weapon category (1=support,2=cluster,3=bomb,4=A2A,6=AGM,8=PGM) */
+    int16 weaponCategory; /* +0x18 never read, so its values have no names */
 };
 STATIC_ASSERT(sizeof(struct Missile) == 26);
+
+/* Values of Sam.weaponClass: how a missile or bomb finds its target. The code also uses the
+ * order: <= 0 is heat-seeking (fooled by flares), 1 to 3 is radar-guided (fooled by chaff). */
+#define WCLASS_HEAT (-1)
+#define WCLASS_HEAT_REAR 0 /* only locks on from behind */
+#define WCLASS_RADAR_1 1   /* 1 and 2 are treated the same */
+#define WCLASS_RADAR_2 2
+#define WCLASS_RADAR_3 3        /* can turn back at a target it has passed, chaff works less often */
+#define WCLASS_ANTI_RADAR 4     /* HARM: active land targets */
+#define WCLASS_ANTI_SHIP 5      /* boats only */
+#define WCLASS_AIR_TO_GROUND 6  /* Maverick: land targets and boats */
+#define WCLASS_AIR_TO_AIR 7     /* the player's Sidewinder and AMRAAM */
+#define WCLASS_GUIDED_BOMB 28   /* the bomb classes have the same */
+#define WCLASS_RETARDED_BOMB 29 /* numbers as their sams[] entries */
+#define WCLASS_FREE_FALL_BOMB 30
+
+/* sams[] entries that the code checks for by index. */
+#define SAM_IDX_LGBOMB 28
+#define SAM_IDX_RTBOMB 29
+#define SAM_IDX_FFBOMB 30
 
 struct Sam {
     char name[8];      /* +0x00 weapon/SAM name string */
     int16 lockRange;   /* +0x08 engagement range */
     int16 maxSpeed;    /* +0x0A projectile speed = maxSpeed >> 6 */
-    int16 weaponClass; /* +0x0C firing-mode class (7 = A2A) */
+    int16 weaponClass; /* +0x0C WCLASS_* */
     int16 turnRate;    /* +0x0E maneuver clamp = +/- turnRate*0x80 */
     int16 modelId;     /* +0x10 3D model id */
 };

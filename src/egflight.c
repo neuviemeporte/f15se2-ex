@@ -68,11 +68,11 @@ void stepFlightModel(void) {
                             g_setThrust =
                                 g_thrust = 0;
 
-        if (gameData->difficulty == 0) {
+        if (gameData->difficulty == DIFFICULTY_ROOKIE) {
 
             g_ourHead = ((g_playerMapY - (waypoints[1].mapY)) < 0x8000) ? 0 : 0x8000;
         } else {
-            g_ourHead = (gameData->theater == 6)
+            g_ourHead = (gameData->theater == THEATER_DESERT_STORM)
                             ? 0                                       // If true, the result is 0
                             : ((gameData->theater & 1) ? 0 : 0x8000); // Else, evaluate the second condition
         }
@@ -90,7 +90,7 @@ void stepFlightModel(void) {
     if (kbhit()) {
         keyScancode = _bios_keybrd(0);
         if (g_autopilotEngaged == 1) {
-            g_viewMode = (ViewMode)(g_autopilotEngaged = g_directorMode = VIEW_COCKPIT);
+            g_viewMode = (ViewMode)(g_autopilotEngaged = g_directorMode = 0);
         }
     }
 
@@ -121,7 +121,7 @@ void stepFlightModel(void) {
         goto post_key_B_check;
     case SCAN_SHIFT_MINUS:
         g_setThrust = 0;
-        makeSound(16, 0);
+        makeSound(SOUND_ENGINE_STOP, 0);
         UpdateThrottleState();
         goto switch_break;
     case SCAN_B:
@@ -129,7 +129,7 @@ void stepFlightModel(void) {
     post_key_B_check:
         if (!(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES) && g_groundAltitude != 0 && g_setThrust == 100) {
             g_velocity = 1350;
-            makeSound(28, 2);
+            makeSound(SOUND_CATAPULT, 2);
         }
         goto switch_break;
     case SCAN_ALT_J:
@@ -156,7 +156,7 @@ void stepFlightModel(void) {
             UpdateThrottleState();
         }
         goto switch_break;
-    case 0x1900: // Alt-P
+    case SCAN_ALT_P:
         waitForKeyPress();
         goto switch_break;
     }
@@ -167,7 +167,7 @@ switch_break:
     }
 
     if (g_setThrust != 0 && g_thrust == 0) {
-        makeSound(14, 2);
+        makeSound(SOUND_ENGINE_START, 2);
     }
 
     if (g_inputDisabled != 0) {
@@ -205,7 +205,7 @@ switch_break:
         g_gearDownArmed = 0;
         *((uint8 *)&g_playerPlaneFlags) |= PLAYERF_GEAR_UP;
         hudMessage("Landing gear raised");
-        makeSound(32, 2);
+        makeSound(SOUND_GEAR, 2);
     }
 
     if (g_groundAltitude == g_playerViewAlt && g_setThrust == 0 && !(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_BRAKES)) {
@@ -357,7 +357,7 @@ switch_break:
             g_hitMapY = g_playerMapY;
             g_hitAlt = 0;
             g_hitEffectTimer = -8;
-            makeSound(2, 2);
+            makeSound(SOUND_EXPLOSION, 2);
             g_velocity =
                 g_setThrust = 0;
         }
@@ -378,7 +378,7 @@ switch_break:
             g_hitMapY = g_playerMapY;
             g_hitAlt = g_playerViewAlt;
             g_hitEffectTimer = -8;
-            makeSound(0, 2);
+            makeSound(SOUND_BIG_EXPLOSION, 2);
 
             g_ourPitch = -0x4000;
             g_orientationDirty = 1;
@@ -519,7 +519,7 @@ switch_break:
         g_ourPitch -= ((uint16)g_stallSpeed - (uint16)g_velocity) >> ((gameData->unk4 == 2 || g_gunHits > 8) ? 1 : 2);
         g_orientationDirty = 1;
         if (g_ourPitch < 0 || (uint16)g_playerViewAlt < 200) {
-            makeSound(20, 1);
+            makeSound(SOUND_STALL, 1);
         }
     }
 
@@ -570,14 +570,14 @@ switch_break:
 
     if (g_groundAltitude == g_playerViewAlt) {
         if (prevAlt > g_groundAltitude && g_inLandingCorridor != 0) {
-            makeSound(12, 2);
+            makeSound(SOUND_TOUCHDOWN, 2);
             // temp_bx = g_closestThreatIndex << 4;
 
             if (((((g_mapTargets.targets[g_closestThreatIndex].flags & TARGETF_CARRIER) ? 0x100 : 0x80) < ((int16)(-g_climbRate * g_missionStatus) / 2))) ||
                 ((gameData->unk4 != 0 &&
                   (((g_playerPlaneFlags & PLAYERF_GEAR_UP) != 0) ||
                    (((int16)abs(g_ourRoll)) > (int16)((0x30 / (g_missionStatus + 1)) << 8)))))) {
-                makeSound(0, 2);
+                makeSound(SOUND_BIG_EXPLOSION, 2);
                 waitFrameSync(60);
                 finalizeMission(5);
             }
@@ -812,16 +812,16 @@ void renderFrame() {
         if (g_viewMode != VIEW_MISSILE) {
             if (g_currentWeaponType == 1) {
                 // XXX: test byte ptr g_airTargetLock, 80h -> check which byte is tested, other byte ptr instructions in this routine
-                if (!(g_airTargetLock & 0x80)) g_viewTargetObj = g_airTargetLock + 0x20;
+                if (!(g_airTargetLock & 0x80)) g_viewTargetObj = g_airTargetLock + VIEWOBJ_AIRCRAFT;
             } else {
-                if (!(g_groundTargetLock & 0x80)) g_viewTargetObj = g_groundTargetLock + 0x40;
+                if (!(g_groundTargetLock & 0x80)) g_viewTargetObj = g_groundTargetLock + VIEWOBJ_TARGET;
             }
         } else {
             if (g_directorMode == 0) g_viewTargetObj = g_lastMissileSlot;
         }
         savedCamDist = camDist;
-        if (!(g_viewTargetObj & 0x40)) {
-            if (!(g_viewTargetObj & 0x20)) {
+        if (!(g_viewTargetObj & VIEWOBJ_TARGET)) {
+            if (!(g_viewTargetObj & VIEWOBJ_AIRCRAFT)) {
                 if (g_projectiles[g_viewTargetObj].ttl != 0) {
                     g_viewTargetX = (uint32)(g_projectiles[g_viewTargetObj].mapX) << 5;
                     g_viewTargetY = (uint32)(g_projectiles[g_viewTargetObj].mapY) << 5;
@@ -833,16 +833,15 @@ void renderFrame() {
                 }
                 camDist = 5;
             } else {
-                // .... g_viewTargetObj & 0x1f
-                g_viewTargetX = g_simObjects[g_viewTargetObj & 0x1f].worldX;
-                g_viewTargetY = g_simObjects[g_viewTargetObj & 0x1f].worldY;
-                g_viewTargetAlt = g_simObjects[g_viewTargetObj & 0x1f].alt;
+                g_viewTargetX = g_simObjects[g_viewTargetObj & VIEWOBJ_AIRCRAFT_MASK].worldX;
+                g_viewTargetY = g_simObjects[g_viewTargetObj & VIEWOBJ_AIRCRAFT_MASK].worldY;
+                g_viewTargetAlt = g_simObjects[g_viewTargetObj & VIEWOBJ_AIRCRAFT_MASK].alt;
                 camDist = 5;
             }
         } else {
-            g_viewTargetX = (uint32)g_mapTargets.targets[g_viewTargetObj & 0x3f].mapX << 5;
-            g_viewTargetY = (uint32)g_mapTargets.targets[g_viewTargetObj & 0x3f].mapY << 5;
-            g_viewTargetAlt = g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & TARGETF_CARRIER ? 200 : 50;
+            g_viewTargetX = (uint32)g_mapTargets.targets[g_viewTargetObj & VIEWOBJ_TARGET_MASK].mapX << 5;
+            g_viewTargetY = (uint32)g_mapTargets.targets[g_viewTargetObj & VIEWOBJ_TARGET_MASK].mapY << 5;
+            g_viewTargetAlt = g_mapTargets.targets[g_viewTargetObj & VIEWOBJ_TARGET_MASK].flags & TARGETF_CARRIER ? 200 : 50;
             camDist = 7;
             if (g_autopilotEngaged != 0 && g_directorEventDeadline == -1) camDist = 6;
         }
@@ -854,8 +853,8 @@ void renderFrame() {
         g_viewPitch = -computeBearing((g_viewTargetAlt - g_playerViewAlt) >> 5, range);
         g_viewRoll = 0;
         camOffset = cosMul(g_viewPitch, 0x18 << camDist);
-        if (g_viewTargetObj & 0x60 || g_directorMode != 0) {
-            if (g_viewMode == 0x88) {
+        if (g_viewTargetObj & (VIEWOBJ_AIRCRAFT | VIEWOBJ_TARGET) || g_directorMode != 0) {
+            if (g_viewMode == VIEW_EXT_TARGET) {
                 g_camEyeX = sinMul(g_viewHeading + 0x8000, camOffset) + g_playerWorldX;
                 g_camEyeY = cosMul(g_viewHeading + 0x8000, camOffset) + g_playerWorldY;
                 g_camEyeZ = sinMul(g_viewPitch, 0x18 << camDist) + (4 << camDist) + g_playerViewAlt;
@@ -864,7 +863,7 @@ void renderFrame() {
                 g_camEyeX = sinMul(g_viewHeading, camOffset) + g_viewTargetX;
                 g_camEyeY = cosMul(g_viewHeading, camOffset) - g_viewTargetY + 0x100000;
                 g_camEyeZ = (4 << camDist) - sinMul(g_viewPitch, 0x18 << camDist) + g_viewTargetAlt;
-                if (g_viewTargetObj & 0x40 && g_mapTargets.targets[g_viewTargetObj & 0x3f].flags & TARGETF_CARRIER && g_camEyeZ < 132) {
+                if (g_viewTargetObj & VIEWOBJ_TARGET && g_mapTargets.targets[g_viewTargetObj & VIEWOBJ_TARGET_MASK].flags & TARGETF_CARRIER && g_camEyeZ < 132) {
                     g_camEyeZ = 132;
                 }
                 g_viewHeading += 0x8000;
@@ -898,7 +897,7 @@ void renderFrame() {
     }
     g_camEyeZ = g_camEyeZ < 0x10 ? 0x10 : g_camEyeZ;
     tmp = g_hudVisible;
-    g_hudVisible = (g_viewMode & 0xc0) == 0;
+    g_hudVisible = (g_viewMode & VIEWF_NO_COCKPIT) == 0;
     if (tmp != g_hudVisible) {
         gfx_waitRetrace();
         if (g_hudVisible != 0) {
@@ -909,7 +908,7 @@ void renderFrame() {
             UpdateThrottleState();
             drawWeaponAmmo();
             drawWeaponSelectMarker(missileSpecIndex);
-            if (g_mapMode == 0) {
+            if (g_mapMode == MAPMODE_MAP) {
                 redrawTacMap(g_playerMapX, g_playerMapY);
             }
             g_groundTargetLock = g_airTargetLock = 0xffff;
@@ -922,7 +921,7 @@ void renderFrame() {
     if (g_viewMode != g_lastViewKey) {
         if (g_viewMode == VIEW_LEFT || g_viewMode == VIEW_RIGHT || g_viewMode == VIEW_REAR) {
             gfx_waitRetrace();
-            if (gfx_getModecode() == 3) {
+            if (gfx_getModecode() == GFX_MODE_VGA) {
                 openBlitClosePic(g_viewMode == VIEW_LEFT ? "256Left.Pic" : g_viewMode == VIEW_RIGHT ? "256Right.Pic"
                                                                                                     : "256Rear.Pic",
                                  *g_pageFront);
@@ -940,7 +939,7 @@ void renderFrame() {
     }
     g_horizonGroundColor = g_world3dData[47];
     *(uint8 *)(&g_skyColorIndex) = 3;
-    if (g_detailLevel == 0 && commData->gfxModeNum != 0) {
+    if (g_detailLevel == DETAIL_LOW && commData->gfxModeNum != 0) {
         g_horizonGroundColor = 3;
         *(uint8 *)(&g_skyColorIndex) = 0x0b;
     }
@@ -949,7 +948,7 @@ void renderFrame() {
     render3DView(-g_viewHeading, g_viewPitch, g_viewRoll, g_camEyeX, g_camEyeY, (int32)g_camEyeZ, 0, 0, 320, g_pageFront[8] + 1);
     g_extraScaleShift = 0;
     g_savedPosVisible = g_posVisibleFlag;
-    if (g_viewMode == 0x41) {
+    if (g_viewMode == VIEW_REAR) {
         drawVectorShape(g_rearViewShape);
         gfx_setColor(0xf);
         g_lineX1 = 241;
@@ -970,7 +969,7 @@ void renderFrame() {
         g_drawPage = tmp;
     }
     gfx_flipPage();
-    g_hudBottomY = (g_activePanelMode == 0x13 || g_mapMode == 1 || g_hudVisible == 0) ? 200 : 97;
+    g_hudBottomY = (g_activePanelMode == 0x13 || g_mapMode == MAPMODE_RADAR || g_hudVisible == 0) ? 200 : 97;
 }
 
 void UpdateThrottleState(void) {
@@ -1023,7 +1022,7 @@ void waitForKeyPress(void) {
     savedTiming = g_frameTimingAccum;
 loop:
     while (kbhit() == 0);
-    if (_bios_keybrd(0) == 0x1900)
+    if (_bios_keybrd(0) == SCAN_ALT_P)
         goto loop;
     updateEngineSound();
     g_frameTimingAccum = savedTiming;

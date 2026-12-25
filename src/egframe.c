@@ -62,8 +62,8 @@ void updateFrame(void) {
 
     if (g_initPhase == 1) {
         g_playerPlaneFlags = 0;
-        if (gameData->difficulty == 4) {
-            gameData->difficulty = 2;
+        if (gameData->difficulty == DIFFICULTY_DEMO) {
+            gameData->difficulty = DIFFICULTY_VETERAN;
             g_autopilotEngaged = 1;
             g_playerPlaneFlags |= PLAYERF_TRAINING;
             *(char FAR *)&commData->trainingFlag |= 1;
@@ -90,8 +90,8 @@ void updateFrame(void) {
         recalcTimeScale();
         g_mapZoomLevel = 1;
         g_radarScopeRange = 1;
-        tmp = g_northSouthSign = (gameData->theater == 6) ? 1 : (gameData->theater & 1) ? 1
-                                                                                        : -1;
+        tmp = g_northSouthSign = (gameData->theater == THEATER_DESERT_STORM) ? 1 : (gameData->theater & 1) ? 1
+                                                                                                           : -1;
 
         if (((g_mapTargets.targets[g_targetSlots[0].viewIndex].flags) & TARGETF_CARRIER) != 0) {
             g_playerWorldX -= (int32)(tmp * 0x80);
@@ -112,7 +112,7 @@ void updateFrame(void) {
         setupLodDistances();
         commData->landingType = 1;
         g_gunAmmo = 1000;
-        if (g_missionStatus == 0 || g_autopilotEngaged != 0) {
+        if (g_missionStatus == DIFFICULTY_ROOKIE || g_autopilotEngaged != 0) {
             g_northSouthSign = ((uint16)(g_playerMapY - waypoints[1].mapY) < 0x8000u) ? 1 : -1;
             g_altitude = 2000;
             g_velocity = 8100;
@@ -120,7 +120,7 @@ void updateFrame(void) {
             UpdateThrottleState();
             *(char *)&g_playerPlaneFlags |= PLAYERF_GEAR_UP;
             *(char *)&g_playerPlaneFlags &= ~PLAYERF_BRAKES;
-            if (gameData->totalScore == 0 && gameData->theater != 6) {
+            if (gameData->totalScore == 0 && gameData->theater != THEATER_DESERT_STORM) {
                 for (i = 0; i < g_groundUnitCount - 4; i++) {
                     if ((i & 1) == 0) {
                         g_simObjects[i].flags.b[0] |= AIRCRAFTF_PRESENT;
@@ -135,7 +135,7 @@ void updateFrame(void) {
                 }
             }
         }
-        if (gameData->theater != 6) {
+        if (gameData->theater != THEATER_DESERT_STORM) {
             g_simObjects[1].flags.b[0] |= AIRCRAFTF_PRESENT;
             g_simObjects[1].alt = 2100;
             g_simObjects[1].speed = 700;
@@ -296,7 +296,7 @@ skip_target_section:
                 if ((uint16)(g_playerMapY - g_mapTargets.targets[g_closestThreatIndex].mapY) * g_northSouthSign >= 0x10 && (uint16)(g_playerMapY - g_mapTargets.targets[g_closestThreatIndex].mapY) * g_northSouthSign <= 0x14) {
                     if (abs((int16)(g_ourHead - ((1 - g_northSouthSign) << 0xe))) < 0x2000) {
                         g_autoCrashDive = 1;
-                        makeSound(22, 2);
+                        makeSound(SOUND_DECOY, 2);
                     }
                 }
             }
@@ -341,7 +341,7 @@ skip_target_section:
             }
         }
     end_landing_check:
-        if ((g_landingDoneFlag == 0) && (g_missionStatus == 0) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
+        if ((g_landingDoneFlag == 0) && (g_missionStatus == DIFFICULTY_ROOKIE) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
             if (abs(g_playerMapX - g_mapTargets.targets[g_closestThreatIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets.targets[g_closestThreatIndex].mapY) < 0x10) {
                 g_setThrust = g_velocity = g_altitude = 0;
                 g_playerWorldX = (int32)g_mapTargets.targets[g_closestThreatIndex].mapX << 5;
@@ -373,7 +373,7 @@ skip_autopilot:
             if ((gameData->unk4 != 0 || g_gunHits > 4 || g_fuelRemaining == 0) &&
                 g_ejectState == 0 && g_knots > 50) {
                 LogInfo(("DEATH: altitude-zero crash, tick=%d var547=%d 3AA5A=%d", frameTick, g_playerViewAlt, g_knots));
-                makeSound(0, 2);
+                makeSound(SOUND_BIG_EXPLOSION, 2);
                 setDrawColor(0);
                 fillRectBoth(0, 0, 319, 199);
                 waitFrameSync(120);
@@ -384,10 +384,10 @@ skip_autopilot:
         }
     }
 
-    if (g_savedPosVisible != 0 && (g_viewMode & 0x80) == 0) {
+    if (g_savedPosVisible != 0 && (g_viewMode & VIEWF_EXTERNAL) == 0) {
         LogInfo(("DEATH-path collision: g_savedPosVisible=%d unk4=%d var548=%d tick=%d", g_savedPosVisible, gameData->unk4, g_altitude, frameTick));
         if (gameData->unk4 != 0 && g_altitude != 0) {
-            makeSound(0, 2);
+            makeSound(SOUND_BIG_EXPLOSION, 2);
             gfx_waitRetrace();
             waitFrameSync(120);
             finalizeMission(2);
@@ -492,7 +492,7 @@ void countermeasures(int16 eventType) {
             strcat(strBuf, itoa(g_eventTimers[eventType], g_itoaScratch, 10));
             setTimedMessage(strBuf);
         }
-        makeSound(22, 2);
+        makeSound(SOUND_DECOY, 2);
     }
 }
 
@@ -530,7 +530,7 @@ void updateBulletsAndFire(void) {
     if (g_gunAmmo <= 0) goto no_fire;
     if (g_ejectState != 0) goto no_fire;
     g_gunAmmo = clampRange(g_gunAmmo - 40 / g_frameRateScaling, 0, 1000);
-    makeSound(4, 2);
+    makeSound(SOUND_GUN, 2);
     mag = 186 / g_frameRateScaling;
     *((int16 *)((char *)&bulletTracks[0].velZ + slot * 12)) = sinMul(g_ourPitch, mag) << 5;
     mag = cosMul(g_ourPitch, mag);
@@ -592,7 +592,7 @@ void initFrameRandom(void) {
     clearStatusPanel();
     frameTick = randomRange(0x1000) & 0x7ff8;
     seedSum = g_targetSlots[0].seedNoise + g_targetSlots[1].seedNoise;
-    g_nightMode = (gameData->theater == 6 ? 5 : 9) < randomRange(0x10);
+    g_nightMode = (gameData->theater == THEATER_DESERT_STORM ? 5 : 9) < randomRange(0x10);
     if (g_nightMode && g_dacSupported) {
         setupDac();
     }
@@ -705,7 +705,7 @@ void generateRandomRadioMessage(void) {
     switch (randomRange(3)) {
     case 0:
         idx = randomRange(g_mapTargetCount - 3) + 3;
-        g_viewTargetObj = idx + 0x40;
+        g_viewTargetObj = idx + VIEWOBJ_TARGET;
         g_viewMode = VIEW_MISSILE;
         placeString(idx);
         hudMessage(strBuf);
@@ -714,7 +714,7 @@ void generateRandomRadioMessage(void) {
         do {
             idx = randomRange(g_groundUnitCount);
         } while (g_simObjects[idx].speed == 0);
-        g_viewTargetObj = idx + 0x20;
+        g_viewTargetObj = idx + VIEWOBJ_AIRCRAFT;
         g_viewMode = VIEW_MISSILE;
         strcpy(strBuf, aircraftTypes[g_simObjects[idx].spec].name);
         strcat(strBuf, " on patrol");
@@ -769,7 +769,7 @@ void initMissionStrings() {
             g_targetNameTable[nameIdx++] = &g_stringPool[i + 1];
         }
     }
-    if (gameData->difficulty != 0) { // 1e6c
+    if (gameData->difficulty != DIFFICULTY_ROOKIE) { // 1e6c
         g_playerWorldX = ((int32)(g_mapTargets.targets[g_targetSlots[0].viewIndex].mapX) << 5) + 2;
         g_playerWorldY = (0x8000 - (int32)(g_mapTargets.targets[g_targetSlots[0].viewIndex].mapY)) << 5;
     } else {

@@ -365,48 +365,48 @@ extern const int8 g_targetCompatTable[260] = {
 struct Particle g_particles[8];
 
 /* sams[39]: threat/weapon spec table — name, lockRange (radar/detect range),
- * maxSpeed (projectile speed term), weaponClass (signed target-class index,
- * -1 = none), turnRate, modelId (category). Indexed by threat/weapon id. */
+ * maxSpeed (projectile speed term), weaponClass (WCLASS_*), turnRate, modelId
+ * (category). Indexed by threat/weapon id. */
 struct Sam sams[39] = {
-    {"None", 0, 0, 0, 1, 19},
-    {"SA-2", 125, 2000, 1, 4, 19},
-    {"SA-5", 150, 1800, 1, 1, 19},
-    {"SA-8B", 65, 1200, 2, 3, 19},
-    {"SA-10", 125, 1800, 3, 2, 19},
-    {"SA-11", 100, 1500, 2, 3, 19},
-    {"SA-12", 150, 2000, 3, 2, 19},
-    {"SA-13", 65, 900, 0, 4, 19},
-    {"SA-N-4", 30, 1200, 2, 3, 19},
-    {"SA-N-5", 30, 900, -1, 4, 19},
-    {"SA-N-6", 125, 1800, 3, 2, 19},
-    {"SA-N-7", 100, 1500, 2, 3, 19},
-    {"Hawk", 125, 900, 2, 3, 19},
-    {"Rapier", 65, 1200, 2, 4, 19},
-    {"Tiger", 30, 900, 1, 3, 19},
-    {"Seacat", 30, 900, 1, 3, 19},
-    {"AA-2", 14, 1500, -1, 4, 19},
-    {"AA-8", 12, 1800, 0, 5, 19},
-    {"AA-6", 50, 2400, 2, 2, 19},
-    {"AA-7", 34, 1800, 2, 2, 19},
-    {"AA-9", 82, 2000, 2, 3, 19},
-    {"AA-10", 64, 2000, 3, 4, 19},
-    {"AIM120", 32, 2400, 7, 4, 1},
-    {"AIM-9", 17, 2000, 7, 8, 1},
-    {"HARM", 20, 1200, 4, 2, 1},
-    {"Penguin", 32, 500, 5, 2, 19},
-    {"Harpoon", 60, 500, 5, 2, 19},
-    {"AGM-65", 32, 800, 6, 2, 13},
-    {"LGBOMB", 10, 0, 28, 2, 15},
-    {"RTBOMB", 0, 0, 29, 2, 15},
-    {"FFBOMB", 0, 0, 30, 2, 15},
-    {"AIM-7W", 44, 2400, 2, 4, 1},
-    {"AIM-9W", 12, 2000, 0, 5, 1},
-    {"SA-14", 16, 900, 0, 5, 1},
-    {"AA-6", 50, 2400, -1, 2, 19},
-    {"AA-7", 34, 1800, -1, 2, 19},
-    {"AA-9", 82, 2000, -1, 3, 19},
-    {"AA-10", 64, 2000, 0, 4, 19},
-    {"Equip.", 0, 0, 29, 0, 14},
+    {"None", 0, 0, WCLASS_HEAT_REAR, 1, 19},
+    {"SA-2", 125, 2000, WCLASS_RADAR_1, 4, 19},
+    {"SA-5", 150, 1800, WCLASS_RADAR_1, 1, 19},
+    {"SA-8B", 65, 1200, WCLASS_RADAR_2, 3, 19},
+    {"SA-10", 125, 1800, WCLASS_RADAR_3, 2, 19},
+    {"SA-11", 100, 1500, WCLASS_RADAR_2, 3, 19},
+    {"SA-12", 150, 2000, WCLASS_RADAR_3, 2, 19},
+    {"SA-13", 65, 900, WCLASS_HEAT_REAR, 4, 19},
+    {"SA-N-4", 30, 1200, WCLASS_RADAR_2, 3, 19},
+    {"SA-N-5", 30, 900, WCLASS_HEAT, 4, 19},
+    {"SA-N-6", 125, 1800, WCLASS_RADAR_3, 2, 19},
+    {"SA-N-7", 100, 1500, WCLASS_RADAR_2, 3, 19},
+    {"Hawk", 125, 900, WCLASS_RADAR_2, 3, 19},
+    {"Rapier", 65, 1200, WCLASS_RADAR_2, 4, 19},
+    {"Tiger", 30, 900, WCLASS_RADAR_1, 3, 19},
+    {"Seacat", 30, 900, WCLASS_RADAR_1, 3, 19},
+    {"AA-2", 14, 1500, WCLASS_HEAT, 4, 19},
+    {"AA-8", 12, 1800, WCLASS_HEAT_REAR, 5, 19},
+    {"AA-6", 50, 2400, WCLASS_RADAR_2, 2, 19},
+    {"AA-7", 34, 1800, WCLASS_RADAR_2, 2, 19},
+    {"AA-9", 82, 2000, WCLASS_RADAR_2, 3, 19},
+    {"AA-10", 64, 2000, WCLASS_RADAR_3, 4, 19},
+    {"AIM120", 32, 2400, WCLASS_AIR_TO_AIR, 4, 1},
+    {"AIM-9", 17, 2000, WCLASS_AIR_TO_AIR, 8, 1},
+    {"HARM", 20, 1200, WCLASS_ANTI_RADAR, 2, 1},
+    {"Penguin", 32, 500, WCLASS_ANTI_SHIP, 2, 19},
+    {"Harpoon", 60, 500, WCLASS_ANTI_SHIP, 2, 19},
+    {"AGM-65", 32, 800, WCLASS_AIR_TO_GROUND, 2, 13},
+    {"LGBOMB", 10, 0, WCLASS_GUIDED_BOMB, 2, 15},
+    {"RTBOMB", 0, 0, WCLASS_RETARDED_BOMB, 2, 15},
+    {"FFBOMB", 0, 0, WCLASS_FREE_FALL_BOMB, 2, 15},
+    {"AIM-7W", 44, 2400, WCLASS_RADAR_2, 4, 1},
+    {"AIM-9W", 12, 2000, WCLASS_HEAT_REAR, 5, 1},
+    {"SA-14", 16, 900, WCLASS_HEAT_REAR, 5, 1},
+    {"AA-6", 50, 2400, WCLASS_HEAT, 2, 19},
+    {"AA-7", 34, 1800, WCLASS_HEAT, 2, 19},
+    {"AA-9", 82, 2000, WCLASS_HEAT, 3, 19},
+    {"AA-10", 64, 2000, WCLASS_HEAT_REAR, 4, 19},
+    {"Equip.", 0, 0, WCLASS_RETARDED_BOMB, 0, 14},
 };
 
 /* aircraftTypes[19]: enemy/AI aircraft catalogue indexed by SimObject.spec —
@@ -1871,8 +1871,8 @@ struct SpriteParams blitSpriteParams = {
     {0x01, 0x01, 0x00} /* pad19[0] init */
 };
 
-/* voiceCueThresholds[0..2]: per-weapon digital-voice-cue thresholds (vs f15DgtlResult).
-   playVoiceCue also indexes [4] (weaponIdx can be 4), an over-read. */
+/* voiceCueThresholds[0..2]: per-weapon digital-voice-cue thresholds (vs f15DgtlResult). */
+// BUGFIX: playVoiceCue(4) reads past the end of this array.
 extern const int16 voiceCueThresholds[3] = {0x31F3, 0x4796, 0x5C92};
 int16 g_hudBottomY = 108;
 /* g_rearViewShape: vector-shape display list for drawVectorShape (two outlined boxes,

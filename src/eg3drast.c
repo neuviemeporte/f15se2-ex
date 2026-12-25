@@ -1524,7 +1524,7 @@ static void renderHorizonSky(void) {
     dividend = imul16(g_sphereRadius, 256);
     if (g_sphereDistZ > 0x1F0B) {
         scale = (int16)sdiv32by16(dividend, g_sphereDistZ);
-        if (g_detailLevel == 2) {
+        if (g_detailLevel == DETAIL_HIGH) {
             int16 hb = (int16)(((uint16)g_viewPosZ) >> 8);
             scale -= ((hb + (hb >> 1)) >> 3) + 4;
         }
@@ -1609,7 +1609,7 @@ static void renderHorizonSky(void) {
             }
             clampSpansForFill();
             gfx_dirtyRect(g_spanBuf.minX, g_dirtyRectMinY, g_dirtyRectMaxY);
-            if (g_detailLevel == 2) break;
+            if (g_detailLevel == DETAIL_HIGH) break;
             g_horizonSideFlag ^= -1;
             if (g_horizonSideFlag == 0) break;
             gfx_setColor(g_horizonGroundColor);
@@ -1620,7 +1620,7 @@ static void renderHorizonSky(void) {
         int16 doFill = 1;
         if (g_sphereRadius >= 0) {
             gfx_setColor(g_horizonGroundColor);
-            if (g_detailLevel == 2) doFill = 0;
+            if (g_detailLevel == DETAIL_HIGH) doFill = 0;
         }
         if (doFill) {
             clampScanlineSpan(0, 0, g_clipMaxY);
@@ -2195,7 +2195,7 @@ void FAR projectSceneObject(char FAR *model, int16 yaw, int16 pitch, int16 roll,
 
     skipDisplayListByLod(&p);
     opcode = *p;
-    if (*(uint16 *)&p == 1 && g_detailLevel != 2) return;
+    if (*(uint16 *)&p == 1 && g_detailLevel != DETAIL_HIGH) return;
     cl = opcode;
     if ((opcode & 0x60) == 0x60) { /* storeObjTransformByOpcode */
         int16 idx = (*p) & 3;

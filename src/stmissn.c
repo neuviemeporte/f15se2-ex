@@ -104,8 +104,8 @@ void missionSelect() {
     gameData->difficulty = missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameData->difficulty);
     Log(("missionSelect(): selected difficulty: %d", gameData->difficulty));
 selectTheater:
-    if (gameData->theater > 4)
-        gameData->theater = 4;
+    if (gameData->theater > THEATER_OTHER)
+        gameData->theater = THEATER_OTHER;
     checkDiskA();
     nearmemset(scenarioFoundArr, 0, 5);
     gameData->theater = missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameData->theater);
@@ -127,14 +127,14 @@ selectTheater:
             waitJoyKey();
             goto selectTheater;
         }
-        gameData->theater = missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + 4;
-        if (gameData->theater == 8) {
+        gameData->theater = missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + THEATER_NORTH_CAPE;
+        if (gameData->theater == THEATER_OTHER_BACK) {
             goto selectTheater;
         }
     }
 
     // show mission type dialog for desert storm
-    if (gameData->theater == THEATER_DS && gameData->difficulty != DIFFICULTY_DEMO) {
+    if (gameData->theater == THEATER_DESERT_STORM && gameData->difficulty != DIFFICULTY_DEMO) {
         scenarioFoundArr[0] = scenarioFoundArr[1] = 0;
         scenarioFoundArr[2] = scenarioFoundArr[3] = scenarioFoundArr[4] = 1;
         if (missionMenuSelect(missTypeNames, missTypeDesc, "MISSION TYPE", 0) == 0) {

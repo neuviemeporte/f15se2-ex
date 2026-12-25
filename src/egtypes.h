@@ -43,6 +43,10 @@
 #define PLAYERF_SECONDARY_DONE 0x2000 /* must be PLAYERF_PRIMARY_DONE >> 1, see markTargetReached() */
 #define PLAYERF_PRIMARY_DONE 0x4000
 
+/* Bits in the ViewMode values. */
+#define VIEWF_EXTERNAL 0x80   /* camera is outside the plane */
+#define VIEWF_NO_COCKPIT 0xc0 /* either bit set: full screen, no instrument panel */
+
 typedef enum {
     VIEW_COCKPIT = 0,
     VIEW_REAR = 0x41,
@@ -58,5 +62,41 @@ typedef enum {
     VIEW_TARGET = 0x8b,
     VIEW_EJECT = 0x8c
 } ViewMode;
+
+/* g_viewTargetObj and scheduleEventCheck() say which object the camera follows. A plain
+ * number is a g_projectiles[] slot; one of these bits makes it an index into g_simObjects[]
+ * or g_mapTargets. */
+#define VIEWOBJ_AIRCRAFT 0x20
+#define VIEWOBJ_TARGET 0x40
+#define VIEWOBJ_AIRCRAFT_MASK 0x1f
+#define VIEWOBJ_TARGET_MASK 0x3f
+
+/* Values of g_detailLevel. */
+#define DETAIL_LOW 0
+#define DETAIL_MEDIUM 1
+#define DETAIL_HIGH 2
+#define DETAIL_VGA 3 /* DETAIL_HIGH plus a shaded sky; Alt-D only offers it in VGA mode */
+
+/* Values of g_mapMode: what the left cockpit display shows. */
+#define MAPMODE_MAP 0
+#define MAPMODE_RADAR 1 /* never set; zooming changes the radar range instead */
+
+/* Sounds for makeSound(). The values are byte offsets into the sound driver's table of
+ * 18 words, so they are always even. Named after where the game plays them. */
+#define SOUND_BIG_EXPLOSION 0 /* player hit or crashed, mission target destroyed */
+#define SOUND_EXPLOSION 2
+#define SOUND_GUN 4
+#define SOUND_ENEMY_LAUNCH 6
+#define SOUND_MISSILE_CLOSE 10 /* enemy missile about to hit */
+#define SOUND_TOUCHDOWN 12
+#define SOUND_ENGINE_START 14
+#define SOUND_ENGINE_STOP 16
+#define SOUND_MISSILE_FIRED 18
+#define SOUND_STALL 20
+#define SOUND_DECOY 22 /* flare or chaff released; also catching the carrier's wire */
+#define SOUND_BOMB_RELEASED 24
+#define SOUND_CATAPULT 28
+#define SOUND_GEAR 32
+#define SOUND_EJECT 34
 
 #endif /* F15_SE2_EGTYPES */
