@@ -16,7 +16,10 @@ strict_check.py checks that the addresses belong to the right variables.
 
 Also shows how many routines are at their original address and compares the
 load image, the relocations, the data segment and the header. Exits with 1 if
-more than --max-different routines are different or missing.
+more than --max-different routines are different or missing, or with
+--identical if anything but the header's checksum and the place and order of the
+relocation table differs. Those three come from the program that unpacked the
+originals.
 """
 import argparse
 import collections
@@ -28,6 +31,7 @@ from strict_check import JUMP_TABLE, LOWEST_ADDRESS, ROOT, Exe, plain
 
 HEADER = ['bytes in last page', 'pages', 'relocations', 'header paragraphs', 'minimum memory',
           'maximum memory', 'ss', 'sp', 'checksum', 'ip', 'cs', 'relocation table']
+FROM_UNPACKER = 'checksum', 'relocation table'
 KINDS = 'identical', 'addresses', 'different', 'missing'
 
 # The 3D assembly uses bp as an index too. No argument is this far from bp.
@@ -146,11 +150,13 @@ def compare_bytes(ref, tgt):
 
 
 def show_bytes(title, ref, tgt):
+    """Whether they are the same."""
     first, same = compare_bytes(ref, tgt)
     if first is None:
         print(f'  {title}: identical, {len(ref)} bytes')
     else:
         print(f'  {title}: {len(ref)} bytes, {len(tgt)} in the rebuild, {same} equal, first difference at {first:#x}')
+    return first is None
 
 
 def main():
@@ -158,6 +164,7 @@ def main():
     parser.add_argument('exe', choices=['start', 'egame', 'end'])
     parser.add_argument('-v', '--verbose', action='store_true', help='list every routine and the header')
     parser.add_argument('--max-different', type=int, metavar='N', help='how many routines may be different or missing')
+    parser.add_argument('--identical', action='store_true', help='fail if the image, relocations or header differ')
     args = parser.parse_args()
 
     ref, tgt = Program(f'{ROOT}/bin/{args.exe}.exe'), Program(f'{ROOT}/build/{args.exe}.exe')
@@ -175,7 +182,7 @@ def main():
     print(f'{args.exe}: ' + ', '.join(
         f'{sum(r.kind == k for r in results)} {k} ({sum(r.size for r in results if r.kind == k)} bytes)' for k in KINDS))
     print(f'  routines at their original address: {sum(r.ref == r.tgt for r in results)} of {len(results)}')
-    show_bytes('load image', ref.image, tgt.image)
+    same_image = show_bytes('load image', ref.image, tgt.image)
     show_bytes('data segment', ref.image[ref_data:], tgt.image[tgt_data:])
     print(f'  relocations: {len(ref.relocations)}, {len(tgt.relocations)} in the rebuild, '
           f'{len(ref.relocations & tgt.relocations)} equal')
@@ -184,6 +191,13 @@ def main():
     if args.max_different is not None and wrong > args.max_different:
         print(f'expected at most {args.max_different} routines that are different or missing, found {wrong}')
         return 1
+    if args.identical:
+        fields = [title for title, r, t in zip(HEADER, ref.header, tgt.header) if r != t and title not in FROM_UNPACKER]
+        for title in fields:
+            print(f'header differs in {title}')
+        if not same_image or ref.relocations != tgt.relocations or fields:
+            print('expected an identical executable')
+            return 1
     return 0
 
 

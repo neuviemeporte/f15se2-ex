@@ -155,25 +155,6 @@ struct Plane {
 STATIC_ASSERT(sizeof(struct Plane) == 32);
 #define PLANESIZE 32
 
-/* SamDataEntry: 32-byte record in end.exe's planeArray/samDataTable.
- * Unlike struct Plane (start.exe), this has 8 prefix bytes before the name.
- * These records are the shared enemy-aircraft table read with an 8-byte phase
- * shift, so a record's prefix words actually hold the PRECEDING entry's
- * model/view/kill fields (compare struct AircraftType). end.exe only reads the
- * name and the validFlag sentinel; the other columns are unused here. */
-struct SamDataEntry {
-    int16 validFlag;        /* +0x00 preceding entry's modelId; -1 = no-3D-model sentinel */
-    int16 prevViewModelId;  /* +0x02 preceding entry's viewModelId (unused in end.exe) */
-    int16 prevViewModelFar; /* +0x04 preceding entry's viewModelIdFar (unused) */
-    int16 prevKillCount;    /* +0x06 preceding entry's killCount (unused) */
-    char name[8];           /* "MIG-23\0 " - null-terminated, space at [7] precedes nickname */
-    char nickname[10];      /* "Flogger\0\0\0" */
-    int16 maxSpeed;
-    int16 range;
-    int16 maneuverability; /* +0x1e turn/agility rating (unused in end.exe) */
-};
-STATIC_ASSERT(sizeof(struct SamDataEntry) == 32);
-
 struct TerrainPtrTable {
     struct TerrainTile *entries[32];
 };
@@ -487,7 +468,7 @@ struct MissileSpec {
 };
 STATIC_ASSERT(sizeof(struct MissileSpec) == 4);
 
-/* SpriteParams: 28-byte sprite blit descriptor passed by pointer to gfx overlay.
+/* SpriteParams: 30-byte sprite blit descriptor passed by pointer to gfx overlay.
  * Fields at +0x10..0x17 are constant config bytes set at init time.
  * The graphics overlay reads all fields by offset from the struct base address. */
 #pragma pack(1)
@@ -506,28 +487,26 @@ struct SpriteParams {
     uint8 byte16;   /* +0x16: 0x3F */
     uint8 byte17;   /* +0x17: 0x01 */
     uint8 flags;    /* +0x18: blit flags */
-    uint8 pad19[3]; /* +0x19 */
+    uint8 pad19[5]; /* +0x19 */
 };
 #pragma pack()
-STATIC_ASSERT(sizeof(struct SpriteParams) == 28);
+STATIC_ASSERT(sizeof(struct SpriteParams) == 30);
 
-/* PageDesc: 24-byte page descriptor used by graphics overlay.
+/* PageDesc: 22-byte page descriptor used by graphics overlay.
  * The overlay receives a pointer to this struct and reads fields by offset.
- * The selfPtr field at +0x16 points back to the start of the struct.
  * C code accesses color/font directly; overlay accesses by word index from pointer. */
 #pragma pack(1)
 struct PageDesc {
-    int16 pageNum;  /* +0x00: page number (1, 2, 3, or 0 for screen) */
-    uint8 pad1[2];  /* +0x02 */
-    int16 color;    /* +0x04: draw color / text color */
-    uint8 byte6;    /* +0x06: constant (0x0B, 0x0C, or 0x00) */
-    uint8 pad2[5];  /* +0x07 */
-    int16 font;     /* +0x0C: font index */
-    uint8 pad3[8];  /* +0x0E */
-    int16 *selfPtr; /* +0x16: pointer to start of this struct (pageNum field) */
+    int16 pageNum; /* +0x00: page number (1, 2, 3, or 0 for screen) */
+    uint8 pad1[2]; /* +0x02 */
+    int16 color;   /* +0x04: draw color / text color */
+    uint8 byte6;   /* +0x06: constant (0x0B, 0x0C, or 0x00) */
+    uint8 pad2[5]; /* +0x07 */
+    int16 font;    /* +0x0C: font index */
+    uint8 pad3[8]; /* +0x0E */
 };
 #pragma pack()
-STATIC_ASSERT(sizeof(struct PageDesc) == 22 + sizeof(void *));
+STATIC_ASSERT(sizeof(struct PageDesc) == 22);
 
 #pragma pack(1)
 struct TileSceneObject {

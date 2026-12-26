@@ -17,42 +17,34 @@ extern int16 lineX2;
 extern int16 lineY2;
 extern int16 clipMaxX;
 extern int16 clipMaxY;
-extern int16 lastDrawX;
-extern int16 prevDrawX;
-extern int16 lastDrawY;
-extern int16 prevDrawY;
-extern char popupVisible;
-extern int32 missionScore;
-extern int16 popupX;
-extern int16 popupY;
-extern char scoreString[];
-extern TargetBlock targetBlock;
+extern int16 legEndMapX;
+extern int16 prevTrackX;
+extern int16 legEndMapY;
+extern int16 prevTrackY;
+extern char eventPopupShown;
+extern int32 totalPoints;
+extern int16 eventPicX;
+extern int16 eventPicY;
+extern char reportString[];
+extern TargetBlock targetData;
 extern const int16 mapViewX1;
 extern const int16 mapViewY1;
 extern const int16 mapViewX2;
 extern const int16 mapViewY2;
-extern uint16 cursorX;
-extern uint16 cursorY;
-extern struct GameComm FAR *commData;
+extern uint16 cursorTipPosX;
+extern uint16 cursorTipPosY;
+extern struct GameComm FAR *commonInfo;
 extern uint8 cbreakHit;
-extern uint16 *colorTablePtr;
-extern char inputChanged;
-extern int16 colorAnimIdx;
-extern int16 colorAnimEnabled;
-extern char joyRepeatFlag;
-extern char spriteToggle;
-extern char animDone;
 extern uint8 timerCounter3;
 extern uint8 timerCounter4;
-extern char enterPressed;
+extern char selectDone;
 extern int16 colorStyleTable[];
 extern struct SpriteParams *spriteAirBlink;
 extern struct SpriteParams *spriteSamBlink;
 extern struct SpriteParams *spriteGroundBlink;
 extern struct SpriteParams *spriteWaypointBlink;
-extern int16 curRecordIdx;
-extern char slotInfoTable[]; /* slot info table, 16 bytes per slot */
-extern char ejectedFlag;
+extern int16 flightEventNum;
+extern char ejectedEvent;
 extern const int16 popupSpriteY[];
 extern const int16 popupSpriteX[];
 extern struct SpriteParams *spriteAir;
@@ -79,22 +71,24 @@ extern int16 *cursorBoundsPtr;
 extern const char *theaterSprFiles[];
 extern const char *debriefMenuStrings[];
 extern MenuItem debriefMenuItems[];
-extern int16 worldDataReady;
-extern char *worldStrings[];
-extern char worldStringBuf[];
-extern FILE *worldBufHandle;
-extern struct WorldObject worldObjects[];
-extern int16 worldWaypointCount;
-extern uint8 worldRouteTable[];
-extern int16 worldRouteCount;
-extern uint8 worldSamTable[];
+extern int16 worldBufLoaded;
+extern char *placeNames[];
+extern char worldStrBuf[];
+extern FILE *worldFileHandle;
+extern struct WorldObject targetObjectTable[];
+extern int16 worldWaypointsNum;
+extern int16 worldFileValue;
+extern int16 baseRouteCount;
+extern uint8 worldSamList[];
 extern uint8 worldUnitFlags[];
-extern int16 worldGridSize;
+extern int16 wldCellSize;
 extern uint8 worldMiscHeader[];
 extern struct WeaponDataBlock weaponDataBlock;
-extern uint16 worldObjectCount;
-extern int16 worldSamCount;
-extern int16 totalFlightRecords;
+extern uint16 mapObjTotal;
+extern int16 worldThreatCount;
+extern int16 totalEvents;
+extern int16 debriefMenuItemArg;
+extern char animExitRequested;
 
 /* The flight recording read back from the COMM block is one contiguous 0x600
  * block. The DOS build viewed it as a 2-byte time head plus a FlightRecord
@@ -105,45 +99,44 @@ extern int16 totalFlightRecords;
  * before record i, i.e. flightTimeTable[i*3] == (int*)&flightRecords[i] - 1
  * (see enbrief.c). The views are constant-address expressions into one fixed
  * buffer, so they compile to the same direct accesses as before. */
-extern uint8 flightDataBuf[0x600];
-#define flightTimeTable ((int16 *)flightDataBuf)
-#define flightRecords ((FlightRecord *)(flightDataBuf + 2))
+extern uint8 replayDataBuf[0x600];
+#define flightTimeTable ((int16 *)replayDataBuf)
+#define flightRecords ((FlightRecord *)(replayDataBuf + 2))
 extern struct PageDesc awardPageDesc;
 extern int16 *awardPage;
-extern char textBuf[];
+extern char awardStr[];
 extern const char *rankNames[];
 extern const int32 promoThresholds[];
 extern const char *medalNames[];
 extern const int32 medalThresholds[];
 extern int16 secondaryHit;
-extern int16 primaryHit;
-extern int16 airMissed;
-extern int16 airKilled;
-extern int16 groundMissed;
-extern int16 samMissed;
-extern int16 groundKilled;
-extern int16 samKilled;
-extern char unitTypeTable[];
-extern char gridFlags[];
-extern struct Game FAR *gameData;
-extern char hercFlag;
+extern int16 primaryHits;
+extern int16 friendlyObjectsKilled;
+extern int16 enemyObjectsKilled;
+extern int16 alliedSurfaceLost;
+extern int16 ownPlanesDowned;
+extern int16 enemySurfaceLost;
+extern int16 enemyPlanesDowned;
+extern char unitSideTable[];
+extern char mapCellSides[];
+extern struct Game FAR *gameVars;
+extern char hercMode;
 extern uint8 joyAxes[];
-extern int16 hasVgaMode;
-extern int16 gfxBufSeg;
-extern int16 vgaBufSeg;
-extern int16 vgaBufSeg2;
+extern int16 mcgaVgaFlag;
+extern int16 auxGfxBufferSegment;
+extern int16 vgaBackSeg;
+extern int16 vgaBackScreenSeg;
 extern int16 vgaBufOffset;
-extern int16 spriteBufSeg;
-extern int16 missionResult;
-extern int16 selectedMenuItem;
-extern uint8 FAR *worldBuf;
+extern int16 spriteSheetBufPtr;
+extern int16 flightResult;
+extern int16 curDebriefItem;
 
 /* Named views into weaponDataBlock[] (offsets documented in endata.c):
- *   planeArray     +0x156  SamDataEntry[] — enemy aircraft specs
+ *   planeArray     +0x156  AircraftType[] — enemy aircraft specs
  *   samWeaponTable +0x3B6  Sam[]          — SAM/missile entries
  *   nightMission   +0x6DA  int16          — night-mission flag
  */
-#define planeArray ((struct SamDataEntry *)((uint8 *)&weaponDataBlock + 0x156))
+#define planeArray ((struct AircraftType *)((uint8 *)&weaponDataBlock + 0x156))
 #define samWeaponTable ((struct Sam *)((uint8 *)&weaponDataBlock + 0x3B6))
 #define nightMission (*(int16 *)((uint8 *)&weaponDataBlock + 0x6DA))
 

@@ -1310,9 +1310,9 @@ struct SpriteParams blitSpriteParams = {
     0x61,
     {0, 0, 0},
     0x3F,
-    0x01,              /* +0x10..0x17 config bytes */
-    0x01,              /* flags */
-    {0x01, 0x01, 0x00} /* pad19[0] init */
+    0x01,                          /* +0x10..0x17 config bytes */
+    0x01,                          /* flags */
+    {0x01, 0x01, 0x00, 0x01, 0x00} /* pad19[0] init */
 };
 
 /* voiceCueThresholds[0..2]: per-weapon digital-voice-cue thresholds (vs f15DgtlResult). */
@@ -1410,9 +1410,9 @@ struct SpriteParams gaugeSpriteParams = {
     0xAF,
     {0, 0x78, 0},
     0xC7,
-    0x00,              /* +0x10..0x17 config bytes */
-    0x10,              /* flags */
-    {0x01, 0x01, 0x00} /* pad19 */
+    0x00,                          /* +0x10..0x17 config bytes */
+    0x10,                          /* flags */
+    {0x01, 0x01, 0x00, 0x01, 0x00} /* pad19 */
 };
 
 /* g_radarScopeRange: radar range. g_mapCenterX/590: standalone int16 scalars.

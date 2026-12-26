@@ -45,69 +45,65 @@ uint8 FAR *worldBuf = 0;
 
 /* Sprite blit params struct */
 struct SpriteParams spriteParams = {
-    0, 0, 0, 0, 0, 0, 0, 0, /* bufPtr..height */
-    {0, 0},                 /* pad10 */
-    0x6D,                   /* byte12 */
-    {0, 0, 0},              /* pad13 */
-    0x3F,                   /* byte16 */
-    0x01,                   /* byte17 */
-    0x01,                   /* flags */
-    {0x01, 0x01, 0x00}      /* pad19 */
+    0, 0, 0, 0, 0, 0, 0, 0,        /* bufPtr..height */
+    {0, 0},                        /* pad10 */
+    0x6D,                          /* byte12 */
+    {0, 0, 0},                     /* pad13 */
+    0x3F,                          /* byte16 */
+    0x01,                          /* byte17 */
+    0x01,                          /* flags */
+    {0x01, 0x01, 0x00, 0x01, 0x00} /* pad19 */
 };
 
-/* Page descriptors - 24-byte structs passed by pointer to graphics overlay */
+/* Page descriptors - 22-byte structs passed by pointer to graphics overlay */
 struct PageDesc page1Desc = {
-    1,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0,                        /* color (drawColor) */
-    0x0B,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font (fontIndex) */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&page1Desc       /* selfPtr (page1NumPtr) */
+    1,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color (drawColor) */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font (fontIndex) */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
 };
 int16 *page1NumPtr = (int16 *)&page1Desc;
 struct PageDesc page2Desc = {
-    2,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0,                        /* color */
-    0x0B,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&page2Desc       /* selfPtr (page2NumPtr) */
+    2,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
 };
 int16 *page2NumPtr = (int16 *)&page2Desc;
 struct PageDesc page3Desc = {
-    3,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0,                        /* color */
-    0x0B,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&page3Desc       /* selfPtr */
+    3,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
 };
+int16 *page3NumPtr = (int16 *)&page3Desc;
 struct PageDesc screenDesc = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    7,                        /* color (textColor) */
-    0x00,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&screenDesc      /* selfPtr (screenBuf) */
+    0,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    7,                       /* color (textColor) */
+    0x00,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
 };
 int16 *screenBuf = (int16 *)&screenDesc;
 struct PageDesc pageNumPageDesc = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0x0C,                     /* color */
-    0x00,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    3,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&pageNumPageDesc /* selfPtr (pageNumPtr) */
+    0,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0x0C,                    /* color */
+    0x00,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    3,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
 };
 int16 *pageNumPtr = (int16 *)&pageNumPageDesc;
 

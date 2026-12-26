@@ -1,5 +1,4 @@
-/* endata.c — Data definitions
- */
+/* endata.c — the data that no single file of end.exe owns */
 #include "inttype.h"
 #include "pointers.h"
 #include "struct.h"
@@ -12,7 +11,6 @@
  *
  * Key offsets within weaponDataBlock[]:
  *   planeArray:     +0x156 (342)
- *   samDataTable:   +0x16E (366)
  *   samWeaponTable: +0x3B6 (950)
  *   nightMission:   +0x6DA (1754)
  */
@@ -4081,287 +4079,89 @@ struct WeaponDataBlock weaponDataBlock = {
     {/* +0x0FA0 */
      0xFE, 0xFF, 0x00, 0x00, 0x00, 0x00}};
 
-/* Rank name pointer table (index 0 = empty, 1-6 = promotable ranks) */
-const char *rankNames[] = {
-    "",
-    "1st Lieutenant.",
-    "Captain.",
-    "Major.",
-    "Lt Colonel.",
-    "Colonel.",
-    "General."};
-
-/* Medal name pointer table */
-const char *medalNames[] = {
-    "Air Force Commendation Medal.",
-    "Distinguished Flying Cross.",
-    "Silver Star.",
-    "Air Force Cross.",
-    "Congressional Medal of Honor."};
-
-/* Popup sprite coordinate tables (18 entries each, as int arrays) */
-extern const int16 popupSpriteY[] = {0, 0, 0, 0, 0, 0, 40, 40, 40, 40, 40, 40, 80, 80, 80, 80, 80, 80};
-extern const int16 popupSpriteX[] = {0, 48, 96, 144, 192, 240, 0, 48, 96, 144, 192, 240, 0, 48, 96, 144, 192, 240};
-
-/* Map view bounds */
-extern const int16 mapViewX1 = 8;
-extern const int16 mapViewY1 = 10;
-extern const int16 mapViewX2 = 232;
-extern const int16 mapViewY2 = 178;
-
-/* colorStyleTable - color/style table (16 int16 entries) */
-int16 colorStyleTable[] = {
-    0x0006, 0x009D, 0x00DB, 0x00BD, 0x00D9, 0x0093, 0x0039, 0x0002,
-    0x0078, 0x0087, 0x0000, 0x0000, 0x0000, 0x0000, 0x008D, 0x0000};
-
-/* ===== BSS variables ===== */
-
-/* Text buffer for string formatting */
-char textBuf[100];
-
-/* Unit/grid data tables */
-char unitTypeTable[100];
-char gridFlags[256];
-
-/* Target data — one contiguous 36-byte block (see TargetBlock / readWorldData) */
-TargetBlock targetBlock;
-
-/* Score string buffer */
-char scoreString[512];
-
-/* Kill/miss counters */
-int16 samKilled;
-int16 samMissed;
-int16 groundKilled;
-int16 groundMissed;
-int16 airKilled;
-int16 airMissed;
-
-/* Menu/input state */
-int16 selectedMenuItem;
-int16 missionResult;
-char enterPressed;
-
-/* Drawing state */
-int16 lastDrawX;
-int16 prevDrawX;
-int16 lastDrawY;
-int16 prevDrawY;
-char popupVisible;
-int16 primaryHit;
-
-/* Mission scoring (32-bit score occupying the slot the decompiler split into
- * missionScore/missionScoreHi). */
-int32 missionScore;
-int16 secondaryHit; /* BSS had 242 bytes here but only first int is named */
-
-/* Map state */
-char ejectedFlag;
-int16 popupX;
-int16 popupY;
-
-/* World data */
-int16 worldDataReady;
-char *worldStrings[100];
-char worldStringBuf[750];
-FILE *worldBufHandle;
-
-/* Graphics animation state (from BSS) */
-uint16 *colorTablePtr;
-char inputChanged;
-int16 colorAnimIdx;
-int16 colorAnimEnabled;
-char joyRepeatFlag;
-char spriteToggle;
-char animDone;
-int16 curRecordIdx;
-/* worldObjects is accessed as struct WorldObject[]. This is only an 8-byte BSS stub: readWorldData loads
- * worldObjectCount<<4 (up to 0x4B*16 = 1200) bytes here, deliberately spilling
- * through totalFlightRecords into slotInfoTable to reproduce the original
- * end.exe BSS layout (map/end.map). Do NOT retype it to the full array. */
-char worldObjects[8];
-int16 totalFlightRecords;
-/* 16-bytes-per-slot table, indexed [unitId*16] (unitId masked to 0x7F). The
- * original reserves 0x4700-0x4256 = 1194 bytes here (map/end.map: slotInfoTable
- * -> gridFlags). */
-char slotInfoTable[1194];
-uint16 cursorX;
-uint16 cursorY;
-char hercFlag[518];
-int16 hasVgaMode[2];
-int16 spriteBufSeg;
-int16 vgaBufSeg;
+/* The linker orders uninitialised variables by a hash of their names, see
+ * tools/link_hash.py. These names give the order of the original, so check them
+ * with verify-exact when changing one. The unused ones fill gaps in it. */
+char awardStr[100];
+/* Only the first word is loaded, nothing reads it */
+uint8 worldMiscHeader[4];
+FILE *worldFileHandle;
+struct Game FAR *gameVars;
+int16 unusedIntV;
+/* Loaded, but nothing reads it */
+int16 worldFileValue;
+int16 unusedIntW;
+char animExitRequested;
+int16 worldWaypointsNum;
+/* What the pilot has hit: planes, vehicles (surface) and buildings (objects) */
+int16 enemyPlanesDowned;
+int16 ownPlanesDowned;
+int16 unusedIntMT;
+struct WorldObject targetObjectTable[75];
+int16 unusedIntMW;
+/* 16 x 16 map cells, bits 0 and 1 are set where vehicles are friendly */
+char mapCellSides[256];
+TargetBlock targetData;
+char reportString[512];
+int16 mcgaVgaFlag;
+int16 unusedIntNZ;
+/* Which of the flightRecords is shown */
+int16 flightEventNum;
+uint8 worldSamList[720];
+char hercMode;
+int16 unusedIntOX;
+int16 unusedIntPU;
+int16 totalEvents;
+/* See flightTimeTable and flightRecords in endata.h */
+uint8 replayDataBuf[0x600];
+int16 curDebriefItem;
+int32 unusedIntRS;
+int16 enemySurfaceLost;
+int16 alliedSurfaceLost;
+int16 flightResult;
+char unusedAB;
+char selectDone;
+/* How many of targetObjectTable are loaded */
+uint16 mapObjTotal;
+uint8 worldUnitFlags[100];
+int16 unusedBE;
+/* Bit 6 is set for friendly units */
+char unitSideTable[100];
+int16 debriefMenuItemArg;
+int16 wldCellSize;
+int16 worldBufLoaded;
+char unusedBK[12];
+char ejectedEvent;
+int16 legEndMapX;
+int16 prevTrackX;
+uint16 cursorTipPosX;
+int16 unusedBR;
+int16 legEndMapY;
+uint16 cursorTipPosY;
+int16 prevTrackY;
+char eventPopupShown;
+int16 primaryHits;
+int16 worldThreatCount;
+int32 unusedA;
+/* The strings in worldStrBuf */
+char *placeNames[100];
+char worldStrBuf[750];
+int32 totalPoints;
+int16 secondaryHit;
+char unusedZ[240];
+int16 baseRouteCount;
+struct GameComm FAR *commonInfo;
+int16 enemyObjectsKilled;
+int16 unusedWordBN;
+int16 friendlyObjectsKilled;
+int16 auxGfxBufferSegment;
+/* Where the event popup is on the screen */
+int16 eventPicX;
+int16 eventPicY;
+int16 spriteSheetBufPtr;
+int16 vgaBackSeg;
 int16 vgaBufOffset;
-int16 vgaBufSeg2;
-
-/* Theater sprite filename pointer table (8 entries) */
-const char *theaterSprFiles[] = {
-    "libya.spr",
-    "persian.spr",
-    "vn.spr",
-    "me.spr",
-    "ncape.spr",
-    "ceurope.spr",
-    "jp.spr",
-    "na.spr"};
-
-/* Debrief menu string pointer table (2 entries) */
-const char *debriefMenuStrings[] = {
-    "Review Mission",
-    "Exit Debriefing"};
-
-/* === Page descriptors === */
-struct PageDesc pageStruct = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    2,                        /* color */
-    0x0F,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&pageStruct      /* selfPtr */
-};
-int16 *debriefPage = (int16 *)&pageStruct;
-
-struct PageDesc pageStruct2 = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0,                        /* color */
-    0x0F,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    3,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&pageStruct2     /* selfPtr */
-};
-int16 *debriefPage2 = (int16 *)&pageStruct2;
-
-/* pageStruct3 is actually a 6-int cursor bounds array */
-int16 pageStruct3[] = {0, 0x0A, 0xFA, 0xFA, 0x97, 0xA1};
-int16 *cursorBoundsPtr = pageStruct3;
-
-/* === Award page descriptors === */
-struct PageDesc awardPageDesc = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    7,                        /* color (awardColor) */
-    0,                        /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font (awardFont) */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&awardPageDesc   /* selfPtr */
-};
-
-struct PageDesc awardPageDesc2 = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    9,                        /* color */
-    0,                        /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    3,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}, /* pad3 */
-    (int16 *)&awardPageDesc2  /* selfPtr */
-};
-
-int16 *awardPage = (int16 *)&awardPageDesc;
-
-/* Promotion score thresholds, indexed by current rank (0..5) in the
- * showPostMissionAwards promotion check. */
-extern const int32 promoThresholds[] = {1500L, 6000L, 12000L, 25000L, 50000L, 100000L};
-
-/* Medal score thresholds, one per entry in medalNames[] (5: AFCM..CMOH), in
- * ascending order so the idx=4..0 scan in showPostMissionAwards awards the
- * highest medal whose threshold is met. */
-extern const int32 medalThresholds[] = {1000L, 2500L, 4000L, 6400L, 7800L};
-
-/* Trailing data after medal thresholds (16 bytes, accessed via offset) */
-const uint8 medalTrailingData[] = {4, 3, 3, 2, 7, 5, 3, 2, 8, 7, 4, 2, 8, 6, 5, 3};
-
-/* === Sprite descriptors (28 bytes each) === */
-struct SpriteParams spriteMapAreaDef = {
-    0, 0, 0, 0, 8, 0x0A, 0xE0, 0xA8, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteMapArea = &spriteMapAreaDef;
-
-struct SpriteParams spriteStatusBarDef = {
-    0, 0, 0xB2, 0, 0, 0xB2, 0x140, 0x15, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteStatusBar = &spriteStatusBarDef;
-
-struct SpriteParams spriteAirDef = {
-    0, 0x12D, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteAir = &spriteAirDef;
-
-struct SpriteParams spriteAirBlinkDef = {
-    0, 0x12D, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteAirBlink = &spriteAirBlinkDef;
-
-struct SpriteParams spriteSamDef = {
-    0, 0x123, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteSam = &spriteSamDef;
-
-struct SpriteParams spriteSamBlinkDef = {
-    0, 0x123, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteSamBlink = &spriteSamBlinkDef;
-
-struct SpriteParams spriteGroundDef = {
-    0, 0x117, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteGround = &spriteGroundDef;
-
-struct SpriteParams spriteGroundBlinkDef = {
-    0, 0x117, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteGroundBlink = &spriteGroundBlinkDef;
-
-struct SpriteParams spriteBombDef = {
-    0, 0x11E, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteBomb = &spriteBombDef;
-
-struct SpriteParams spriteBombBlinkDef = {
-    0, 0x11E, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteBombBlink = &spriteBombBlinkDef;
-
-struct SpriteParams spriteWaypointDef = {
-    0, 0x12A, 0, 0, 0, 0, 1, 1, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteWaypoint = &spriteWaypointDef;
-
-struct SpriteParams spriteWaypointBlinkDef = {
-    0, 0x12A, 5, 0, 0, 0, 1, 1, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteWaypointBlink = &spriteWaypointBlinkDef;
-
-/* === MenuItem array (dat_21e4) - 2 entries === */
-MenuItem debriefMenuItems[2] = {
-    {
-        0xEC, 0x96, 0x13C, 0x9F, /* hit rect */
-        0xEC,
-        0x96,
-        0x13C,
-        0x9F, /* color rect */
-        0,
-        0x69,                         /* colorTableIdx, colorPair */
-        {0x98, 0x08, 0x111, 0x39, 7}, /* labelData1 */
-        (int16 *)&pageStruct2,        /* pagePtr */
-        {0x1A, 7, 0xFA, 0x3C},        /* labelData2 */
-        &spriteAirDef,                /* spriteNormal */
-        &spriteAirBlinkDef,           /* spriteBlink */
-        0,                            /* groupId */
-        0,                            /* state */
-        0x1808                        /* flags */
-    },
-    {
-        0xEC, 0xA0, 0x13C, 0xA9, /* hit rect */
-        0xEC,
-        0xA0,
-        0x13C,
-        0xA9, /* color rect */
-        0,
-        0x69,                         /* colorTableIdx, colorPair */
-        {0x98, 0x08, 0x111, 0x39, 7}, /* labelData1 */
-        (int16 *)&pageStruct2,        /* pagePtr */
-        {0x1A, 7, 0xFA, 0x3C},        /* labelData2 */
-        &spriteAirDef,                /* spriteNormal */
-        &spriteAirBlinkDef,           /* spriteBlink */
-        0,                            /* groupId */
-        0,                            /* state */
-        0x080F                        /* flags */
-    }};
-char *menuItemsBase = (char *)&debriefMenuItems[1];
+int16 vgaBackScreenSeg;
 
 #ifdef NO_ASM
 /* In the reference build these belong to the assembly modules */
@@ -4380,25 +4180,3 @@ int16 clipMaxX = 319;
 int16 clipMaxY = 111;
 uint8 picDecodedRowBuf[320] = {0};
 #endif
-
-/* BSS variables */
-uint8 FAR *worldBuf = 0;
-uint8 worldMiscHeader[4] = {0};
-struct Game FAR *gameData = 0;
-uint8 bssPad179[4] = {0};
-uint8 worldRouteTable[516] = {0};
-int16 animExitFlag = 0;
-int16 worldWaypointCount = 0;
-uint8 worldSamTable[720] = {0};
-uint16 worldObjectCount = 0;
-uint8 worldUnitFlags[102] = {0};
-int16 menuItemUnused = 0;
-int16 worldGridSize = 0;
-uint8 worldSamCount[6] = {0};
-int16 worldRouteCount = 0;
-struct GameComm FAR *commData = 0;
-int16 gfxBufSeg = 0;
-uint8 gfxBufPad[512] = {0};
-/* One contiguous 0x600 buffer backing both the flightTimeTable and flightRecords
- * views (declared in endata.h). Loaded as a unit by readWorldData. */
-uint8 flightDataBuf[0x600] = {0};

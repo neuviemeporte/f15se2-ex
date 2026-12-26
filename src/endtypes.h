@@ -41,7 +41,7 @@
 /* Font/color index for title text */
 #define FONT_TITLE 13
 
-/* Landing type values (commData->landingType) */
+/* Landing type values (commonInfo->landingType) */
 #define LANDING_CRASHED 1
 #define LANDING_EJECTED 2
 #define LANDING_SAFE 3
@@ -98,14 +98,14 @@ typedef struct {
 } FlightRecord;
 
 /* TargetBlock: the 36-byte (0x24) world target record that readWorldData loads
- * in a single movedata (loadWorldData(&targetBlock, 36), see enworld.c). The
+ * in a single movedata (loadWorldData(&targetData, 36), see enworld.c). The
  * original keeps these five fields in one contiguous block at DS:0x4800; the
  * struct guarantees that layout instead of relying on the linker placing five
  * separate communal globals adjacently (which it does not). */
 #pragma pack(1)
 typedef struct {
     int16 target1Type[2];     /* 0x00 */
-    int16 waypointData;       /* 0x04 — index into worldObjects[] */
+    int16 waypointData;       /* 0x04 — index into targetObjectTable[] */
     int16 pad06;              /* 0x06 — never referenced in the original */
     int16 target1MiscBits[5]; /* 0x08 */
     int16 target2Type[4];     /* 0x12 */

@@ -10,8 +10,132 @@
 #include "enbrief.h"
 #include "endbrf.h"
 
-extern int16 menuItemUnused;
-extern char animExitFlag;
+struct PageDesc pageStruct = {
+    0,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    2,                       /* color */
+    0x0F,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
+};
+int16 *debriefPage = (int16 *)&pageStruct;
+
+struct PageDesc pageStruct2 = {
+    0,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0F,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    3,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
+};
+int16 *debriefPage2 = (int16 *)&pageStruct2;
+
+/* Map area, status bar and the map symbols. The blinking ones are drawn in turn with the others. */
+struct SpriteParams spriteMapAreaDef = {
+    0, 0, 0, 0, 8, 0x0A, 0xE0, 0xA8, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteMapArea = &spriteMapAreaDef;
+
+struct SpriteParams spriteStatusBarDef = {
+    0, 0, 0xB2, 0, 0, 0xB2, 0x140, 0x15, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteStatusBar = &spriteStatusBarDef;
+
+struct SpriteParams spriteAirDef = {
+    0, 0x12D, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteAir = &spriteAirDef;
+
+struct SpriteParams spriteAirBlinkDef = {
+    0, 0x12D, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteAirBlink = &spriteAirBlinkDef;
+
+struct SpriteParams spriteSamDef = {
+    0, 0x123, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteSam = &spriteSamDef;
+
+struct SpriteParams spriteSamBlinkDef = {
+    0, 0x123, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteSamBlink = &spriteSamBlinkDef;
+
+struct SpriteParams spriteGroundDef = {
+    0, 0x117, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteGround = &spriteGroundDef;
+
+struct SpriteParams spriteGroundBlinkDef = {
+    0, 0x117, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteGroundBlink = &spriteGroundBlinkDef;
+
+struct SpriteParams spriteBombDef = {
+    0, 0x11E, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteBomb = &spriteBombDef;
+
+struct SpriteParams spriteBombBlinkDef = {
+    0, 0x11E, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteBombBlink = &spriteBombBlinkDef;
+
+struct SpriteParams spriteWaypointDef = {
+    0, 0x12A, 0, 0, 0, 0, 1, 1, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteWaypoint = &spriteWaypointDef;
+
+struct SpriteParams spriteWaypointBlinkDef = {
+    0, 0x12A, 5, 0, 0, 0, 1, 1, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0, 0, 0}};
+struct SpriteParams *spriteWaypointBlink = &spriteWaypointBlinkDef;
+
+MenuItem debriefMenuItems[2] = {
+    {
+        0xEC, 0x96, 0x13C, 0x9F, /* hit rect */
+        0xEC,
+        0x96,
+        0x13C,
+        0x9F, /* color rect */
+        0,
+        0x69,                         /* colorTableIdx, colorPair */
+        {0x98, 0x08, 0x111, 0x39, 7}, /* labelData1 */
+        (int16 *)&pageStruct2,        /* pagePtr */
+        {0x1A, 7, 0xFA, 0x3C},        /* labelData2 */
+        &spriteAirDef,                /* spriteNormal */
+        &spriteAirBlinkDef,           /* spriteBlink */
+        0,                            /* groupId */
+        0,                            /* state */
+        0x1808                        /* flags */
+    },
+    {
+        0xEC, 0xA0, 0x13C, 0xA9, /* hit rect */
+        0xEC,
+        0xA0,
+        0x13C,
+        0xA9, /* color rect */
+        0,
+        0x69,                         /* colorTableIdx, colorPair */
+        {0x98, 0x08, 0x111, 0x39, 7}, /* labelData1 */
+        (int16 *)&pageStruct2,        /* pagePtr */
+        {0x1A, 7, 0xFA, 0x3C},        /* labelData2 */
+        &spriteAirDef,                /* spriteNormal */
+        &spriteAirBlinkDef,           /* spriteBlink */
+        0,                            /* groupId */
+        0,                            /* state */
+        0x080F                        /* flags */
+    }};
+
+/* Cursor step in x and y, and the bounds it moves in */
+int16 pageStruct3[] = {0, 0x0A, 0xFA, 0xFA, 0x97, 0xA1};
+int16 *cursorBoundsPtr = pageStruct3;
+
+/* Theater sprite filename pointer table (8 entries) */
+const char *theaterSprFiles[] = {
+    "libya.spr",
+    "persian.spr",
+    "vn.spr",
+    "me.spr",
+    "ncape.spr",
+    "ceurope.spr",
+    "jp.spr",
+    "na.spr"};
+
+/* Debrief menu string pointer table (2 entries) */
+const char *debriefMenuStrings[] = {
+    "Review Mission",
+    "Exit Debriefing"};
 
 void debriefMainLoop(void) {
     char p[2];
@@ -32,47 +156,35 @@ void debriefMainLoop(void) {
     f[0] = 0x8f;
     f[1] = 0;
 
-    goto open_theater;
-
-insert_scenario:
-    clearRect(debriefPage, 0, 0, 319, 199);
-    drawStringCentered(debriefPage, "Please insert scenario disk", 0, 90, 319);
-    debriefPage[6] = 4;
-    drawStringCentered(debriefPage, "<Press a key when ready>", 0, 100, 319);
-    debriefPage[6] = 1;
-    gfx_flipPage();
-    misc_getKey();
-
-open_theater:
-    worldBufHandle = fopen(theaterSprFiles[gameData->theater], "rb");
-    if (!worldBufHandle)
-        goto insert_scenario;
+    while (!(worldFileHandle = fopen(theaterSprFiles[gameVars->theater], "rb"))) {
+        clearRect(debriefPage, 0, 0, 319, 199);
+        drawStringCentered(debriefPage, "Please insert scenario disk", 0, 90, 319);
+        debriefPage[6] = 4;
+        drawStringCentered(debriefPage, "<Press a key when ready>", 0, 100, 319);
+        debriefPage[6] = 1;
+        gfx_flipPage();
+        misc_getKey();
+    }
 
     gfx_waitRetrace();
-    fclose(worldBufHandle);
+    fclose(worldFileHandle);
     gfx_setFadeSteps(9);
-    spriteBufSeg = allocBuffer(gfx_getBufSize());
-    loadPic(theaterSprFiles[gameData->theater], spriteBufSeg);
-    a = spriteBufSeg;
+    spriteSheetBufPtr = allocBuffer(gfx_getBufSize());
+    loadPic(theaterSprFiles[gameVars->theater], spriteSheetBufPtr);
+    a = spriteSheetBufPtr;
 
-    goto open_dbicons;
-
-insert_diska:
-    clearRect(debriefPage, 0, 0, 319, 199);
-    drawStringCentered(debriefPage, "Please insert F15 Disk A", 0, 90, 319);
-    debriefPage[6] = 4;
-    drawStringCentered(debriefPage, "<Press a key when ready>", 0, 100, 319);
-    debriefPage[6] = 1;
-    gfx_flipPage();
-    misc_getKey();
-
-open_dbicons:
-    worldBufHandle = fopen("dbicons.spr", "rb");
-    if (!worldBufHandle)
-        goto insert_diska;
+    while (!(worldFileHandle = fopen("dbicons.spr", "rb"))) {
+        clearRect(debriefPage, 0, 0, 319, 199);
+        drawStringCentered(debriefPage, "Please insert F15 Disk A", 0, 90, 319);
+        debriefPage[6] = 4;
+        drawStringCentered(debriefPage, "<Press a key when ready>", 0, 100, 319);
+        debriefPage[6] = 1;
+        gfx_flipPage();
+        misc_getKey();
+    }
 
     gfx_waitRetrace();
-    fclose(worldBufHandle);
+    fclose(worldFileHandle);
     gfx_setFadeSteps(8);
     openShowPic("dbicons.spr", 1);
 
@@ -107,8 +219,8 @@ open_dbicons:
     } while (c < 2);
 
     g = 0;
-    ejectedFlag = 1;
-    curRecordIdx = 0;
+    ejectedEvent = 1;
+    flightEventNum = 0;
     gfx_commitPage();
     gfx_flipPage();
     setTimerIrqHandler();
@@ -116,13 +228,13 @@ open_dbicons:
 
     do {
         debriefMenuItems[g].state = 2;
-        processMenuItems(debriefMenuItems, menuItemUnused, 2, 250, g * 10 + 151, debriefPage2);
-        g = selectMenuItem(debriefMenuItems, menuItemUnused, 2, cursorBoundsPtr, debriefPage2);
+        processMenuItems(debriefMenuItems, debriefMenuItemArg, 2, 250, g * 10 + 151, debriefPage2);
+        g = selectMenuItem(debriefMenuItems, debriefMenuItemArg, 2, cursorBoundsPtr, debriefPage2);
 
         switch (g) {
         case 0:
             animateFlightPath(debriefPage2);
-            if (animExitFlag == 1) {
+            if (animExitRequested == 1) {
                 g = 1;
             }
             break;
@@ -131,7 +243,7 @@ open_dbicons:
             break;
         }
 
-        if (commData->setupUseJoy == 1) {
+        if (commonInfo->setupUseJoy == 1) {
             while (misc_readJoystick(0));
             timerCounter = 0;
             while (timerCounter <= 5);
@@ -141,29 +253,29 @@ open_dbicons:
 
     restoreTimerIrqHandler();
     gfx_waitRetrace();
-    missionScore = calcMissionScore(totalFlightRecords);
+    totalPoints = calcMissionScore(totalEvents);
 
-    gameData->hallOfFameEligible = 0;
+    gameVars->hallOfFameEligible = 0;
 
-    if (commData->trainingFlag == 0) {
-        gameData->hallOfFameEligible = missionScore;
+    if (commonInfo->trainingFlag == 0) {
+        gameVars->hallOfFameEligible = totalPoints;
 
-        if ((uint32)gameData->lastScore < (uint32)missionScore) {
-            gameData->lastScore = missionScore;
+        if ((uint32)gameVars->lastScore < (uint32)totalPoints) {
+            gameVars->lastScore = totalPoints;
         }
 
-        gameData->totalScore += missionScore;
+        gameVars->totalScore += totalPoints;
 
-        if (commData->landingType == 1) {
-            gameData->campaignProgress = 2;
+        if (commonInfo->landingType == 1) {
+            gameVars->campaignProgress = 2;
         }
 
-        if (commData->landingType == 2 && commData->bailoutSurvived == 0) {
-            if (++gameData->rankHigh >= 3) {
-                gameData->campaignProgress = 1;
+        if (commonInfo->landingType == 2 && commonInfo->bailoutSurvived == 0) {
+            if (++gameVars->rankHigh >= 3) {
+                gameVars->campaignProgress = 1;
             }
         }
     }
 
-    freeBuffer(spriteBufSeg);
+    freeBuffer(spriteSheetBufPtr);
 }

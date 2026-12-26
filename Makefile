@@ -335,8 +335,8 @@ END_SRC := enmain.c enworld.c eninput.c enaward.c enbrief.c endbrf.c endata.c
 END_BASEHDR = $(addprefix $(SRCDIR)/,endtypes.h endata.h enaward.h enbrief.h endbrf.h eninput.h enworld.h)
 END_COBJ := $(call cobj,$(BUILDDIR),$(END_SRC))
 # In the order of map/end.map
-END_OBJ := $(call sharedobj,enmain enworld eninput text strmem enovlld slots draw2d joystick cbreak \
-	files fileio pictures picshow picdec memory dosmem enunpack entimer enaward enbrief endbrf endata)
+END_OBJ := $(call sharedobj,enmain enworld eninput endata text strmem enovlld slots draw2d joystick cbreak \
+	files fileio pictures picshow picdec memory dosmem enunpack entimer enaward enbrief endbrf)
 $(END_COBJ): $(END_BASEHDR)
 $(END_EXE): | $(BUILDDIR)
 $(END_EXE): $(END_OBJ)
@@ -549,7 +549,7 @@ verify-exact-start: $(START_EXE) $(START_VRF_REF)
 verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
 	$(TOOLDIR)/exact_check.py egame --max-different 0
 verify-exact-end: $(END_EXE) $(END_VRF_REF)
-	$(TOOLDIR)/exact_check.py end --max-different 0
+	$(TOOLDIR)/exact_check.py end --identical
 
 # this does not work yet because the noasm build does not use correct cflags
 verify-noasm: $(MZDIFF) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF) $(START_NOASM) $(EGAME_NOASM) $(END_NOASM)

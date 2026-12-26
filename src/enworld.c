@@ -12,6 +12,8 @@ void loadWorldData(void *destOffset, int16 size);
 void readFromWorldBuf(void *dest, int16 size, int16 count, FILE *bufHandle);
 void writeToWorldBuf(void *dest, int16 size, int16 count, FILE *bufHandle);
 
+static uint8 FAR *worldBuf; /* where to read or write next */
+
 #ifndef NO_ASM
 /* These replace the library's, which would split the command line and copy the environment */
 void _setargv(void) {
@@ -24,48 +26,48 @@ void _setenvp(void) {
 void loadWorldStrings(void) {
     int16 pos, strCount;
     setupWorldBufPtr();
-    worldDataReady = 1;
+    worldBufLoaded = 1;
     readWorldData();
-    worldStrings[0] = worldStringBuf;
+    placeNames[0] = worldStrBuf;
     strCount = 1;
     pos = 0;
     while (pos < 750) {
-        if (worldStringBuf[pos] == '\0' && strCount < 100) {
-            worldStrings[strCount++] = &worldStringBuf[pos + 1];
+        if (worldStrBuf[pos] == '\0' && strCount < 100) {
+            placeNames[strCount++] = &worldStrBuf[pos + 1];
         }
         pos++;
     }
 }
 
 void readWorldData(void) {
-    loadWorldData(&worldWaypointCount, 2);
-    loadWorldData(&worldObjectCount, 2);
-    loadWorldData(worldRouteTable, 2);
-    loadWorldData(&worldRouteCount, 2);
-    loadWorldData(worldObjects, worldObjectCount << 4);
-    loadWorldData(&worldSamCount, 2);
-    loadWorldData(worldSamTable, 36 * worldSamCount);
-    loadWorldData(unitTypeTable, 100);
+    loadWorldData(&worldWaypointsNum, 2);
+    loadWorldData(&mapObjTotal, 2);
+    loadWorldData(&worldFileValue, 2);
+    loadWorldData(&baseRouteCount, 2);
+    loadWorldData(targetObjectTable, mapObjTotal << 4);
+    loadWorldData(&worldThreatCount, 2);
+    loadWorldData(worldSamList, 36 * worldThreatCount);
+    loadWorldData(unitSideTable, 100);
     loadWorldData(worldUnitFlags, 100);
-    loadWorldData(worldStringBuf, 750);
-    loadWorldData(gridFlags, 0x100);
-    loadWorldData(&worldGridSize, 2);
+    loadWorldData(worldStrBuf, 750);
+    loadWorldData(mapCellSides, 0x100);
+    loadWorldData(&wldCellSize, 2);
     loadWorldData(worldMiscHeader, 2);
     loadWorldData(&weaponDataBlock, 16);
-    loadWorldData(&targetBlock, 36);
-    loadWorldData(flightDataBuf, 0x600);
+    loadWorldData(&targetData, 36);
+    loadWorldData(replayDataBuf, 0x600);
 }
 
 void loadWorldData(void *destOffset, int16 size) {
-    if (worldDataReady != 0) {
-        readFromWorldBuf(destOffset, size, 1, worldBufHandle);
+    if (worldBufLoaded != 0) {
+        readFromWorldBuf(destOffset, size, 1, worldFileHandle);
     } else {
-        writeToWorldBuf(destOffset, size, 1, worldBufHandle);
+        writeToWorldBuf(destOffset, size, 1, worldFileHandle);
     }
 }
 
 int16 setupWorldBufPtr(void) {
-    worldBuf = (uint8 FAR *)(&commData->worldBuf);
+    worldBuf = (uint8 FAR *)(&commonInfo->worldBuf);
     return 1;
 }
 

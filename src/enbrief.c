@@ -11,6 +11,16 @@
 #include "eninput.h"
 #include <string.h>
 
+/* Menu input and its color animation. The compiler orders static variables by the
+ * sum of the letters in their names, see tools/link_hash.py. */
+static uint16 *colorStylesPtr;
+static char inputChanged;
+static int16 colorAnimIdx;
+static int16 colorAnimEnabled;
+static char joyRepeating;
+static char spriteToggle;
+static char animationDone;
+
 /* Private helpers for this translation unit. */
 int16 mapToScreenY(uint8 mapCoord);
 int16 mapToScreenX(uint8 mapCoord);
@@ -52,7 +62,7 @@ void processMenuItems(MenuItem *items, int16 unused, int16 itemCount, int16 curs
     idx = 0;
     for (; idx < itemCount; idx++) {
         if (items[idx].state == 2) {
-            selectedMenuItem = idx;
+            curDebriefItem = idx;
             items[idx].state = 0;
             blinkWidget(&items[idx], gfxPage);
             drawMenuItem(items, idx, gfxPage);
@@ -62,8 +72,8 @@ void processMenuItems(MenuItem *items, int16 unused, int16 itemCount, int16 curs
             }
         }
     }
-    cursorX = cursorStartX;
-    cursorY = cursorStartY;
+    cursorTipPosX = cursorStartX;
+    cursorTipPosY = cursorStartY;
 }
 
 // 224a
@@ -96,7 +106,7 @@ int16 selectMenuItem(MenuItem *items, int16 unused, int16 itemCount, int16 *inpu
     curIdx = 0;
     while (isPointInRect(&items[curIdx]) == 0 && curIdx < itemCount)
         curIdx++;
-    joyRepeatFlag = 0;
+    joyRepeating = 0;
     for (;;) {
         // 22a8
         do {
@@ -106,23 +116,23 @@ int16 selectMenuItem(MenuItem *items, int16 unused, int16 itemCount, int16 *inpu
             }
             // 22d4
             processDebriefInput(inputState, &items[curIdx], gfxPage);
-        } while (inputChanged == 0 && enterPressed == 0);
+        } while (inputChanged == 0 && selectDone == 0);
         // 22e8
-        if (enterPressed != 0) {              // 22f2
-            if (curIdx != selectedMenuItem) { // 22fa
+        if (selectDone != 0) {              // 22f2
+            if (curIdx != curDebriefItem) { // 22fa
                 curIdx = 0;
                 while (isPointInRect(&items[curIdx]) == 0 && curIdx < itemCount)
                     curIdx++;
             } // 2320
             // 232c
-            if (items[selectedMenuItem].colorTableIdx == 0) {
+            if (items[curDebriefItem].colorTableIdx == 0) {
                 fromColor = 0x0b;
                 toColor = 9;
-                gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0b, 9);
+                gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 0x0b, 9);
                 fromColor = 3;
-                gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 3, toColor);
+                gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 3, toColor);
                 fromColor = 0x0d;
-                gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0d, toColor);
+                gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 0x0d, toColor);
             }
             // 23bc
             goto done;
@@ -130,7 +140,7 @@ int16 selectMenuItem(MenuItem *items, int16 unused, int16 itemCount, int16 *inpu
             curIdx = 0;
             while (isPointInRect(&items[curIdx]) == 0 && curIdx < itemCount)
                 curIdx++;
-            if (curIdx != selectedMenuItem) {
+            if (curIdx != curDebriefItem) {
                 if ((items[curIdx].flags & MENUITEM_SELECTABLE) != 0) {
                     for (otherIdx = 0; otherIdx < itemCount; otherIdx++) {
                         if (items[otherIdx].state != 0 &&
@@ -138,25 +148,25 @@ int16 selectMenuItem(MenuItem *items, int16 unused, int16 itemCount, int16 *inpu
                             blinkWidget(&items[otherIdx], gfxPage);
                         }
                     }
-                    if (items[selectedMenuItem].colorTableIdx == 0) {
+                    if (items[curDebriefItem].colorTableIdx == 0) {
                         fromColor = 9;
                         toColor = 6;
-                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 9, 6);
+                        gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 9, 6);
                         fromColor = 3;
-                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 3, toColor);
+                        gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 3, toColor);
                         fromColor = 0x0d;
-                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0d, toColor);
+                        gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 0x0d, toColor);
                         fromColor = 0x0b;
-                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 0x0b, toColor);
+                        gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 0x0b, toColor);
                     }
-                    if (items[selectedMenuItem].colorTableIdx == 1) {
+                    if (items[curDebriefItem].colorTableIdx == 1) {
                         fromColor = 8;
                         toColor = 7;
-                        gfx_switchColor(gfxPage, items[selectedMenuItem].colorX1, items[selectedMenuItem].colorY1, items[selectedMenuItem].colorX2, items[selectedMenuItem].colorY2, 8, 7);
+                        gfx_switchColor(gfxPage, items[curDebriefItem].colorX1, items[curDebriefItem].colorY1, items[curDebriefItem].colorX2, items[curDebriefItem].colorY2, 8, 7);
                     }
                     blinkWidget(&items[curIdx], gfxPage);
                 }
-                selectedMenuItem = curIdx;
+                curDebriefItem = curIdx;
                 // 256f
                 drawMenuItem(items, curIdx, gfxPage);
             } // 2575
@@ -190,7 +200,7 @@ void blinkWidget(MenuItem *item, int16 *gfxPage) {
 }
 
 int16 isPointInRect(const MenuItem *p) {
-    if (p->hitX1 <= cursorX && p->hitX2 >= cursorX && p->hitY1 <= cursorY && p->hitY2 >= cursorY)
+    if (p->hitX1 <= cursorTipPosX && p->hitX2 >= cursorTipPosX && p->hitY1 <= cursorTipPosY && p->hitY2 >= cursorTipPosY)
         return 1;
     else
         return 0;
@@ -205,17 +215,17 @@ int16 isPointInRect(const MenuItem *p) {
     (void)unusedK;
     (void)unusedL;
 
-    colorTablePtr = (uint16 *)((char *)colorStyleTable + menuItem->colorTableIdx * 14);
+    colorStylesPtr = (uint16 *)((char *)colorStyleTable + menuItem->colorTableIdx * 14);
     timerCounter3 = 0;
     joyBtn0 = joyBtn1 = 0;
-    inputChanged = enterPressed = animDone = repeatActive = 0;
-    if (joyRepeatFlag == 1) {
+    inputChanged = selectDone = animationDone = repeatActive = 0;
+    if (joyRepeating == 1) {
         timerCounter = 0;
         repeatActive = 1;
     }
 
     /* pre-loop joystick read */
-    if (commData->setupUseJoy == 1) {
+    if (commonInfo->setupUseJoy == 1) {
         joyBtn0 = misc_readJoystick(0);
         joyBtn1 = misc_readJoystick(1);
         pollJoystick();
@@ -228,15 +238,15 @@ int16 isPointInRect(const MenuItem *p) {
                 break;
         }
         /* joystick repeat handling */
-        if (joyRepeatFlag == 1) {
+        if (joyRepeating == 1) {
             if (timerCounter > 15) {
                 repeatActive = 0;
-                joyRepeatFlag = 0;
+                joyRepeating = 0;
             }
         }
 
         /* re-read joystick */
-        if (commData->setupUseJoy == 1) {
+        if (commonInfo->setupUseJoy == 1) {
             joyBtn0 = misc_readJoystick(0);
             joyBtn1 = misc_readJoystick(1);
             pollJoystick();
@@ -253,11 +263,11 @@ int16 isPointInRect(const MenuItem *p) {
         if (colorAnimEnabled == 1) {
             if (timerCounter3 > 6) {
                 timerCounter3 = 0;
-                fromColor = colorTablePtr[colorAnimIdx + 1] >> 4;
-                toColor = colorTablePtr[colorAnimIdx + 1] & 0xF;
+                fromColor = colorStylesPtr[colorAnimIdx + 1] >> 4;
+                toColor = colorStylesPtr[colorAnimIdx + 1] & 0xF;
                 gfx_switchColor(gfxPage, menuItem->colorX1, menuItem->colorY1, menuItem->colorX2, menuItem->colorY2, fromColor, toColor);
                 colorAnimIdx++;
-                colorAnimIdx = (uint16)colorAnimIdx % *colorTablePtr;
+                colorAnimIdx = (uint16)colorAnimIdx % *colorStylesPtr;
             }
         }
 
@@ -267,12 +277,12 @@ int16 isPointInRect(const MenuItem *p) {
         if (timerCounter4 <= 18) goto skip_sprite;
         timerCounter4 = 0;
         if (spriteToggle != 0) {
-            switch (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
+            switch (flightRecords[flightEventNum].status & STATUS_TYPE_MASK) {
             case EVENT_AIR_KILL:
             case EVENT_AIR_KILL2:
-                spriteAirBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 2;
-                spriteAirBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 2;
-                if (slotInfoTable[(flightRecords[curRecordIdx].unitId & UNIT_ID_MASK) << 4] & 8) {
+                spriteAirBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 2;
+                spriteAirBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 2;
+                if (targetObjectTable[flightRecords[flightEventNum].unitId & UNIT_ID_MASK].targetFlags & 8) {
                     spriteAirBlink->srcX = 286;
                 } else {
                     spriteAirBlink->srcX = 301;
@@ -280,33 +290,33 @@ int16 isPointInRect(const MenuItem *p) {
                 gfx_blitSprite(spriteAirBlink);
                 break;
             case EVENT_SAM_KILL:
-                spriteSamBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 2;
-                spriteSamBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 2;
+                spriteSamBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 2;
+                spriteSamBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 2;
                 gfx_blitSprite(spriteSamBlink);
                 break;
             case EVENT_GROUND_KILL:
-                spriteGroundBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 2;
-                spriteGroundBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 2;
+                spriteGroundBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 2;
+                spriteGroundBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 2;
                 gfx_blitSprite(spriteGroundBlink);
                 break;
             case EVENT_BOMB_HIT:
-                spriteWaypointBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1;
-                spriteWaypointBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1;
+                spriteWaypointBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1;
+                spriteWaypointBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1;
                 gfx_blitSprite(spriteWaypointBlink);
                 break;
             case EVENT_EJECTED:
-                spriteSamBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 2;
-                spriteSamBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 2;
+                spriteSamBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 2;
+                spriteSamBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 2;
                 gfx_blitSprite(spriteSamBlink);
                 break;
             case EVENT_WAYPOINT:
-                spriteWaypointBlink->dstX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1;
-                spriteWaypointBlink->dstY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1;
+                spriteWaypointBlink->dstX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1;
+                spriteWaypointBlink->dstY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1;
                 gfx_blitSprite(spriteWaypointBlink);
                 break;
             }
         } else {
-            drawEventSprite(curRecordIdx);
+            drawEventSprite(flightEventNum);
         }
         spriteToggle = (spriteToggle == 0);
     skip_sprite:;
@@ -322,55 +332,55 @@ int16 isPointInRect(const MenuItem *p) {
             keyPressed = KEYCODE_ESC;
         } else if (joyAxes[0] < JOY_DEADZONE_LO) {
             keyPressed = KEYCODE_LEFTARROW;
-            joyRepeatFlag = 1;
+            joyRepeating = 1;
         } else if (joyAxes[0] > JOY_DEADZONE_HI) {
             keyPressed = KEYCODE_RIGHTARROW;
-            joyRepeatFlag = 1;
+            joyRepeating = 1;
         } else if (joyAxes[1] < JOY_DEADZONE_LO) {
             keyPressed = KEYCODE_UPARROW;
-            joyRepeatFlag = 1;
+            joyRepeating = 1;
         } else if (joyAxes[1] > JOY_DEADZONE_HI) {
             keyPressed = KEYCODE_DNARROW;
-            joyRepeatFlag = 1;
+            joyRepeating = 1;
         }
     }
 
     /* process key */
     if ((char)keyPressed == KEYCODE_ENTER) {
-        enterPressed = 1;
+        selectDone = 1;
     }
     if (keyPressed == KEYCODE_ALTQ) {
         cbreakHit = 1;
-        enterPressed = 1;
+        selectDone = 1;
     }
     if (keyPressed == KEYCODE_UPARROW) {
-        cursorY -= cursorBounds[1];
-        if (cursorBounds[4] > (int16)cursorY) {
-            cursorY = cursorBounds[4];
+        cursorTipPosY -= cursorBounds[1];
+        if (cursorBounds[4] > (int16)cursorTipPosY) {
+            cursorTipPosY = cursorBounds[4];
         }
         inputChanged = 1;
     }
     if (keyPressed == KEYCODE_DNARROW) {
-        cursorY += cursorBounds[1];
-        if (cursorY > cursorBounds[5]) {
-            cursorY = cursorBounds[5];
+        cursorTipPosY += cursorBounds[1];
+        if (cursorTipPosY > cursorBounds[5]) {
+            cursorTipPosY = cursorBounds[5];
         }
         inputChanged = 1;
     }
     if (keyPressed == KEYCODE_RIGHTARROW) {
-        cursorX += cursorBounds[0];
-        if (cursorX > cursorBounds[3]) {
-            cursorX = cursorBounds[3];
+        cursorTipPosX += cursorBounds[0];
+        if (cursorTipPosX > cursorBounds[3]) {
+            cursorTipPosX = cursorBounds[3];
         }
         inputChanged = 1;
     }
     if (keyPressed == KEYCODE_LEFTARROW) {
-        cursorX -= cursorBounds[0];
-        if (cursorBounds[2] > (int16)cursorX) {
-            cursorX = cursorBounds[2];
+        cursorTipPosX -= cursorBounds[0];
+        if (cursorBounds[2] > (int16)cursorTipPosX) {
+            cursorTipPosX = cursorBounds[2];
         }
-        if (cursorBounds[4] > (int16)cursorY) {
-            cursorX += cursorBounds[0];
+        if (cursorBounds[4] > (int16)cursorTipPosY) {
+            cursorTipPosX += cursorBounds[0];
         }
         inputChanged = 1;
     }
@@ -378,7 +388,7 @@ int16 isPointInRect(const MenuItem *p) {
     /* final cleanup */
     if (menuItem->flags & MENUITEM_HAS_SPRITE) {
         if (menuItem->flags & MENUITEM_SPRITE_BLINK) {
-            drawEventSprite(curRecordIdx);
+            drawEventSprite(flightEventNum);
         }
     }
 }
@@ -412,182 +422,182 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
             /* Section 1: mission complete display */
             clearRect(gfxPage, 235, 10, 319, 149);
             gfxPage[2] = 0;
-            strcpy(scoreString, promptColor);
-            strcat(scoreString, "Press Selector to exit Debriefing");
-            drawWrappedText(gfxPage, scoreString, 80, 240, 130, 8);
+            strcpy(reportString, promptColor);
+            strcat(reportString, "Press Selector to exit Debriefing");
+            drawWrappedText(gfxPage, reportString, 80, 240, 130, 8);
             clearRect(gfxPage, 240, 100, 300, 126);
-            if (popupVisible == 1) {
-                gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, popupX, popupY, POPUP_WIDTH, POPUP_HEIGHT);
-                popupVisible = 0;
+            if (eventPopupShown == 1) {
+                gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, eventPicX, eventPicY, POPUP_WIDTH, POPUP_HEIGHT);
+                eventPopupShown = 0;
             }
-            curRecordIdx = 0;
-            totalFlightRecords = drawFlightPath(gfxPage, ALL_RECORDS);
-            missionScore = calcMissionScore(totalFlightRecords);
-            strcpy(scoreString, "\x8d");
-            strcat(scoreString, "OVERALL");
-            drawStringCentered(gfxPage, scoreString, 232, 70, 87);
-            strcpy(scoreString, "MISSION RATING");
-            drawStringCentered(gfxPage, scoreString, 232, 78, 87);
-            strcpy(scoreString, "\x80");
-            my_ltoa(missionScore, numBuf);
-            strcat(scoreString, numBuf);
-            drawStringCentered(gfxPage, scoreString, 232, 86, 87);
-            if (commData->trainingFlag != 0) {
+            flightEventNum = 0;
+            totalEvents = drawFlightPath(gfxPage, ALL_RECORDS);
+            totalPoints = calcMissionScore(totalEvents);
+            strcpy(reportString, "\x8d");
+            strcat(reportString, "OVERALL");
+            drawStringCentered(gfxPage, reportString, 232, 70, 87);
+            strcpy(reportString, "MISSION RATING");
+            drawStringCentered(gfxPage, reportString, 232, 78, 87);
+            strcpy(reportString, "\x80");
+            my_ltoa(totalPoints, numBuf);
+            strcat(reportString, numBuf);
+            drawStringCentered(gfxPage, reportString, 232, 86, 87);
+            if (commonInfo->trainingFlag != 0) {
                 drawStringCentered(gfxPage, "\x84Training Score", 232, 96, 87);
                 drawStringCentered(gfxPage, "NOT Recorded !", 232, 104, 87);
             } else {
-                strcpy(scoreString, "\x8d");
-                strcat(scoreString, "CAREER TOTAL");
-                drawStringCentered(gfxPage, scoreString, 232, 108, 87);
-                strcpy(scoreString, "\x80");
-                my_ltoa(gameData->totalScore + missionScore, numBuf);
-                strcat(scoreString, numBuf);
-                drawStringCentered(gfxPage, scoreString, 232, 116, 87);
+                strcpy(reportString, "\x8d");
+                strcat(reportString, "CAREER TOTAL");
+                drawStringCentered(gfxPage, reportString, 232, 108, 87);
+                strcpy(reportString, "\x80");
+                my_ltoa(gameVars->totalScore + totalPoints, numBuf);
+                strcat(reportString, numBuf);
+                drawStringCentered(gfxPage, reportString, 232, 116, 87);
             }
             gfxPage[2] = FONT_TITLE;
-            strcpy(scoreString, "MISSION SUMMARY");
-            drawStringCentered(gfxPage, scoreString, 232, 20, 87);
+            strcpy(reportString, "MISSION SUMMARY");
+            drawStringCentered(gfxPage, reportString, 232, 20, 87);
             gfxPage[2] = 0;
-            strcpy(scoreString, "Pri/Sec Targets");
-            drawStringAt(gfxPage, scoreString, 240, 30);
-            my_itoa(primaryHit + secondaryHit, scoreString);
-            drawStringAt(gfxPage, scoreString, 305, 30);
-            strcpy(scoreString, "Other Targets");
-            drawStringAt(gfxPage, scoreString, 240, 38);
-            my_itoa(groundKilled + airKilled - primaryHit - secondaryHit, scoreString);
-            drawStringAt(gfxPage, scoreString, 305, 38);
-            strcpy(scoreString, "Enemy Planes");
-            drawStringAt(gfxPage, scoreString, 240, 46);
-            my_itoa(samKilled, scoreString);
-            drawStringAt(gfxPage, scoreString, 305, 46);
-            strcpy(scoreString, "Friendly Targets");
-            drawStringAt(gfxPage, scoreString, 240, 54);
-            my_itoa(groundMissed + airMissed + samMissed, scoreString);
-            drawStringAt(gfxPage, scoreString, 305, 54);
-            ejectedFlag = 1;
+            strcpy(reportString, "Pri/Sec Targets");
+            drawStringAt(gfxPage, reportString, 240, 30);
+            my_itoa(primaryHits + secondaryHit, reportString);
+            drawStringAt(gfxPage, reportString, 305, 30);
+            strcpy(reportString, "Other Targets");
+            drawStringAt(gfxPage, reportString, 240, 38);
+            my_itoa(enemySurfaceLost + enemyObjectsKilled - primaryHits - secondaryHit, reportString);
+            drawStringAt(gfxPage, reportString, 305, 38);
+            strcpy(reportString, "Enemy Planes");
+            drawStringAt(gfxPage, reportString, 240, 46);
+            my_itoa(enemyPlanesDowned, reportString);
+            drawStringAt(gfxPage, reportString, 305, 46);
+            strcpy(reportString, "Friendly Targets");
+            drawStringAt(gfxPage, reportString, 240, 54);
+            my_itoa(alliedSurfaceLost + friendlyObjectsKilled + ownPlanesDowned, reportString);
+            drawStringAt(gfxPage, reportString, 305, 54);
+            ejectedEvent = 1;
         } // 2fbf
         // 2fca
         if ((items[index].flags & MENUITEM_SPRITE_BLINK) == 0)
             return;
-        if (ejectedFlag == 1) {
-            ejectedFlag = 0;
-            popupVisible = 0;
+        if (ejectedEvent == 1) {
+            ejectedEvent = 0;
+            eventPopupShown = 0;
             gfx_blitSprite(spriteMapArea);
-            curRecordIdx = prevDrawX = prevDrawY = 0;
+            flightEventNum = prevTrackX = prevTrackY = 0;
             clearRect(gfxPage, 235, 10, 319, 149);
-            missionScore = calcMissionScore(SCORE_ALL_EVENTS);
-            strcpy(scoreString, "\x8d");
-            strcat(scoreString, "OVERALL");
-            drawStringCentered(gfxPage, scoreString, 232, 100, 87);
-            strcpy(scoreString, "MISSION RATING");
-            drawStringCentered(gfxPage, scoreString, 232, 108, 87);
-            strcpy(scoreString, "\x80");
-            my_ltoa(missionScore, numBuf);
-            strcat(scoreString, numBuf);
-            drawStringCentered(gfxPage, scoreString, 232, 116, 87);
+            totalPoints = calcMissionScore(SCORE_ALL_EVENTS);
+            strcpy(reportString, "\x8d");
+            strcat(reportString, "OVERALL");
+            drawStringCentered(gfxPage, reportString, 232, 100, 87);
+            strcpy(reportString, "MISSION RATING");
+            drawStringCentered(gfxPage, reportString, 232, 108, 87);
+            strcpy(reportString, "\x80");
+            my_ltoa(totalPoints, numBuf);
+            strcat(reportString, numBuf);
+            drawStringCentered(gfxPage, reportString, 232, 116, 87);
         }
         clearRect(gfxPage, 235, 10, 319, 99);
         gfxPage[2] = FONT_TITLE;
-        strcpy(scoreString, "MISSION EVENT");
-        drawStringCentered(gfxPage, scoreString, 232, 20, 87);
-        strcpy(scoreString, "TIME: \x80");
-        strcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
-        drawStringAt(gfxPage, scoreString, 240, 30);
-        unitId = flightRecords[curRecordIdx].unitId & UNIT_ID_MASK;
-        switch (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
+        strcpy(reportString, "MISSION EVENT");
+        drawStringCentered(gfxPage, reportString, 232, 20, 87);
+        strcpy(reportString, "TIME: \x80");
+        strcat(reportString, formatFlightTime(flightTimeTable[flightEventNum * 3], numBuf));
+        drawStringAt(gfxPage, reportString, 240, 30);
+        unitId = flightRecords[flightEventNum].unitId & UNIT_ID_MASK;
+        switch (flightRecords[flightEventNum].status & STATUS_TYPE_MASK) {
         case EVENT_AIR_KILL:
         case EVENT_AIR_KILL2:
-            if (worldObjects[unitId].unitRef != 0) {
-                strcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
-                strcat(scoreString, " ");
-                strcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                strcat(scoreString, " destroyed");
+            if (targetObjectTable[unitId].unitRef != 0) {
+                strcpy(reportString, placeNames[targetObjectTable[unitId].unitRef]);
+                strcat(reportString, " ");
+                strcat(reportString, placeNames[targetObjectTable[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(reportString, " destroyed");
             } else {
-                strcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                strcat(scoreString, " destroyed");
+                strcpy(reportString, placeNames[targetObjectTable[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(reportString, " destroyed");
             }
             break;
         case EVENT_SAM_KILL:
-            strcpy(scoreString, planeArray[unitId].name);
-            strcat(scoreString, " ");
-            strcat(scoreString, &planeArray[unitId].name[7]);
-            strcat(scoreString, " shot down");
+            strcpy(reportString, planeArray[unitId].name);
+            strcat(reportString, " ");
+            strcat(reportString, planeArray[unitId].altName);
+            strcat(reportString, " shot down");
             break;
         case EVENT_GROUND_KILL:
-            strcpy(scoreString, worldStrings[unitId]);
-            strcat(scoreString, " destroyed");
+            strcpy(reportString, placeNames[unitId]);
+            strcat(reportString, " destroyed");
             break;
         case EVENT_WAYPOINT:
-            if (worldObjects[unitId].unitRef != 0) {
-                strcpy(scoreString, worldStrings[worldObjects[unitId].unitRef]);
-                strcat(scoreString, " ");
-                strcat(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                strcat(scoreString, " - Rearmed/Refueled");
+            if (targetObjectTable[unitId].unitRef != 0) {
+                strcpy(reportString, placeNames[targetObjectTable[unitId].unitRef]);
+                strcat(reportString, " ");
+                strcat(reportString, placeNames[targetObjectTable[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(reportString, " - Rearmed/Refueled");
             } else {
-                strcpy(scoreString, worldStrings[worldObjects[unitId].objectIdx & UNIT_ID_MASK]);
-                strcat(scoreString, " - Rearmed/Refueled");
+                strcpy(reportString, placeNames[targetObjectTable[unitId].objectIdx & UNIT_ID_MASK]);
+                strcat(reportString, " - Rearmed/Refueled");
             }
             break;
         case EVENT_BOMB_HIT:
-            strcpy(scoreString, "Hit by ");
-            strcat(scoreString, samWeaponTable[unitId].name);
-            strcat(scoreString, " missile");
+            strcpy(reportString, "Hit by ");
+            strcat(reportString, samWeaponTable[unitId].name);
+            strcat(reportString, " missile");
             break;
         case EVENT_EJECTED:
-            if (curRecordIdx == 0) {
-                strcpy(scoreString, "Takeoff point:");
-                if (worldObjects[targetBlock.waypointData].unitRef != 0) {
-                    strcat(scoreString, worldStrings[worldObjects[targetBlock.waypointData].unitRef]);
+            if (flightEventNum == 0) {
+                strcpy(reportString, "Takeoff point:");
+                if (targetObjectTable[targetData.waypointData].unitRef != 0) {
+                    strcat(reportString, placeNames[targetObjectTable[targetData.waypointData].unitRef]);
                 } else {
-                    strcat(scoreString, worldStrings[(uint8)worldObjects[targetBlock.waypointData].objectIdx]);
+                    strcat(reportString, placeNames[(uint8)targetObjectTable[targetData.waypointData].objectIdx]);
                 }
             } else {
-                strcpy(scoreString, "Mission end:\n");
-                switch (commData->landingType) {
+                strcpy(reportString, "Mission end:\n");
+                switch (commonInfo->landingType) {
                 case LANDING_CRASHED:
-                    strcat(scoreString, "Crashed");
+                    strcat(reportString, "Crashed");
                     break;
                 case LANDING_EJECTED:
-                    if (commData->bailoutSurvived == 0 && missionResult != 0) {
-                        strcat(scoreString, "Good Bailout");
-                    } else if (commData->bailoutSurvived == 0 && missionResult == 0) {
-                        strcat(scoreString, "Captured");
+                    if (commonInfo->bailoutSurvived == 0 && flightResult != 0) {
+                        strcat(reportString, "Good Bailout");
+                    } else if (commonInfo->bailoutSurvived == 0 && flightResult == 0) {
+                        strcat(reportString, "Captured");
                     } else {
-                        strcat(scoreString, "Bailed & Died");
+                        strcat(reportString, "Bailed & Died");
                     }
                     break;
                 case LANDING_SAFE:
-                    strcat(scoreString, "Good Landing");
+                    strcat(reportString, "Good Landing");
                     break;
                 }
             }
             break;
         }
-        drawWrappedText(gfxPage, scoreString, 80, 240, 38, 8);
-        if ((uint8)flightRecords[curRecordIdx].status & STATUS_PRIMARY_HIT) {
-            strcpy(scoreString, "\x8c"
-                                "PRIMARY OBJECTIVE");
-            drawStringCentered(gfxPage, scoreString, 232, gfxPage[5], 87);
+        drawWrappedText(gfxPage, reportString, 80, 240, 38, 8);
+        if ((uint8)flightRecords[flightEventNum].status & STATUS_PRIMARY_HIT) {
+            strcpy(reportString, "\x8c"
+                                 "PRIMARY OBJECTIVE");
+            drawStringCentered(gfxPage, reportString, 232, gfxPage[5], 87);
         }
-        if ((uint8)flightRecords[curRecordIdx].status & STATUS_SECONDARY_HIT) {
-            strcpy(scoreString, "\x8c"
-                                "SECNDRY OBJECTIVE");
-            drawStringCentered(gfxPage, scoreString, 232, gfxPage[5], 87);
+        if ((uint8)flightRecords[flightEventNum].status & STATUS_SECONDARY_HIT) {
+            strcpy(reportString, "\x8c"
+                                 "SECNDRY OBJECTIVE");
+            drawStringCentered(gfxPage, reportString, 232, gfxPage[5], 87);
         }
-        missionScore = calcMissionScore(curRecordIdx);
-        strcpy(scoreString, "\x8d");
-        strcat(scoreString, "CUMULATIVE");
-        drawStringCentered(gfxPage, scoreString, 232, 70, 87);
-        strcpy(scoreString, "MISSION RATING");
-        drawStringCentered(gfxPage, scoreString, 232, 78, 87);
-        strcpy(scoreString, "\x80");
-        my_ltoa(missionScore, numBuf);
-        strcat(scoreString, numBuf);
-        drawStringCentered(gfxPage, scoreString, 232, 86, 87);
+        totalPoints = calcMissionScore(flightEventNum);
+        strcpy(reportString, "\x8d");
+        strcat(reportString, "CUMULATIVE");
+        drawStringCentered(gfxPage, reportString, 232, 70, 87);
+        strcpy(reportString, "MISSION RATING");
+        drawStringCentered(gfxPage, reportString, 232, 78, 87);
+        strcpy(reportString, "\x80");
+        my_ltoa(totalPoints, numBuf);
+        strcat(reportString, numBuf);
+        drawStringCentered(gfxPage, reportString, 232, 86, 87);
         showEventPopup();
-        strcpy(scoreString, promptColor);
-        strcat(scoreString, "Press Selector for next mission event");
-        drawWrappedText(gfxPage, scoreString, 80, 240, 130, 8);
+        strcpy(reportString, promptColor);
+        strcat(reportString, "Press Selector for next mission event");
+        drawWrappedText(gfxPage, reportString, 80, 240, 130, 8);
     } // 35db
 }
 
@@ -597,7 +607,7 @@ int16 drawEventSprite(int16 recordIdx) {
     case EVENT_AIR_KILL2:
         spriteAir->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
         spriteAir->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
-        if (slotInfoTable[(flightRecords[curRecordIdx].unitId & UNIT_ID_MASK) * 16] & 8) {
+        if (targetObjectTable[flightRecords[flightEventNum].unitId & UNIT_ID_MASK].targetFlags & 8) {
             spriteAir->srcX = 286;
         } else {
             spriteAir->srcX = 301;
@@ -632,41 +642,41 @@ void animateFlightPath(int16 *gfxPage) {
 
     (void)unusedJ;
 
-    if (popupVisible == 1) {
-        gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, popupX, popupY, POPUP_WIDTH, POPUP_HEIGHT);
-        popupVisible = 0;
+    if (eventPopupShown == 1) {
+        gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, eventPicX, eventPicY, POPUP_WIDTH, POPUP_HEIGHT);
+        eventPopupShown = 0;
     }
     clearRect(gfxPage, 233, 30, 319, 69);
     drawStringAt(gfxPage, "\x80"
                           "In-Flight",
                  240, 38);
 loop_top:
-    curRecordIdx++;
-    if (flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) {
-        if ((flightRecords[curRecordIdx].status & STATUS_TYPE_MASK) == EVENT_TIMESTAMP) {
+    flightEventNum++;
+    if (flightRecords[flightEventNum].status & STATUS_TYPE_MASK) {
+        if ((flightRecords[flightEventNum].status & STATUS_TYPE_MASK) == EVENT_TIMESTAMP) {
             clearRect(gfxPage, 240, 30, 319, 37);
-            strcpy(scoreString, "\x8d"
-                                "TIME: \x80");
-            strcat(scoreString, formatFlightTime(flightTimeTable[curRecordIdx * 3], numBuf));
-            drawStringAt(gfxPage, scoreString, 240, 30);
+            strcpy(reportString, "\x8d"
+                                 "TIME: \x80");
+            strcat(reportString, formatFlightTime(flightTimeTable[flightEventNum * 3], numBuf));
+            drawStringAt(gfxPage, reportString, 240, 30);
             gfx_setColor(0);
-            if (prevDrawX == 0 && prevDrawY == 0) {
-                drawFlightLine(flightRecords[0].mapX, flightRecords[0].mapY, flightRecords[curRecordIdx].mapX, flightRecords[curRecordIdx].mapY);
-                prevDrawX = flightRecords[curRecordIdx].mapX;
-                prevDrawY = flightRecords[curRecordIdx].mapY;
+            if (prevTrackX == 0 && prevTrackY == 0) {
+                drawFlightLine(flightRecords[0].mapX, flightRecords[0].mapY, flightRecords[flightEventNum].mapX, flightRecords[flightEventNum].mapY);
+                prevTrackX = flightRecords[flightEventNum].mapX;
+                prevTrackY = flightRecords[flightEventNum].mapY;
             } else {
-                lastDrawX = flightRecords[curRecordIdx].mapX;
-                lastDrawY = flightRecords[curRecordIdx].mapY;
-                drawFlightLine(lastDrawX, lastDrawY, prevDrawX, prevDrawY);
-                prevDrawX = lastDrawX;
-                prevDrawY = lastDrawY;
+                legEndMapX = flightRecords[flightEventNum].mapX;
+                legEndMapY = flightRecords[flightEventNum].mapY;
+                drawFlightLine(legEndMapX, legEndMapY, prevTrackX, prevTrackY);
+                prevTrackX = legEndMapX;
+                prevTrackY = legEndMapY;
             }
-            missionScore = calcMissionScore(curRecordIdx);
-            strcpy(scoreString, "\x80");
-            my_ltoa(missionScore, numBuf);
-            strcat(scoreString, numBuf);
+            totalPoints = calcMissionScore(flightEventNum);
+            strcpy(reportString, "\x80");
+            my_ltoa(totalPoints, numBuf);
+            strcat(reportString, numBuf);
             clearRect(gfxPage, 232, 86, 319, 94);
-            drawStringCentered(gfxPage, scoreString, 232, 86, 87);
+            drawStringCentered(gfxPage, reportString, 232, 86, 87);
             timerCounter = 0;
         wait_loop:
             if (timerCounter <= 5) goto wait_loop;
@@ -674,20 +684,20 @@ loop_top:
         }
     }
 done:
-    if (!(flightRecords[curRecordIdx].status & STATUS_TYPE_MASK)) {
-        curRecordIdx--;
+    if (!(flightRecords[flightEventNum].status & STATUS_TYPE_MASK)) {
+        flightEventNum--;
     }
     gfx_setColor(0);
-    if (prevDrawX == 0 && prevDrawY == 0) {
-        drawFlightLine(flightRecords[0].mapX, flightRecords[0].mapY, flightRecords[curRecordIdx].mapX, flightRecords[curRecordIdx].mapY);
-        prevDrawX = flightRecords[curRecordIdx].mapX;
-        prevDrawY = flightRecords[curRecordIdx].mapY;
+    if (prevTrackX == 0 && prevTrackY == 0) {
+        drawFlightLine(flightRecords[0].mapX, flightRecords[0].mapY, flightRecords[flightEventNum].mapX, flightRecords[flightEventNum].mapY);
+        prevTrackX = flightRecords[flightEventNum].mapX;
+        prevTrackY = flightRecords[flightEventNum].mapY;
     } else {
-        lastDrawX = flightRecords[curRecordIdx].mapX;
-        lastDrawY = flightRecords[curRecordIdx].mapY;
-        drawFlightLine(lastDrawX, lastDrawY, prevDrawX, prevDrawY);
-        prevDrawX = lastDrawX;
-        prevDrawY = lastDrawY;
+        legEndMapX = flightRecords[flightEventNum].mapX;
+        legEndMapY = flightRecords[flightEventNum].mapY;
+        drawFlightLine(legEndMapX, legEndMapY, prevTrackX, prevTrackY);
+        prevTrackX = legEndMapX;
+        prevTrackY = legEndMapY;
     }
 }
 
@@ -724,12 +734,12 @@ uint16 drawFlightPath(int16 *gfxPage, uint16 maxRecord) {
 char *formatFlightTime(int16 timeValue, char *buffer) {
     int16 timeBits, hours, minutes, seconds;
 
-    timeBits = targetBlock.target1MiscBits[0] + targetBlock.target2MiscBits[0];
+    timeBits = targetData.target1MiscBits[0] + targetData.target2MiscBits[0];
     nightMission = ((char)timeBits & 3) == 0;
-    if (targetBlock.target1Type[0] == 1 || targetBlock.target2Type[0] == 1) {
+    if (targetData.target1Type[0] == 1 || targetData.target2Type[0] == 1) {
         nightMission = 0;
     }
-    if (targetBlock.target1Type[0] == 4 || targetBlock.target2Type[0] == 4) {
+    if (targetData.target1Type[0] == 4 || targetData.target2Type[0] == 4) {
         nightMission = 1;
     }
     timeValue += (timeBits & 0xF) << 8;
@@ -810,11 +820,11 @@ int32 calcMissionScore(int16 param) {
 
     (void)unused;
 
-    samKilled = groundKilled = samMissed = groundMissed = airKilled = airMissed = primaryHit = secondaryHit = ejected = 0;
+    enemyPlanesDowned = enemySurfaceLost = ownPlanesDowned = alliedSurfaceLost = enemyObjectsKilled = friendlyObjectsKilled = primaryHits = secondaryHit = ejected = 0;
     waypoints = 1;
     score = 0;
 
-    weaponCount = commData->weaponCount[0];
+    weaponCount = commonInfo->weaponCount[0];
     if (weaponCount > 15) {
         weaponCount = 15;
     }
@@ -830,46 +840,46 @@ int32 calcMissionScore(int16 param) {
         case EVENT_AIR_KILL:
         case EVENT_AIR_KILL2:
             if (flightRecords[recordIdx].status & STATUS_PRIMARY_HIT) {
-                primaryHit = 1;
-                airKilled++;
+                primaryHits = 1;
+                enemyObjectsKilled++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                airKilled++;
-            } else if (unitTypeTable[unitId & UNIT_ID_MASK] & 0x40) {
-                airMissed++;
-            } else if (!(*(int16 *)&slotInfoTable[unitId * 16] & 0x500)) {
-                airKilled++;
+                enemyObjectsKilled++;
+            } else if (unitSideTable[unitId & UNIT_ID_MASK] & 0x40) {
+                friendlyObjectsKilled++;
+            } else if (!(targetObjectTable[unitId].targetFlags & 0x500)) {
+                enemyObjectsKilled++;
             } else {
-                airMissed++;
+                friendlyObjectsKilled++;
             }
             break;
         case EVENT_SAM_KILL:
             if (flightRecords[recordIdx].status & STATUS_PRIMARY_HIT) {
-                primaryHit = 1;
-                samKilled++;
+                primaryHits = 1;
+                enemyPlanesDowned++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                samKilled++;
-            } else if (planeArray[(unitId & UNIT_ID_MASK) + 1].validFlag == -1) {
-                samMissed++;
+                enemyPlanesDowned++;
+            } else if (planeArray[unitId & UNIT_ID_MASK].modelId == -1) {
+                ownPlanesDowned++;
             } else {
-                samKilled++;
+                enemyPlanesDowned++;
             }
             break;
         case EVENT_GROUND_KILL:
             if (flightRecords[recordIdx].status & STATUS_PRIMARY_HIT) {
-                primaryHit = 1;
-                groundKilled++;
+                primaryHits = 1;
+                enemySurfaceLost++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                groundKilled++;
-            } else if (unitTypeTable[unitId & UNIT_ID_MASK] & 0x40) {
-                groundMissed++;
+                enemySurfaceLost++;
+            } else if (unitSideTable[unitId & UNIT_ID_MASK] & 0x40) {
+                alliedSurfaceLost++;
             } else {
-                if (!((gridFlags[(((flightRecords[recordIdx].mapY & 0xff) >> 4) << 4) + ((uint8)flightRecords[recordIdx].mapX >> 4)]) & 3)) {
-                    groundKilled++;
+                if (!((mapCellSides[(((flightRecords[recordIdx].mapY & 0xff) >> 4) << 4) + ((uint8)flightRecords[recordIdx].mapX >> 4)]) & 3)) {
+                    enemySurfaceLost++;
                 } else {
-                    groundMissed++;
+                    alliedSurfaceLost++;
                 }
             }
             break;
@@ -879,7 +889,7 @@ int32 calcMissionScore(int16 param) {
         }
     }
 
-    score = (int32)((airKilled - airMissed * 2) * weaponCount * 25) + (int32)((samKilled - samMissed * 2) * (gameData->difficulty + 1) * 50) + (int32)((groundKilled - groundMissed * 2) * weaponCount * 20) + (int32)(weaponCount * primaryHit * 200) + (int32)(weaponCount * secondaryHit * 100);
+    score = (int32)((enemyObjectsKilled - friendlyObjectsKilled * 2) * weaponCount * 25) + (int32)((enemyPlanesDowned - ownPlanesDowned * 2) * (gameVars->difficulty + 1) * 50) + (int32)((enemySurfaceLost - alliedSurfaceLost * 2) * weaponCount * 20) + (int32)(weaponCount * primaryHits * 200) + (int32)(weaponCount * secondaryHit * 100);
 
     score = score * 2 / (waypoints + 1);
 
@@ -887,7 +897,7 @@ int32 calcMissionScore(int16 param) {
         if (score < 0) {
             score = 0;
         }
-        switch (commData->landingType) {
+        switch (commonInfo->landingType) {
         case LANDING_CRASHED:
             score /= 2;
             break;
@@ -900,19 +910,23 @@ int32 calcMissionScore(int16 param) {
     return score;
 }
 
+/* Popup sprite coordinate tables (18 entries each, as int arrays) */
+extern const int16 popupSpriteY[] = {0, 0, 0, 0, 0, 0, 40, 40, 40, 40, 40, 40, 80, 80, 80, 80, 80, 80};
+extern const int16 popupSpriteX[] = {0, 48, 96, 144, 192, 240, 0, 48, 96, 144, 192, 240, 0, 48, 96, 144, 192, 240};
+
 void showEventPopup(void) {
     int16 unused, spriteIdx;
 
     (void)unused;
 
-    if (popupVisible == 1) {
-        gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, popupX, popupY, POPUP_WIDTH, POPUP_HEIGHT);
-        popupVisible = 0;
+    if (eventPopupShown == 1) {
+        gfx_copyRect(1, 0, POPUP_SAVE_Y, 0, eventPicX, eventPicY, POPUP_WIDTH, POPUP_HEIGHT);
+        eventPopupShown = 0;
     }
-    spriteIdx = flightRecords[curRecordIdx].status & STATUS_TYPE_MASK;
+    spriteIdx = flightRecords[flightEventNum].status & STATUS_TYPE_MASK;
     switch (spriteIdx) {
     case EVENT_AIR_KILL:
-        if (slotInfoTable[(flightRecords[curRecordIdx].unitId & UNIT_ID_MASK) * 16] & 8) {
+        if (targetObjectTable[flightRecords[flightEventNum].unitId & UNIT_ID_MASK].targetFlags & 8) {
             spriteIdx = 15;
         } else {
             spriteIdx = 0;
@@ -931,20 +945,20 @@ void showEventPopup(void) {
         spriteIdx = 3;
         break;
     case EVENT_EJECTED:
-        if (curRecordIdx == 0) {
+        if (flightEventNum == 0) {
             spriteIdx = 8;
         } else {
-            if (commData->landingType == LANDING_SAFE) {
-                ejectedFlag = 1;
+            if (commonInfo->landingType == LANDING_SAFE) {
+                ejectedEvent = 1;
                 spriteIdx = 7;
-            } else if (commData->landingType == LANDING_CRASHED) {
-                ejectedFlag = 1;
+            } else if (commonInfo->landingType == LANDING_CRASHED) {
+                ejectedEvent = 1;
                 spriteIdx = 14;
-            } else if (missionResult == 0) {
-                ejectedFlag = 1;
+            } else if (flightResult == 0) {
+                ejectedEvent = 1;
                 spriteIdx = 11;
             } else {
-                ejectedFlag = 1;
+                ejectedEvent = 1;
                 spriteIdx = 13;
             }
         }
@@ -953,23 +967,23 @@ void showEventPopup(void) {
         spriteIdx = 10;
         break;
     }
-    if ((uint16)(mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1) < 115 &&
-        (uint16)(mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1) < 89) {
-        popupX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 + 10;
-        popupY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 + 10;
-    } else if ((uint16)(mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1) >= 115 &&
-               (uint16)(mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1) < 89) {
-        popupX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 58;
-        popupY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 + 10;
-    } else if ((uint16)(mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1) >= 115 &&
-               (uint16)(mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1) >= 89) {
-        popupX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 - 58;
-        popupY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 40;
+    if ((uint16)(mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1) < 115 &&
+        (uint16)(mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1) < 89) {
+        eventPicX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 + 10;
+        eventPicY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 + 10;
+    } else if ((uint16)(mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1) >= 115 &&
+               (uint16)(mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1) < 89) {
+        eventPicX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 58;
+        eventPicY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 + 10;
+    } else if ((uint16)(mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1) >= 115 &&
+               (uint16)(mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1) >= 89) {
+        eventPicX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 - 58;
+        eventPicY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 40;
     } else {
-        popupX = mapToScreenX(flightRecords[curRecordIdx].mapX) + mapViewX1 + 10;
-        popupY = mapToScreenY(flightRecords[curRecordIdx].mapY) + mapViewY1 - 40;
+        eventPicX = mapToScreenX(flightRecords[flightEventNum].mapX) + mapViewX1 + 10;
+        eventPicY = mapToScreenY(flightRecords[flightEventNum].mapY) + mapViewY1 - 40;
     }
-    gfx_copyRect(0, popupX, popupY, 1, 0, POPUP_SAVE_Y, POPUP_WIDTH, POPUP_HEIGHT);
-    gfx_copyRect(1, popupSpriteX[spriteIdx], popupSpriteY[spriteIdx], 0, popupX, popupY, POPUP_WIDTH, POPUP_HEIGHT);
-    popupVisible = 1;
+    gfx_copyRect(0, eventPicX, eventPicY, 1, 0, POPUP_SAVE_Y, POPUP_WIDTH, POPUP_HEIGHT);
+    gfx_copyRect(1, popupSpriteX[spriteIdx], popupSpriteY[spriteIdx], 0, eventPicX, eventPicY, POPUP_WIDTH, POPUP_HEIGHT);
+    eventPopupShown = 1;
 }

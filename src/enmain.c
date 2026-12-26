@@ -31,34 +31,34 @@ int main(void) {
     FP_SEG(lowmemPtr) = SEG_LOWMEM;
     FP_OFF(lowmemPtr) = OFF_IACA_START;
     commSeg = *lowmemPtr;
-    FP_SEG(commData) = commSeg;
-    FP_OFF(commData) = 0;
-    FP_SEG(gameData) = commSeg;
-    FP_OFF(gameData) = COMM_GAMEDATA_OFFSET;
-    setupOverlaySlots(commData->gfxOvlAddr);
-    setupOverlaySlots(commData->miscOvlAddr);
+    FP_SEG(commonInfo) = commSeg;
+    FP_OFF(commonInfo) = 0;
+    FP_SEG(gameVars) = commSeg;
+    FP_OFF(gameVars) = COMM_GAMEDATA_OFFSET;
+    setupOverlaySlots(commonInfo->gfxOvlAddr);
+    setupOverlaySlots(commonInfo->miscOvlAddr);
     misc_clearKeyFlags();
     clearKeybuf();
-    hercFlag = (char)commData->setupMono;
+    hercMode = (char)commonInfo->setupMono;
     installCBreakHandler();
     initGraphics();
-    if (commData->setupUseJoy == 1) {
-        copyJoystickData(commData->joyData);
+    if (commonInfo->setupUseJoy == 1) {
+        copyJoystickData(commonInfo->joyData);
     } else {
         joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
     loadWorldStrings();
     auxBufSize = gfx_getAuxBufSize();
     spriteSize = gfx_getBufSize();
-    gfxBufSeg = allocBuffer(auxBufSize);
-    if (hasVgaMode == 1) {
-        vgaBufSeg = allocBuffer(VGA_BUF_SIZE);
-        vgaBufSeg2 = vgaBufSeg;
+    auxGfxBufferSegment = allocBuffer(auxBufSize);
+    if (mcgaVgaFlag == 1) {
+        vgaBackSeg = allocBuffer(VGA_BUF_SIZE);
+        vgaBackScreenSeg = vgaBackSeg;
         vgaBufOffset = 0;
     }
-    spriteBufSeg = allocBuffer(spriteSize);
-    missionResult = 3;
-    if (commData->setupDone == 2) {
+    spriteSheetBufPtr = allocBuffer(spriteSize);
+    flightResult = 3;
+    if (commonInfo->setupDone == 2) {
         computeMissionResult();
     }
     clearKeybuf();
@@ -92,9 +92,9 @@ void initGraphics(void) {
     gfx_setPageN(0);
     gfx_allocPage(0);
     gfx_getCurPage(0);
-    gfx_setMonoFlag(commData->setupMono);
+    gfx_setMonoFlag(commonInfo->setupMono);
     gfx_setDac(1);
-    gfx_storeBufPtr(commData->gfxInitResult, 1);
+    gfx_storeBufPtr(commonInfo->gfxInitResult, 1);
 }
 
 void cleanup(void) {
