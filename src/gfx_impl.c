@@ -6,6 +6,9 @@
  * overlay: a table of slots that they far-call into. That means:
  *   - DS is the data segment of the caller. Near pointers from the caller work,
  *     but the static data of this file has to be reached with F15_DATA.
+ *   - The C library's static data can't be reached at all, so don't call functions
+ *     that use it. int86, intdos and the like store errno, which would end up in
+ *     the data of the caller. Use biosVideo, biosReadKey and dosAlloc instead.
  *   - The state has to be in the overlay block, where every program can find it.
  *   - Slots that take their arguments in registers are entered through
  *     regshim.asm, which calls the function here that is named *_impl.
@@ -47,22 +50,15 @@ static uint8 FAR *pixelAt(uint16 seg, int16 x, int16 y) {
 
 /* Slot 0x3c */
 void FAR CDECL gfx_setMode13(int16 monoFlag) {
-    union REGS regs;
     GfxState FAR *s;
     (void)monoFlag;
 
     /* Turn off summing to gray first, or the BIOS may load a gray palette. */
-    regs.x.ax = 0x1201;
-    regs.x.bx = 0x0033;
-    int86(0x10, &regs, &regs);
-
-    regs.x.ax = 0x0013;
-    int86(0x10, &regs, &regs);
+    biosVideo(0x1201, 0x0033, 0, 0);
+    biosVideo(0x0013, 0, 0, 0);
 
     /* check that the mode is supported */
-    regs.h.ah = 0x0F;
-    int86(0x10, &regs, &regs);
-    if (regs.h.al != 0x13) return;
+    if ((biosVideo(0x0F00, 0, 0, 0) & 0xFF) != 0x13) return;
 
     s = gfx_getState();
     s->pageSegs[0] = VGA_SEG;
@@ -111,23 +107,10 @@ static const uint8 g_palettes[5][48] = {
 
 /* Slot 0x44: load one of the palettes into the first 16 DAC registers. */
 void FAR CDECL gfx_setDac(uint16 palIdx) {
-    union REGS regs;
-    struct SREGS sregs;
-    const uint8 FAR *palette;
     if (palIdx > 4) return;
 
-    palette = F15_DATA(uint8, gfx_getState(), g_palettes[palIdx]);
-    segread(&sregs);
-    regs.x.ax = 0x1012; /* set a block of DAC registers, from ES:DX */
-    regs.x.bx = 0;
-    regs.x.cx = 16;
-#if defined(MSDOS)
-    regs.x.dx = FP_OFF(palette);
-    sregs.es = FP_SEG(palette);
-#else
-    (void)palette;
-#endif
-    int86x(0x10, &regs, &regs, &sregs);
+    /* set a block of DAC registers */
+    biosVideo(0x1012, 0, 16, F15_DATA(uint8, gfx_getState(), g_palettes[palIdx]));
     gfx_waitRetrace();
 }
 
@@ -177,13 +160,9 @@ void FAR CDECL gfx_dacCycle(void) {
 int16 FAR CDECL gfx_allocPage(int16 n) {
     GfxState FAR *s = gfx_getState();
     uint16 seg;
-    union REGS r;
 
     if (s->pageSegs[0] == 0) gfx_setMode13(0);
-    r.h.ah = 0x48;
-    r.x.bx = 0x1000;
-    intdos(&r, &r);
-    seg = r.x.cflag ? 0 : r.x.ax;
+    seg = dosAlloc(0x1000);
     if (n != 0 || s->pageSegs[0] != VGA_SEG) s->pageSegs[n] = seg;
     return (int16)seg;
 }
@@ -885,8 +864,7 @@ void gfx_buildVirtualOverlay(uint16 ovlSeg) {
  *   0x5e clearKeyFlags: zero the low nibble of BDA 0040:0417 (shift state) */
 
 /* Slot 0x5a: 0 if a key is waiting, 0xFFFF if the buffer is empty. INT 16h
- * AH=01h sets ZF when empty, but int86() does not expose ZF — so test the
- * BIOS keyboard buffer head/tail (0040:001A / 0040:001C), which is exactly
+ * AH=01h sets ZF when empty, which C can't see, so test the BIOS keyboard buffer head/tail (0040:001A / 0040:001C), which is exactly
  * what AH=01h inspects (equal => empty). */
 int16 FAR CDECL miscStub_keybuf(void) {
     uint16 FAR *head = (uint16 FAR *)MK_FP(0x40, 0x1a);
@@ -897,10 +875,7 @@ int16 FAR CDECL miscStub_keybuf(void) {
 /* Slot 0x5b: return the raw BIOS keystroke (AH=scancode, AL=ascii). Blocks
  * until a key is available, matching the original. */
 int16 FAR CDECL miscStub_getkey(void) {
-    union REGS r;
-    r.h.ah = 0;
-    int86(0x16, &r, &r);
-    return (int16)r.x.ax;
+    return biosReadKey();
 }
 
 int16 FAR CDECL miscStub_readJoy(void) { return 0; }

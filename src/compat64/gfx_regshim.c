@@ -25,6 +25,7 @@
 #include "pointers.h"
 #include "struct.h"
 #include "slot.h"
+#include "gfx_impl.h"
 
 #if !defined(MSDOS)
 
@@ -69,6 +70,11 @@ void FAR CDECL gfx_drawStringUnclipped(void) { gfx_drawStringClipped_impl(0, 0, 
 /* Register-called sprite/render slots (regshim.asm marshals registers). */
 void FAR CDECL gfx_blitCore(void) { gfx_blitCore_impl(0); }
 void FAR CDECL gfx_complexRender(void) { gfx_complexRender_impl(0, 0, 0, 0); }
+
+/* interrupts, see regshim.asm */
+uint16 biosVideo(uint16 ax, uint16 bx, uint16 cx, const void FAR *esdx) { return 0; }
+int16 biosReadKey(void) { return 0; }
+uint16 dosAlloc(uint16 paragraphs) { return 0; }
 
 /* getter slots whose gfx_impl.c definitions take args (no (void) overload) */
 /* gfx_getDisplayPage and gfx_getFreeMem are defined (void) in gfx_impl.c — no

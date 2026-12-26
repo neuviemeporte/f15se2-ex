@@ -34,6 +34,9 @@ PUBLIC _gfx_blitVariant
 PUBLIC _gfx_copyBlock
 PUBLIC _gfx_drawStringUnclipped
 PUBLIC _gfx_complexRender
+PUBLIC _biosVideo
+PUBLIC _biosReadKey
+PUBLIC _dosAlloc
 
 EXTRN _gfx_getRowOffset_impl:NEAR
 EXTRN _gfx_getPageSeg_impl:NEAR
@@ -301,5 +304,49 @@ _gfx_complexRender proc far
     pop ds
     retf
 _gfx_complexRender endp
+
+; --- Interrupts for the C bodies ---
+; DS belongs to the caller of the overlay, so these can't use the C library: its
+; int86 and intdos store errno through DS when the carry flag is set on return.
+
+; uint16 biosVideo(uint16 ax, uint16 bx, uint16 cx, const void far *esdx)
+_biosVideo proc near
+    push bp
+    mov bp, sp
+    push si
+    push di
+    mov ax, [bp+4]
+    mov bx, [bp+6]
+    mov cx, [bp+8]
+    les dx, [bp+10]
+    push bp                         ; some video BIOSes change it
+    int 10h
+    pop bp
+    pop di
+    pop si
+    pop bp
+    ret
+_biosVideo endp
+
+; int16 biosReadKey(void) - scan code in AH, ASCII in AL
+_biosReadKey proc near
+    xor ah, ah
+    int 16h
+    ret
+_biosReadKey endp
+
+; uint16 dosAlloc(uint16 paragraphs) - the segment, or 0 if there isn't enough memory
+_dosAlloc proc near
+    push bp
+    mov bp, sp
+    mov bx, [bp+4]
+    mov ah, 48h
+    int 21h
+    jnc allocDone
+    xor ax, ax
+allocDone:
+    pop bp
+    ret
+_dosAlloc endp
 
 END

@@ -44,6 +44,12 @@ void gfx_buildVirtualOverlay(uint16 ovlSeg);
 void gfx_buildMiscOverlay(uint16 ovlSeg);
 void gfx_buildSoundOverlay(uint16 ovlSeg);
 
+/* Interrupts without the C library, which would store errno in the data of the
+ * program that called the overlay. In regshim.asm. */
+uint16 biosVideo(uint16 ax, uint16 bx, uint16 cx, const void FAR *esdx); /* INT 10h, returns AX */
+int16 biosReadKey(void);                                                 /* INT 16h, waits for a key */
+uint16 dosAlloc(uint16 paragraphs);                                      /* INT 21h, returns the segment or 0 */
+
 /* The spans of gfx_dirtyRect: the first and last X to fill on each row. */
 typedef struct {
     uint16 minX[220];
