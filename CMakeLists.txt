@@ -648,6 +648,7 @@ add_behavior_test(shared_picimpl_behavior_tests SOURCES ${SRC_DIR}/shared/picimp
 add_behavior_test(eg_stubs_behavior_tests LINK_CORE)
 add_behavior_test(eg3drast_internal_behavior_tests SOURCES ${SRC_DIR}/egdata.c)
 add_behavior_test(start_behavior_tests LINK_CORE)
+add_behavior_test(pilot_save_behavior_tests LINK_CORE)
 add_behavior_test(mission_generator_behavior_tests LINK_CORE)
 add_behavior_test(log_behavior_tests LINK_CORE)
 add_behavior_test(vgapal_behavior_tests SOURCES ${SRC_DIR}/vgapal.c DEFS main=vgapal_program_main)

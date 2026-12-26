@@ -8,7 +8,6 @@ typedef struct SDL_IOStream SDL_IOStream;
 
 void decodePic(SDL_IOStream *handle, int segment);
 void dos_printstring(const char *str);
-SDL_IOStream *createFile(const char *name, int mode);
 extern void far pollJoystick(void);
 void drawLineWrapper(void);
 void clearRect(int16 *page, int16 y1, int16 x1, int16 x2, int16 y2);

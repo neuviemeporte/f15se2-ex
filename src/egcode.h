@@ -18,7 +18,6 @@ void runGameLoop();
 void gameMainLoop();
 void advanceFrameTick();
 int drawCenteredLabelBox(int panel, const char *text);
-SDL_IOStream *createFile(const char *path, int attr);
 void picBlit(SDL_IOStream *handle, int unk);
 void shiftLongLeftInPlace(int count, long *ptr);
 void shiftLongRightInPlace(int count, long *ptr);
@@ -87,7 +86,6 @@ int getTimeOfDay();
 SDL_IOStream *openFile(const char *path, int mode);
 void fileClose(SDL_IOStream *handle);
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle);
-size_t fileWrite(const void *ptr, size_t size, size_t count, SDL_IOStream *handle);
 
 void far projectSceneObject(char far *model, int yaw, int pitch, int roll, int posX, int posY, int posZ);
 void far projectSceneShadow(char far *model, int yaw, int posX, int posY, int posZ);

@@ -4,6 +4,8 @@
 #define IRQ_VIDEO 0x10
 
 #define HALLFAME_RECORDSZ 0x20
+#define HALLFAME_FILESZ (2 + HALLFAME_SLOTS * HALLFAME_RECORDSZ)
+#define NUM_RANKS 7
 
 /* Values of Game.theater, in the order of worldFiles[] and scenarioPlh[]. */
 #define THEATER_LIBYA 0

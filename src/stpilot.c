@@ -32,6 +32,9 @@ void saveHallfame();
 int getJoyKey();
 int readInputKey();
 
+/* The last save failed, so the roster only exists in memory. */
+static bool rosterUnsaved = false;
+
 void pilotSelect(int16 missionFlown) {
     gfx_waitRetrace();
     loadHallfame();
@@ -89,8 +92,13 @@ void displayPilots(void) {
     do {
         printPilot(pilotIdx);
     } while (++pilotIdx < HALLFAME_SLOTS);
-    screenDesc.color = COLOR_WHITE;
-    drawStringCentered(pageNumPtr, "Use SELECTOR to choose pilot,  ESC to enter new pilot.", 0, 192, 320);
+    if (rosterUnsaved) {
+        screenDesc.color = COLOR_LIGHTRED;
+        drawStringCentered(pageNumPtr, "Could not save the pilot roster!", 0, 192, 320);
+    } else {
+        screenDesc.color = COLOR_WHITE;
+        drawStringCentered(pageNumPtr, "Use SELECTOR to choose pilot,  ESC to enter new pilot.", 0, 192, 320);
+    }
     gfx_commitPage();
 }
 
@@ -159,10 +167,10 @@ void processPilotInput() {
             }
             gameDataToPilot(&hallfameBuf[HALLFAME_SLOTS - 1]);
             selectedPilotIdx = HALLFAME_SLOTS - 1;
-            displayPilots();
             if (doFcbSearch() != 0) {
                 saveHallfame();
             }
+            displayPilots();
             continue;
         case KEYCODE_UPARROW:
             selectedPilotIdx--;
@@ -293,29 +301,42 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
     } while (true);
 }
 
-void loadHallfame(void) {
+/* File layout: the selected slot as a 16-bit word, then the eight pilot records. */
+static bool readRoster(bool fromGameDir) {
+    uint8 data[HALLFAME_FILESZ];
+    struct Pilot pilots[HALLFAME_SLOTS];
     int slotIdx;
-    SDL_IOStream *handle;
-    handle = openFile("HallFame", 0);
-    fileRead(&selectedPilotIdx, 2, 1, handle);
-    slotIdx = 0;
-    do {
-        fileRead(hallfameBuf + slotIdx, HALLFAME_RECORDSZ, 1, handle);
-        slotIdx++;
-    } while (slotIdx < HALLFAME_SLOTS);
-    fileClose(handle);
+    if (!readSaveFile("HallFame", data, sizeof(data), fromGameDir)) return false;
+    memcpy(pilots, data + 2, sizeof(pilots));
+    bool valid = rdU16(data) < HALLFAME_SLOTS;
+    for (slotIdx = 0; slotIdx < HALLFAME_SLOTS; slotIdx++) {
+        if (!memchr(pilots[slotIdx].name, '\0', PILOTNAMELEN)) valid = false;
+        if ((pilots[slotIdx].rank & 0xf) >= NUM_RANKS) valid = false;
+    }
+    if (!valid) {
+        LogWarn(("The pilot roster in the %s directory is damaged", fromGameDir ? "game" : "save"));
+        return false;
+    }
+    selectedPilotIdx = rdU16(data);
+    memcpy(hallfameBuf, pilots, sizeof(pilots));
+    return true;
+}
+
+void loadHallfame(void) {
+    /* The file is older than the roster in memory, and gameData->pilotIdx refers to
+     * the slots in memory. */
+    if (rosterUnsaved) return;
+    if (!readRoster(false) && !readRoster(true)) {
+        LogWarn(("No usable pilot roster found"));
+    }
 }
 
 void saveHallfame() {
-    SDL_IOStream *fp;
-    int idx;
-    fp = createFile("HallFame", 0);
-    fileWrite(&selectedPilotIdx, 2, 1, fp);
-    idx = 0;
-    do {
-        fileWrite(&hallfameBuf[idx], HALLFAME_RECORDSZ, 1, fp);
-    } while (++idx < HALLFAME_SLOTS);
-    fileClose(fp);
+    uint8 data[HALLFAME_FILESZ];
+    const uint16 selected = (uint16)selectedPilotIdx;
+    memcpy(data, &selected, 2);
+    memcpy(data + 2, hallfameBuf, HALLFAME_SLOTS * HALLFAME_RECORDSZ);
+    rosterUnsaved = !writeSaveFile("HallFame", data, sizeof(data));
 }
 
 int getJoyKey() {

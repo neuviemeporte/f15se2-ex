@@ -172,6 +172,8 @@ With this, I run e.g. `cmake --preset windows-clang` followed by `cmake --build 
 
 After building, either drop the resulting binary into a directory with the game assets, use the `--game` command line option or the `F15SE2_DIR` environmental variable to set the assets' location. The game will not start if an asset file is missing. It also checks the CRC-32 checksum of each file and logs a warning for any that differ from the original game, so modified assets can be used. If the game misbehaves, look for these warnings first: the file may be corrupted or from another version.
 
+The pilot roster (`HallFame`) is saved per user: in `~/.local/share/f15se2-ex/` on Linux, `~/Library/Application Support/f15se2-ex/` on macOS and `%APPDATA%\f15se2-ex\` on Windows. Until the first save there, the one in the game directory is used, so existing pilots carry over. On DOS it stays in the game directory.
+
 ## Releases
 
 Prebuilt, self-contained packages for Linux, Windows and macOS are produced automatically for every version tag and attached to the corresponding [GitHub Release](https://github.com/neuviemeporte/f15se2-ex/releases):

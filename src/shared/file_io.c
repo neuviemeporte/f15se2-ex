@@ -64,27 +64,16 @@ SDL_IOStream *openFile(const char *filename, int mode) {
     return SDL_IOFromFile(resolveCasePath(filename).c_str(), "rb");
 }
 
-/* Create or truncate a file for writing. Returns the stream, or NULL on failure. */
-SDL_IOStream *createFile(const char *filename, int attr) {
-    (void)attr;
-    return SDL_IOFromFile(resolveCasePath(filename).c_str(), "wb");
-}
-
 void fileClose(SDL_IOStream *io) {
     if (io) SDL_CloseIO(io);
 }
 
-/* fread/fwrite work-alikes over SDL_IOStream: transfer `count` items of `size`
- * bytes and return the number of whole items moved, matching the stdio
- * semantics the game's call sites were written against. */
+/* fread work-alike over SDL_IOStream: transfer `count` items of `size` bytes and
+ * return the number of whole items moved, matching the stdio semantics the
+ * game's call sites were written against. */
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *io) {
     if (!io || size == 0) return 0;
     return SDL_ReadIO(io, ptr, size * count) / size;
-}
-
-size_t fileWrite(const void *ptr, size_t size, size_t count, SDL_IOStream *io) {
-    if (!io || size == 0) return 0;
-    return SDL_WriteIO(io, ptr, size * count) / size;
 }
 
 /* Raw read into a host buffer. Shared with the PIC decoder (picimpl.c), which
@@ -101,6 +90,69 @@ int fileReadRaw(SDL_IOStream *io, void *dst, int count) {
         count = (int)(size - pos);
     }
     return (int)SDL_ReadIO(io, dst, (size_t)count);
+}
+
+/* Directory for files the game writes, UTF-8 and ending in a separator. */
+static string saveDir;
+static bool saveDirSet = false;
+
+/* Overrides the per-user save directory. */
+void setSavePath(const char *path) {
+    saveDir = string(path) + "/";
+    saveDirSet = true;
+}
+
+/* Full path of a save file. Saves are per user, except on DOS, which keeps them
+ * with the game. The game directory is also used when there is no per-user one. */
+static string savePath(const char *filename) {
+#ifndef SDL_PLATFORM_DOS
+    if (!saveDirSet) {
+        char *prefPath = SDL_GetPrefPath(NULL, "f15se2-ex");
+        if (prefPath) {
+            saveDir = prefPath;
+            SDL_free(prefPath);
+        } else {
+            LogWarn(("No per-user directory, saving in the game directory: %s", SDL_GetError()));
+        }
+        saveDirSet = true;
+    }
+#endif
+    return saveDir.empty() ? resolveCasePath(filename) : saveDir + filename;
+}
+
+/* Read the first `size` bytes of a save file, from the save directory or from the
+ * game directory. `dst` is only complete when this returns true. */
+bool readSaveFile(const char *filename, void *dst, size_t size, bool fromGameDir) {
+    const string path = fromGameDir ? resolveCasePath(filename) : savePath(filename);
+    SDL_IOStream *io = SDL_IOFromFile(path.c_str(), "rb");
+    if (!io) return false;
+    const size_t got = SDL_ReadIO(io, dst, size);
+    SDL_CloseIO(io);
+    if (got != size) {
+        LogWarn(("Save file %s is incomplete", path.c_str()));
+        return false;
+    }
+    return true;
+}
+
+/* Replace a save file. The data goes to a temporary file first, so a failed write
+ * leaves the existing save intact. */
+bool writeSaveFile(const char *filename, const void *data, size_t size) {
+    const string path = savePath(filename);
+    const string tmpPath = path + ".tmp"; /* 8.3 on DOS: `filename` has no extension */
+    SDL_IOStream *io = SDL_IOFromFile(tmpPath.c_str(), "wb");
+    if (!io) {
+        LogError(("Could not create %s: %s", tmpPath.c_str(), SDL_GetError()));
+        return false;
+    }
+    bool ok = SDL_WriteIO(io, data, size) == size;
+    if (!SDL_CloseIO(io)) ok = false;
+    if (ok) ok = SDL_RenamePath(tmpPath.c_str(), path.c_str());
+    if (!ok) {
+        LogError(("Could not save %s: %s", path.c_str(), SDL_GetError()));
+        SDL_RemovePath(tmpPath.c_str());
+    }
+    return ok;
 }
 
 /* Print a '$'-terminated DOS string (INT 21h/09h) to the log. */

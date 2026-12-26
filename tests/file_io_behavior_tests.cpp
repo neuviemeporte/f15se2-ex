@@ -19,7 +19,6 @@ namespace {
 // Remaining numeric literals are fixture data, indices, or sentinel resets.
 enum FileIoOriginalConstant : int {
     kDosReadMode = 0,
-    kDosDefaultCreateAttr = 0,
     kReadWholeRemainingStream = -1,
     kNullStreamError = -1,
     kZeroSizedTransferResult = 0,
@@ -27,10 +26,6 @@ enum FileIoOriginalConstant : int {
     kUpperDatItemCount = 2,
     kUpperDatBytesRead = 4,
     kUpperDatRemainingBytes = 2,
-    kReplacementItemSize = 1,
-    kReplacementItemCount = 2,
-    kRawItemSize = 1,
-    kRawItemCount = 3,
     kNullTransferItemSize = 0,
     kNullTransferItemCount = 5,
     kSingleByte = 1,
@@ -75,32 +70,23 @@ int main() {
             "fileReadRaw negative count reads remaining stream bytes");
     fileClose(input);
 
-    // createFile resolves the existing spelling and truncates it for writing.
-    SDL_IOStream *output = createFile("upper.dat", kDosDefaultCreateAttr);
-    require(output != nullptr, "createFile resolves existing path case-insensitively");
-    const char replacement[] = "XY";
-    require(fileWrite(replacement, kReplacementItemSize, kReplacementItemCount, output) == kReplacementItemCount,
-            "fileWrite returns whole item count");
-    fileClose(output);
-    require(readWholeFile(testDir / "UPPER.DAT") == "XY",
-            "createFile overwrites the existing uppercase spelling");
-
-    // createFile creates new files; fileWrite persists a host buffer.
-    output = createFile("newfile.bin", kDosDefaultCreateAttr);
-    require(output != nullptr, "createFile creates new files");
-    char raw[] = {'1', '2', '3'};
-    require((int)fileWrite(raw, kRawItemSize, kRawItemCount, output) == kRawItemCount,
-            "fileWrite writes host buffers");
-    fileClose(output);
-    require(readWholeFile(testDir / "newfile.bin") == "123", "fileWrite persisted bytes");
+    // writeSaveFile replaces the whole file and leaves no temporary file behind.
+    const auto saveDir = testDir / "saves";
+    std::filesystem::create_directories(saveDir);
+    setSavePath(saveDir.string().c_str());
+    require(writeSaveFile("Save", "123456", 6), "writeSaveFile creates a file");
+    require(writeSaveFile("Save", "XY", 2), "writeSaveFile replaces an existing file");
+    require(readWholeFile(saveDir / "Save") == "XY", "writeSaveFile persisted exactly the new bytes");
+    require(!std::filesystem::exists(saveDir / "Save.tmp"), "writeSaveFile removes its temporary file");
+    require(readSaveFile("Save", buf, 2, false) && std::string(buf, 2) == "XY", "readSaveFile reads it back");
+    require(!readSaveFile("Save", buf, 3, false), "readSaveFile rejects a short file");
+    require(!readSaveFile("Save", buf, 2, true), "readSaveFile does not find it in the game directory");
 
     // Null/zero-size guards: the I/O helpers reject bad streams before dereferencing.
     require(fileReadRaw(nullptr, buf, kSingleByte) == kNullStreamError,
             "fileReadRaw reports null stream");
     require(fileRead(buf, kNullTransferItemSize, kNullTransferItemCount, nullptr) == kZeroSizedTransferResult,
             "fileRead handles null/zero-size reads");
-    require(fileWrite(buf, kNullTransferItemSize, kNullTransferItemCount, nullptr) == kZeroSizedTransferResult,
-            "fileWrite handles null/zero-size writes");
     fileClose(nullptr);
 
     // errorAndExit prints its '$'-terminated message and exits with the fatal status.

@@ -39,10 +39,11 @@ void showPicFile(SDL_IOStream *handle, int pageNum);
 
 /* functions provided by file_io.c - case-insensitive asset I/O */
 SDL_IOStream *openFile(const char *filename, int mode);
-SDL_IOStream *createFile(const char *filename, int attr);
 void fileClose(SDL_IOStream *handle);
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle);
-size_t fileWrite(const void *ptr, size_t size, size_t count, SDL_IOStream *handle);
+void setSavePath(const char *path);
+bool readSaveFile(const char *filename, void *dst, size_t size, bool fromGameDir);
+bool writeSaveFile(const char *filename, const void *data, size_t size);
 
 /* functions provided by miscimpl.c */
 void intDispatch(int16 intNum, uint8 *inRegs, uint8 *outRegs);
