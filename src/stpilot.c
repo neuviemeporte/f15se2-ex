@@ -245,7 +245,7 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
     rankWidth = PILOT_ENTRY_WIDTH - rankWidth;
     screenBuf[3] = 0;
     clearRect(page, 15, 192, 303, 197);
-    drawStringCentered(pageNumPtr, "\376ENTER YOUR NAME !", 15, 192, 289);
+    drawStringCentered(pageNumPtr, "\214ENTER YOUR NAME !", 15, 192, 289);
     misc_clearKeyFlags();
     keyCode = KEYCODE_CTRLX;
     do {

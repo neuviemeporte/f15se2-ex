@@ -105,8 +105,6 @@ extern int16 theaterSaved;
    buffer (mystrcpy writes the whole string into it). */
 extern char bufCoordStr[];
 extern char todayMissStrBuf[];
-extern uint8 missionStrTrunc;
-extern uint8 missionStrTruncEnd[];
 extern int16 escortMissionFlag;
 typedef struct SDL_IOStream SDL_IOStream;
 extern SDL_IOStream *fileHandle;

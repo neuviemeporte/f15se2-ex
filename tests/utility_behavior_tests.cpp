@@ -42,9 +42,9 @@ extern uint8 wldReadBuf7[];
 extern uint8 wldReadBuf8[];
 extern char wldReadBuf11[];
 extern char terrainGrid[256];
-extern struct GroundTargetTable g_planeTable;
-extern int16 g_planeCount;
-extern int16 g_planeScanCount;
+extern struct MapTarget g_mapTargets[75];
+extern int16 g_mapTargetCount;
+extern int16 g_firstBaseIndex;
 
 namespace {
 
@@ -99,7 +99,7 @@ void resetDebriefState(struct GameComm &comm, struct Game &game) {
     std::memset(&game, 0, sizeof(game));
     std::memset(flightDataBuf, 0, sizeof(flightDataBuf));
     std::memset(unitTypeTable, 0, kCategoryBytes);
-    std::memset(slotInfoTable, 0, 1194);
+    std::memset(worldObjects, 0, kPlaneCount * sizeof(struct WorldObject));
     std::memset(gridFlags, 0, kGridBytes);
     std::memset(&weaponDataBlock, 0, sizeof(weaponDataBlock));
     commData = &comm;
@@ -284,8 +284,8 @@ int main() {
     const long waypointScaled = rawScore * 2 / 3;
     require(calcMissionScore(8) == waypointScaled * kScoreEjectNum / kScoreEjectDen,
             "calcMissionScore preserves counters, weapon cap, waypoint scale, and eject penalty");
-    require(primaryHit == 1 && secondaryHit == 1 && airKilled == 2 && airMissed == 1 &&
-                samKilled == 1 && samMissed == 1 && groundKilled == 1 && groundMissed == 1,
+    require(primaryHit == 1 && secondaryHit == 1 && enemyObjectsKilled == 2 && friendlyObjectsKilled == 1 &&
+                enemyPlanesDowned == 1 && ownPlanesDowned == 1 && enemySurfaceLost == 1 && alliedSurfaceLost == 1,
             "calcMissionScore updates the debrief hit/miss counters");
 
     resetDebriefState(comm, game);
@@ -303,7 +303,7 @@ int main() {
     flightRecords[0].status = EVENT_AIR_KILL | STATUS_SECONDARY_HIT;
     flightRecords[1].status = EVENT_AIR_KILL;
     flightRecords[1].unitId = 1;
-    *reinterpret_cast<int *>(&slotInfoTable[1 * 16]) = 0x500;
+    worldObjects[1].targetFlags = TARGETF_FRIENDLY;
     flightRecords[2].status = EVENT_SAM_KILL;
     flightRecords[2].unitId = 2;
     planeArray[3].validFlag = 0;
@@ -312,16 +312,14 @@ int main() {
     flightRecords[4].unitId = 4;
     unitTypeTable[4] = 0x40;
     calcMissionScore(4);
-    require(secondaryHit == 1 && airKilled == 1 && airMissed == 1 && samKilled == 1 &&
-                groundKilled == 1 && groundMissed == 1,
+    require(secondaryHit == 1 && enemyObjectsKilled == 1 && friendlyObjectsKilled == 1 && enemyPlanesDowned == 1 &&
+                enemySurfaceLost == 1 && alliedSurfaceLost == 1,
             "calcMissionScore preserves secondary/slot-miss/normal-SAM/ground-miss classifications");
 
     // --- worldxfer round-trip (replaces the deleted worldBuf byte cursor) ----
     // START/shared globals -> EGAME g_* (worldImportToEgame) -> END globals
     // (worldExportToEnd). worldObjects is the shared START/END array, so an
-    // import→export cycle over it must recover every plane field, including the
-    // deliberate +2-byte-shifted name-index aliasing (nameIndexLead /
-    // secondaryNameIndex). The bulk buffers pass through the g_* views unchanged.
+    // import→export cycle over it must recover every plane field. The bulk buffers pass through the g_* views unchanged.
     {
         std::memset(worldObjects, 0, kPlaneCount * sizeof(struct WorldObject));
         struct WorldObject orig[kPlaneCount];
@@ -351,19 +349,14 @@ int main() {
 
         worldImportToEgame();
 
-        require(g_planeCount == kPlaneCount && g_planeScanCount == kWorldObjectCount,
+        require(g_mapTargetCount == kPlaneCount && g_firstBaseIndex == kWorldObjectCount,
                 "worldImportToEgame carries plane and scan counts into EGAME");
-        require(g_planeTable.nameIndexLead == static_cast<int16>(orig[0].unitRef),
-                "worldImportToEgame seeds the +2-shift lead word from the first unitRef");
         for (int i = 0; i < kPlaneCount; i++) {
-            require(g_planeTable.planes[i].mapX == orig[i].x_coord &&
-                        g_planeTable.planes[i].mapY == orig[i].y_coord &&
-                        g_planeTable.planes[i].nameIndex == orig[i].objectIdx,
+            require(g_mapTargets[i].mapX == orig[i].x_coord &&
+                        g_mapTargets[i].mapY == orig[i].y_coord &&
+                        g_mapTargets[i].placeIndex == static_cast<int16>(orig[i].unitRef) &&
+                        g_mapTargets[i].nameIndex == orig[i].objectIdx,
                     "worldImportToEgame aligns MapTarget columns with WorldObject");
-            const int16 expectSecondary =
-                (i + 1 < kPlaneCount) ? static_cast<int16>(orig[i + 1].unitRef) : 0;
-            require(g_planeTable.planes[i].secondaryNameIndex == expectSecondary,
-                    "worldImportToEgame threads the next unitRef into secondaryNameIndex");
         }
 
         // Clear the shared array to prove the export path repopulates it.
@@ -383,11 +376,11 @@ int main() {
                         worldObjects[i].occupantType == orig[i].occupantType &&
                         worldObjects[i].patrolCount == orig[i].patrolCount &&
                         worldObjects[i].objectIdx == orig[i].objectIdx,
-                    "worldxfer import->export recovers every WorldObject field, incl. shifted unitRef");
+                    "worldxfer import->export recovers every WorldObject field");
         }
 
         require(std::memcmp(unitTypeTable, wldReadBuf7, kCategoryBytes) == 0,
-                "worldxfer carries the unit category table through g_shapeTargetCategory");
+                "worldxfer carries the unit category table through g_unitSideTable");
         require(std::memcmp(worldUnitFlags, wldReadBuf8, kKillTallyBytes) == 0,
                 "worldxfer carries the kill-tally table through g_tileKillTally");
         require(std::memcmp(worldStringBuf, wldReadBuf11, kStringPoolBytes) == 0,

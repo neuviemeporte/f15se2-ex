@@ -57,24 +57,24 @@ void keyDispatch(uint16 scanCode) {
         zoomOut();
         break;
     case SCAN_F:
-        countermeasures(1);
+        countermeasures(DECOY_FLARE);
         break;
     case SCAN_C:
-        countermeasures(2);
+        countermeasures(DECOY_CHAFF);
         break;
     case SCAN_L:
-        if (g_viewZ != g_groundAltitude) {
-            *(char *)&g_playerPlaneFlags ^= 1;
+        if (g_playerViewAlt != g_groundAltitude) {
+            *(char *)&g_playerPlaneFlags ^= PLAYERF_GEAR_UP;
             g_gearDownArmed = 0;
-            makeSound(32, 2);
+            makeSound(SOUND_GEAR, 2);
         }
-        if (!(*(char *)&g_playerPlaneFlags & 1)) {
+        if (!(*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
             exitSlowMotion();
         }
         break;
     case SCAN_ALT_D:
         g_detailLevel--;
-        if (g_detailLevel < 0) {
+        if (g_detailLevel < DETAIL_LOW) {
             /* Level 4 is the modern "extended" detail: full LOD detail plus the
                long-range terrain/object draw distance (eg3dproj dense walk). */
             g_detailLevel = gfx_getModecode() == 3 ? 4 : 2;
@@ -129,28 +129,30 @@ void keyDispatch(uint16 scanCode) {
             setupDac();
         break;
     case SCAN_ALT_T:
-        g_playerPlaneFlags ^= 0x1000;
-        commData->trainingFlag = (g_playerPlaneFlags & 0x1000) ? 1 : 0;
+        g_playerPlaneFlags ^= PLAYERF_TRAINING;
+        commData->trainingFlag = (g_playerPlaneFlags & PLAYERF_TRAINING) ? 1 : 0;
         break;
     case SCAN_S:
         missileSpecIndex = 0;
-        if (g_currentWeaponType != 1)
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
             g_lockedTargetKilled = 0;
-        g_currentWeaponType = 1;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
         selectMissile();
         break;
     case SCAN_M:
         missileSpecIndex = 1;
-        g_currentWeaponType = 1;
-        if (g_currentWeaponType != 1)
+        // BUGFIX: the type is set before it is checked, so g_lockedTargetKilled is never reset here.
+        // The check should come first, as in SCAN_S and SCAN_G.
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
             g_lockedTargetKilled = 0;
         selectMissile();
         break;
     case SCAN_G:
         missileSpecIndex = 2;
-        if (g_currentWeaponType != 2)
+        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_GROUND)
             g_lockedTargetKilled = 0;
-        g_currentWeaponType = 2;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_GROUND;
         selectMissile();
         break;
     case SCAN_D:
@@ -178,7 +180,7 @@ void keyDispatch(uint16 scanCode) {
             break;
         case 3:
             hudMessage("Waypoint: Friendly Airbase");
-            g_targetSlots[1].viewIndex = g_closestThreatIndex;
+            g_targetSlots[1].viewIndex = g_landingBaseIndex;
             break;
         }
         break;
@@ -187,14 +189,14 @@ void keyDispatch(uint16 scanCode) {
             g_autopilotAltitude = 0;
             hudMessage("Autopilot off");
         } else {
-            g_autopilotAltitude = g_viewZ < 1000 ? 1000 : g_viewZ;
+            g_autopilotAltitude = g_playerViewAlt < 1000 ? 1000 : g_playerViewAlt;
             hudMessage("Autopilot on");
         }
         break;
     case SCAN_T:
         /* T designates the next target: air targets when an A2A missile is
            selected, ground/map targets otherwise. */
-        if (g_currentWeaponType == 1)
+        if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR)
             *(char *)&g_airTargetLock |= 0x80;
         else
             *(char *)&g_groundTargetLock |= 0x80;
@@ -246,37 +248,37 @@ void keyDispatch(uint16 scanCode) {
             break;
         }
         if (g_ejectState == 0) {
-            makeSound(2, 2);
-            makeSound(34, 2);
+            makeSound(SOUND_EXPLOSION, 2);
+            makeSound(SOUND_EJECT, 2);
             if ((abs((int16)g_ourRoll) >> 5) + (abs(g_ourPitch) >> 5) + g_knots > randomRange(500) + 500) {
                 finalizeMission(6);
             } else {
                 commData->landingType = 2;
             }
             g_ejectState = 1;
-            g_crashCamX = g_viewX_;
-            g_crashCamY = g_viewY_;
-            g_crashCamZ = g_viewZ + 8;
+            g_crashCamX = g_playerMapX;
+            g_crashCamY = g_playerMapY;
+            g_crashCamZ = g_playerViewAlt + 8;
         }
         break;
     }
 
-    if (g_playerPlaneFlags & 0x1000) {
+    if (g_playerPlaneFlags & PLAYERF_TRAINING) {
         switch (scanCode) {
-        case 0x1300:
+        case SCAN_ALT_R:
             initWeaponLoadout();
             break;
-        case 0x1f00:
-            g_ViewY += 0x20000L >> g_mapZoomLevel;
+        case SCAN_ALT_S:
+            g_playerWorldY += 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2d00:
-            g_ViewY -= 0x20000L >> g_mapZoomLevel;
+        case SCAN_ALT_X:
+            g_playerWorldY -= 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2c00:
-            g_ViewX -= 0x20000L >> g_mapZoomLevel;
+        case SCAN_ALT_Z:
+            g_playerWorldX -= 0x20000L >> g_mapZoomLevel;
             break;
-        case 0x2e00:
-            g_ViewX += 0x20000L >> g_mapZoomLevel;
+        case SCAN_ALT_C:
+            g_playerWorldX += 0x20000L >> g_mapZoomLevel;
             break;
         }
     }
@@ -294,11 +296,11 @@ end_dispatch:
         g_fireCooldown = 4;
     }
 
-    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & 1)             ? 4
-                            : (g_knots < 250 || (*(char *)&frameTick & 1)) ? 2
-                                                                           : 10);
+    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP) ? 4
+                            : (g_knots < 250 || (*(char *)&frameTick & 1))   ? 2
+                                                                             : 10);
 
-    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & 8) ? 14 : 2);
+    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & PLAYERF_BRAKES) ? 14 : 2);
 }
 
 // ==== seg000:0xd9db ====
@@ -359,7 +361,7 @@ void setupLodDistances(void) {
     int extended = g_detailLevel >= 4;
     for (lod = 0; lod < 6; lod++) {
         ((int16 *)(colorLut + 0x10))[lod] =
-            extended ? 0x7fff : (0x20 << ((char)lod + (char)(g_detailLevel > 2 ? 2 : g_detailLevel)));
+            extended ? 0x7fff : (0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel)));
     }
     g_lodDistNear = g_lodDistScale + g_lodDistBase;
     g_lodDistFar = clampRange(g_lodDistScale << 1, 0x1000, 9999);
@@ -368,7 +370,7 @@ void setupLodDistances(void) {
        otherwise distant planes/buildings/mountains are culled before the LOD
        pick runs, so the long-range terrain detail would have no visible effect. */
     *(int16 *)(colorLut + 0x20) =
-        extended ? 0x7fff : ((g_detailLevel > 2 ? 2 : g_detailLevel) * 0xD05 + 0xD05);
+        extended ? 0x7fff : ((g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel) * 0xD05 + 0xD05);
 }
 
 // ==== seg000:0xdb9c ====

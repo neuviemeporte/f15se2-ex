@@ -11,7 +11,7 @@ struct GameComm {
     int16 gfxInitResult;   /* f15.spr sprite-sheet buffer handle (radar/HUD sprites) */
     int16 landingType;     /* 1=crashed, 2=ejected, 3=landed */
     int16 bailoutSurvived; /* 0=survived */
-    int16 unk4;            /* nonzero enables crash exit in egame (set from theater table in start.exe) */
+    int16 unk4;            /* unused */
     int16 trainingFlag;    /* nonzero if the last mission was a training mission */
     int16 setupDetail;
     int16 gunHits;        /* egame writes mission gun-hit count here for the debrief */
@@ -43,7 +43,7 @@ struct Game {
     int16 isCampaignMission;
     uint16 missionReady;
     int16 difficulty;
-    uint16 unk4; // checked in egame
+    uint16 flightRealism;
     int16 rand;
     int16 hallOfFameEligible; // desk job?
     uint8 pad4[8];

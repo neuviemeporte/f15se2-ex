@@ -58,14 +58,13 @@ int16 g_unusedWaypointTail = 0;
 
 int16 g_bombDamageMask = 4;
 int16 g_fuelRemaining = 5000;
-/* Countermeasure ammo counters, indexed by kind in countermeasures():
- * [1] = flare, [2] = chaff. g_eventTimers[0] is unused. */
-int16 g_eventTimers[3] = {0, 12, 18};
+/* Countermeasure ammo counters, indexed by DECOY_*. g_decoyCount[0] is unused. */
+int16 g_decoyCount[3] = {0, 12, 18};
 int16 missileSpecIndex = 0;
 
 int16 g_gunAmmo = 650;
 int16 g_autopilotAltitude = 0;
-int16 g_missionStatus = 1;
+int16 g_difficulty = 1;
 int16 g_difficultyTier = 1;
 int16 g_nightMode = 0;
 int16 g_inputDisabled = 0;
@@ -73,7 +72,7 @@ int16 g_hudVisible = 1;
 int16 g_frameRateScaling = 4;
 
 /* g_targetCompatTable: weapon/target compatibility matrix, 20 weapons x 13 target
-   categories, read as g_targetCompatTable[weaponIdx*13 + (g_shapeTargetCategory[..] & 0xf)] by
+   categories, read as g_targetCompatTable[weaponIdx*13 + (g_unitSideTable[..] & 0xf)] by
    missileTargetCompat (egtacmap.c). Rows w0/w1 (Sidewinder/AMRAAM) and
    w16/w17/w19 are all zero; type-1 weapons do not use it. */
 extern const int8 g_targetCompatTable[260] = {
@@ -344,48 +343,48 @@ extern const int8 g_targetCompatTable[260] = {
 struct Particle g_particles[8];
 
 /* sams[39]: threat/weapon spec table — name, lockRange (radar/detect range),
- * maxSpeed (projectile speed term), weaponClass (signed target-class index,
- * -1 = none), turnRate, modelId (category). Indexed by threat/weapon id. */
+ * maxSpeed (projectile speed term), weaponClass (WCLASS_*), turnRate, modelId
+ * (category). Indexed by threat/weapon id. */
 struct Sam sams[39] = {
-    {"None", 0, 0, 0, 1, 19},
-    {"SA-2", 125, 2000, 1, 4, 19},
-    {"SA-5", 150, 1800, 1, 1, 19},
-    {"SA-8B", 65, 1200, 2, 3, 19},
-    {"SA-10", 125, 1800, 3, 2, 19},
-    {"SA-11", 100, 1500, 2, 3, 19},
-    {"SA-12", 150, 2000, 3, 2, 19},
-    {"SA-13", 65, 900, 0, 4, 19},
-    {"SA-N-4", 30, 1200, 2, 3, 19},
-    {"SA-N-5", 30, 900, -1, 4, 19},
-    {"SA-N-6", 125, 1800, 3, 2, 19},
-    {"SA-N-7", 100, 1500, 2, 3, 19},
-    {"Hawk", 125, 900, 2, 3, 19},
-    {"Rapier", 65, 1200, 2, 4, 19},
-    {"Tiger", 30, 900, 1, 3, 19},
-    {"Seacat", 30, 900, 1, 3, 19},
-    {"AA-2", 14, 1500, -1, 4, 19},
-    {"AA-8", 12, 1800, 0, 5, 19},
-    {"AA-6", 50, 2400, 2, 2, 19},
-    {"AA-7", 34, 1800, 2, 2, 19},
-    {"AA-9", 82, 2000, 2, 3, 19},
-    {"AA-10", 64, 2000, 3, 4, 19},
-    {"AIM120", 32, 2400, 7, 4, 1},
-    {"AIM-9", 17, 2000, 7, 8, 1},
-    {"HARM", 20, 1200, 4, 2, 1},
-    {"Penguin", 32, 500, 5, 2, 19},
-    {"Harpoon", 60, 500, 5, 2, 19},
-    {"AGM-65", 32, 800, 6, 2, 13},
-    {"LGBOMB", 10, 0, 28, 2, 15},
-    {"RTBOMB", 0, 0, 29, 2, 15},
-    {"FFBOMB", 0, 0, 30, 2, 15},
-    {"AIM-7W", 44, 2400, 2, 4, 1},
-    {"AIM-9W", 12, 2000, 0, 5, 1},
-    {"SA-14", 16, 900, 0, 5, 1},
-    {"AA-6", 50, 2400, -1, 2, 19},
-    {"AA-7", 34, 1800, -1, 2, 19},
-    {"AA-9", 82, 2000, -1, 3, 19},
-    {"AA-10", 64, 2000, 0, 4, 19},
-    {"Equip.", 0, 0, 29, 0, 14},
+    {"None", 0, 0, WCLASS_HEAT_REAR, 1, 19},
+    {"SA-2", 125, 2000, WCLASS_RADAR_1, 4, 19},
+    {"SA-5", 150, 1800, WCLASS_RADAR_1, 1, 19},
+    {"SA-8B", 65, 1200, WCLASS_RADAR_2, 3, 19},
+    {"SA-10", 125, 1800, WCLASS_RADAR_3, 2, 19},
+    {"SA-11", 100, 1500, WCLASS_RADAR_2, 3, 19},
+    {"SA-12", 150, 2000, WCLASS_RADAR_3, 2, 19},
+    {"SA-13", 65, 900, WCLASS_HEAT_REAR, 4, 19},
+    {"SA-N-4", 30, 1200, WCLASS_RADAR_2, 3, 19},
+    {"SA-N-5", 30, 900, WCLASS_HEAT, 4, 19},
+    {"SA-N-6", 125, 1800, WCLASS_RADAR_3, 2, 19},
+    {"SA-N-7", 100, 1500, WCLASS_RADAR_2, 3, 19},
+    {"Hawk", 125, 900, WCLASS_RADAR_2, 3, 19},
+    {"Rapier", 65, 1200, WCLASS_RADAR_2, 4, 19},
+    {"Tiger", 30, 900, WCLASS_RADAR_1, 3, 19},
+    {"Seacat", 30, 900, WCLASS_RADAR_1, 3, 19},
+    {"AA-2", 14, 1500, WCLASS_HEAT, 4, 19},
+    {"AA-8", 12, 1800, WCLASS_HEAT_REAR, 5, 19},
+    {"AA-6", 50, 2400, WCLASS_RADAR_2, 2, 19},
+    {"AA-7", 34, 1800, WCLASS_RADAR_2, 2, 19},
+    {"AA-9", 82, 2000, WCLASS_RADAR_2, 3, 19},
+    {"AA-10", 64, 2000, WCLASS_RADAR_3, 4, 19},
+    {"AIM120", 32, 2400, WCLASS_AIR_TO_AIR, 4, 1},
+    {"AIM-9", 17, 2000, WCLASS_AIR_TO_AIR, 8, 1},
+    {"HARM", 20, 1200, WCLASS_ANTI_RADAR, 2, 1},
+    {"Penguin", 32, 500, WCLASS_ANTI_SHIP, 2, 19},
+    {"Harpoon", 60, 500, WCLASS_ANTI_SHIP, 2, 19},
+    {"AGM-65", 32, 800, WCLASS_AIR_TO_GROUND, 2, 13},
+    {"LGBOMB", 10, 0, WCLASS_GUIDED_BOMB, 2, 15},
+    {"RTBOMB", 0, 0, WCLASS_RETARDED_BOMB, 2, 15},
+    {"FFBOMB", 0, 0, WCLASS_FREE_FALL_BOMB, 2, 15},
+    {"AIM-7W", 44, 2400, WCLASS_RADAR_2, 4, 1},
+    {"AIM-9W", 12, 2000, WCLASS_HEAT_REAR, 5, 1},
+    {"SA-14", 16, 900, WCLASS_HEAT_REAR, 5, 1},
+    {"AA-6", 50, 2400, WCLASS_HEAT, 2, 19},
+    {"AA-7", 34, 1800, WCLASS_HEAT, 2, 19},
+    {"AA-9", 82, 2000, WCLASS_HEAT, 3, 19},
+    {"AA-10", 64, 2000, WCLASS_HEAT_REAR, 4, 19},
+    {"Equip.", 0, 0, WCLASS_RETARDED_BOMB, 0, 14},
 };
 
 /* aircraftTypes[19]: enemy/AI aircraft catalogue indexed by SimObject.spec —
@@ -416,7 +415,7 @@ struct AircraftType aircraftTypes[19] = {
 int16 g_smokeParticleSlot = 0;
 
 /* g_maneuverTable[3][8][8]: terrain/threat lookup, read as [a][r][t].
- * g_targetInHudFlag: scalar flag (compared against 0/1). */
+ * g_targetVisibleNow: scalar flag (compared against 0/1). */
 extern const int16 g_maneuverTable[3][8][8] = {
     {
         {3, 3, 2, 1, 0, -1, -2, -1},
@@ -1709,134 +1708,14 @@ char aFiring[] = " firing ";
 /* g_rollGeeTable: g-load lookup indexed by (abs(roll) >> 8) & 0x7f. Lowest near
    wings-level, peaking past 90 degrees of bank where lift bleeds off. */
 extern const uint8 g_rollGeeTable[128] = {
-    0x10,
-    0x10,
-    0x10,
-    0x10,
-    0x10,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x13,
-    0x13,
-    0x14,
-    0x14,
-    0x15,
-    0x16,
-    0x16,
-    0x17,
-    0x18,
-    0x19,
-    0x19,
-    0x1a,
-    0x1b,
-    0x1b,
-    0x1c,
-    0x1d,
-    0x1d,
-    0x1e,
-    0x1f,
-    0x1f,
-    0x20,
-    0x22,
-    0x24,
-    0x25,
-    0x27,
-    0x29,
-    0x2b,
-    0x2c,
-    0x2e,
-    0x30,
-    0x34,
-    0x38,
-    0x3c,
-    0x40,
-    0x48,
-    0x50,
-    0x60,
-    0x70,
-    0x80,
-    0x90,
-    0xa0,
-    0xb0,
-    0xc0,
-    0xd0,
-    0xc0,
-    0xb0,
-    0xa0,
-    0x90,
-    0x80,
-    0x70,
-    0x60,
-    0x50,
-    0x48,
-    0x40,
-    0x3c,
-    0x38,
-    0x34,
-    0x30,
-    0x2e,
-    0x2c,
-    0x2b,
-    0x29,
-    0x27,
-    0x25,
-    0x24,
-    0x22,
-    0x20,
-    0x1f,
-    0x1f,
-    0x1e,
-    0x1d,
-    0x1d,
-    0x1c,
-    0x1b,
-    0x1b,
-    0x1a,
-    0x19,
-    0x19,
-    0x18,
-    0x17,
-    0x16,
-    0x16,
-    0x15,
-    0x14,
-    0x14,
-    0x13,
-    0x13,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x12,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x11,
-    0x10,
-    0x10,
-    0x10,
-    0x10,
-    0x10,
-    0x08,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x13, 0x13, 0x14, 0x14, 0x15, 0x16, 0x16, 0x17, 0x18, 0x19, 0x19,
+    0x1a, 0x1b, 0x1b, 0x1c, 0x1d, 0x1d, 0x1e, 0x1f, 0x1f, 0x20, 0x22, 0x24, 0x25, 0x27, 0x29, 0x2b,
+    0x2c, 0x2e, 0x30, 0x34, 0x38, 0x3c, 0x40, 0x48, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0,
+    0xd0, 0xc0, 0xb0, 0xa0, 0x90, 0x80, 0x70, 0x60, 0x50, 0x48, 0x40, 0x3c, 0x38, 0x34, 0x30, 0x2e,
+    0x2c, 0x2b, 0x29, 0x27, 0x25, 0x24, 0x22, 0x20, 0x1f, 0x1f, 0x1e, 0x1d, 0x1d, 0x1c, 0x1b, 0x1b,
+    0x1a, 0x19, 0x19, 0x18, 0x17, 0x16, 0x16, 0x15, 0x14, 0x14, 0x13, 0x13, 0x12, 0x12, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10,
 };
 
 /* g_orientMatrix: current 3x3 orientation matrix (Q15 identity init). */
@@ -1865,9 +1744,11 @@ int16 g_ourRoll = 0;
 /* player orientation/altitude view state, shared with egseg2 projection. */
 int16 g_ourHead = 0;
 
-int16 g_viewZ; /* altitude-Z */
+/* g_playerViewAlt: g_altitude compressed: 1:1 up to 0x2000, half scale up
+   to 0x4000, quarter scale above. */
+int16 g_playerViewAlt;
 
-/* g_altitude: airspeed/velocity magnitude. */
+/* g_altitude: the player's true altitude, clamped to g_groundAltitude..60000. */
 unsigned int g_altitude = 0;
 int16 g_rotationCounter = 0;
 char g_rollWasNonzero = 0;
@@ -2054,8 +1935,6 @@ int g_scopeArcColor;
    with strcpy/strcat/itoa, then drawn or queued). 24 labelled bytes plus the
    slack run up to g_sphereTiltZ give it 78 bytes of capacity. */
 char strBuf[78];
-uint8 g_strTruncDot;
-uint8 g_strTruncTerm[1];
 
 int16 g_rollPitchTrim;
 int16 g_sphereTiltZ;
@@ -2071,19 +1950,19 @@ int16 g_missionTick;
 int16 g_gunFiredFlag;
 int16 g_damageTakenFlag;
 int16 g_threatRefHead;
-int16 g_nearestThreatRange;
+int16 g_friendlyBaseDistance;
 
 /* gameData: far pointer to the shared Game struct, set at startup. */
 int16 g_finalThreatScore;
 int16 g_tileEntryCount;
-int16 g_targetEntityCount;
+int16 g_threatSiteCount;
 int16 g_attackRangeX;
 uint8 buf4_3dg[0x200];
 uint8 buf_3dt[4000];
 int16 g_playerPlaneFlags;
 int16 g_attackRangeY;
 uint8 buf3_3dg[0x200];
-int16 g_targetInHudFlag;
+int16 g_targetVisibleNow;
 int16 g_lockedTargetKilled;
 int g_hitEffectTimer;
 uint8 buf2_3dg[0x200];
@@ -2102,20 +1981,19 @@ int16 g_stallSpeed;
 uint8 g_topLodGrid[66];
 int16 g_lastMissileSlot;
 int g_velocity;
-int16 g_enemyThreatCount;
+int16 g_enemyAircraftCount;
 int16 g_camRotMatrix[9];
 struct ViewSnapshot g_viewSnapshotRing[16];
 int16 g_knots;
 struct TargetSlot g_targetSlots[2];
-/* g_planeTable: lead name-index word + the 74-entry target array
-   (g_planes), one contiguous block loaded from the mission file. */
-struct GroundTargetTable g_planeTable;
-/* g_unusedViewXSnap/g_unusedViewYSnap: per-frame snapshots of g_viewX_/g_viewY_;
+/* g_mapTargets: ground sites, bases and ships; [0] is an ad-hoc map point. */
+struct MapTarget g_mapTargets[75];
+/* g_unusedViewXSnap/g_unusedViewYSnap: per-frame snapshots of g_playerMapX/g_playerMapY;
    written but never read (dead). */
 int16 g_unusedViewXSnap;
 uint8 buf3d3_1[0x96];
 int16 g_bulletTrackCount;
-int16 g_northSouthSign;
+int16 g_takeoffNorthDir;
 int16 g_unusedViewYSnap;
 uint8 g_mapCellFlags[0x100];
 int16 g_threatTimerInit;
@@ -2124,9 +2002,6 @@ uint8 buf3d3_3[0x96];
 int32 g_camEyeX;
 struct SimObject g_simObjects[20];
 
-/* g_wingmanX/811: viewX/viewY scratch for the player tile-object world pos. */
-uint16 g_wingmanX = 0;
-uint16 g_wingmanY = 0;
 int16 g_aamLockCooldown;
 int32 g_camEyeY;
 int16 g_threatRefX;
@@ -2140,12 +2015,12 @@ int16 g_viewRoll;
  * backwards for a key match. */
 struct DynTileOverride g_dynTileEntries[94];
 int16 g_threatRefZ;
-int32 g_ViewX;
+int32 g_playerWorldX;
 int16 g_savedSamTtl;
 /* nearestTile: scratch record filled by findNearestTileObject()/
    drawNearestTileObject() and walked by addTileEntry(). */
 struct TileObject nearestTile;
-int32 g_ViewY;
+int32 g_playerWorldY;
 
 char aLong[] = "Long";
 char aMedium[] = "Medium";
@@ -2196,7 +2071,7 @@ int16 g_skyColorIndex;
 int16 g_sphereRingRadii[16];
 int16 g_hitMapX;
 int16 g_groundAltitude;
-int16 g_viewX_;
+int16 g_playerMapX;
 int16 g_wreckX;
 
 /* Single-byte values (only [0] is used); the extra bytes are trailing pad
@@ -2206,8 +2081,8 @@ int16 g_hitMapY;
 int16 sign3d3;
 int16 g_initPhase;
 int16 g_hitAlt;
-int16 g_viewY_;
-int16 g_planeCount;
+int16 g_playerMapY;
+int16 g_mapTargetCount;
 /* g_unusedEventHist0..2: 3-stage event-history shift register (egframe stepFlightModel);
    head captures an event flag (0xff in asm) and shifts down each frame, but no stage is
    ever read — dead in the original. */
@@ -2223,7 +2098,7 @@ int16 g_thrust;
 union REGS regs;
 int16 g_unusedEventHist1;
 int16 g_wreckAlt;
-uint8 g_shapeTargetCategory[UNIT_STATE_COUNT];
+uint8 g_unitSideTable[UNIT_STATE_COUNT];
 int16 g_flightPathMarkerY;
 int16 g_aamLockActive;
 int16 g_unusedSavedWord;
@@ -2250,14 +2125,14 @@ int16 g_prevScopeRange;
 int16 g_crashCamZ;
 int16 g_tileZoomShift;
 int16 g_enemyAirRemaining;
-int16 g_groundUnitCount;
+int16 g_mapPlaneCount;
 int16 g_enemyGroundRemaining;
 int16 g_mapMode;
 int16 g_enemyAlertFlag;
 int16 g_activePanelMode;
-int16 g_targetLeadAngle;
+int16 g_deckLandingAngle;
 char *g_targetNameTable[100];
-int16 g_closestThreatIndex;
+int16 g_landingBaseIndex;
 int16 g_curLod;
 /* g_stringPool: 0x2ee-byte buffer holding the region label strings; g_targetNameTable[]
    entries point into it (parsed by the loader, read back via moveNearFar). */
@@ -2272,7 +2147,7 @@ int16 g_cornerSpeed;
 struct TileSceneObject *g_curTileEntry;
 int16 g_viewHeading;
 int16 *g_overlayCenterX;
-int16 g_planeScanCount;
+int16 g_firstBaseIndex;
 uint8 g_highGeeFlag[1];
 int16 *g_overlayCenterY;
 int16 g_aamSeekerX;

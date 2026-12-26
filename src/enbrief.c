@@ -413,15 +413,15 @@ void drawMenuItem(const MenuItem *items, unsigned int index, int16 *gfxPage) {
             drawStringAt(gfxPage, scoreString, 305, 30);
             mystrcpy(scoreString, "Other Targets");
             drawStringAt(gfxPage, scoreString, 240, 38);
-            my_itoa(groundKilled + airKilled - primaryHit - secondaryHit, scoreString);
+            my_itoa(enemySurfaceLost + enemyObjectsKilled - primaryHit - secondaryHit, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 38);
             mystrcpy(scoreString, "Enemy Planes");
             drawStringAt(gfxPage, scoreString, 240, 46);
-            my_itoa(samKilled, scoreString);
+            my_itoa(enemyPlanesDowned, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 46);
             mystrcpy(scoreString, "Friendly Targets");
             drawStringAt(gfxPage, scoreString, 240, 54);
-            my_itoa(groundMissed + airMissed + samMissed, scoreString);
+            my_itoa(alliedSurfaceLost + friendlyObjectsKilled + ownPlanesDowned, scoreString);
             drawStringAt(gfxPage, scoreString, 305, 54);
             ejectedFlag = 1;
         } // 2fbf
@@ -560,7 +560,7 @@ int drawEventSprite(int recordIdx) {
     case EVENT_AIR_KILL2:
         spriteAir->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
         spriteAir->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
-        if (slotInfoTable[(flightRecords[curRecordIdx].unitId & UNIT_ID_MASK) * 16] & 8) {
+        if (worldObjects[flightRecords[recordIdx].unitId & UNIT_ID_MASK].targetFlags & TARGETF_BOAT) {
             spriteAir->srcX = 286;
         } else {
             spriteAir->srcX = 301;
@@ -598,7 +598,7 @@ static void drawEventBlinkSprite(int recordIdx) {
     case EVENT_AIR_KILL2:
         spriteAirBlink->dstX = mapToScreenX(flightRecords[recordIdx].mapX) + mapViewX1 - 2;
         spriteAirBlink->dstY = mapToScreenY(flightRecords[recordIdx].mapY) + mapViewY1 - 2;
-        if (slotInfoTable[(flightRecords[recordIdx].unitId & UNIT_ID_MASK) << 4] & 8) {
+        if (worldObjects[flightRecords[recordIdx].unitId & UNIT_ID_MASK].targetFlags & TARGETF_BOAT) {
             spriteAirBlink->srcX = 286;
         } else {
             spriteAirBlink->srcX = 301;
@@ -861,7 +861,7 @@ long calcMissionScore(int param) {
     int unitId;
     int waypointCount;
 
-    samKilled = groundKilled = samMissed = groundMissed = airKilled = airMissed = primaryHit = secondaryHit = ejected = 0;
+    enemyPlanesDowned = enemySurfaceLost = ownPlanesDowned = alliedSurfaceLost = enemyObjectsKilled = friendlyObjectsKilled = primaryHit = secondaryHit = ejected = 0;
     waypointCount = 1;
     score = 0;
 
@@ -882,45 +882,45 @@ long calcMissionScore(int param) {
         case EVENT_AIR_KILL2:
             if (flightRecords[recIdx].status & STATUS_PRIMARY_HIT) {
                 primaryHit = 1;
-                airKilled++;
+                enemyObjectsKilled++;
             } else if (flightRecords[recIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                airKilled++;
+                enemyObjectsKilled++;
             } else if (unitTypeTable[unitId & UNIT_ID_MASK] & 0x40) {
-                airMissed++;
-            } else if (!(*(int *)&slotInfoTable[unitId * 16] & 0x500)) {
-                airKilled++;
+                friendlyObjectsKilled++;
+            } else if (!(worldObjects[unitId & UNIT_ID_MASK].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY))) {
+                enemyObjectsKilled++;
             } else {
-                airMissed++;
+                friendlyObjectsKilled++;
             }
             break;
         case EVENT_SAM_KILL:
             if (flightRecords[recIdx].status & STATUS_PRIMARY_HIT) {
                 primaryHit = 1;
-                samKilled++;
+                enemyPlanesDowned++;
             } else if (flightRecords[recIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                samKilled++;
+                enemyPlanesDowned++;
             } else if (planeArray[(unitId & UNIT_ID_MASK) + 1].validFlag == -1) {
-                samMissed++;
+                ownPlanesDowned++;
             } else {
-                samKilled++;
+                enemyPlanesDowned++;
             }
             break;
         case EVENT_GROUND_KILL:
             if (flightRecords[recIdx].status & STATUS_PRIMARY_HIT) {
                 primaryHit = 1;
-                groundKilled++;
+                enemySurfaceLost++;
             } else if (flightRecords[recIdx].status & STATUS_SECONDARY_HIT) {
                 secondaryHit = 1;
-                groundKilled++;
+                enemySurfaceLost++;
             } else if (unitTypeTable[unitId & UNIT_ID_MASK] & 0x40) {
-                groundMissed++;
+                alliedSurfaceLost++;
             } else {
                 if (!((gridFlags[(((flightRecords[recIdx].mapY & 0xff) >> 4) << 4) + ((unsigned char)flightRecords[recIdx].mapX >> 4)]) & 3)) {
-                    groundKilled++;
+                    enemySurfaceLost++;
                 } else {
-                    groundMissed++;
+                    alliedSurfaceLost++;
                 }
             }
             break;
@@ -930,7 +930,7 @@ long calcMissionScore(int param) {
         }
     }
 
-    score = (long)((airKilled - airMissed * 2) * weaponCount * 25) + (long)((samKilled - samMissed * 2) * (gameData->difficulty + 1) * 50) + (long)((groundKilled - groundMissed * 2) * weaponCount * 20) + (long)(weaponCount * primaryHit * 200) + (long)(weaponCount * secondaryHit * 100);
+    score = (long)((enemyObjectsKilled - friendlyObjectsKilled * 2) * weaponCount * 25) + (long)((enemyPlanesDowned - ownPlanesDowned * 2) * (gameData->difficulty + 1) * 50) + (long)((enemySurfaceLost - alliedSurfaceLost * 2) * weaponCount * 20) + (long)(weaponCount * primaryHit * 200) + (long)(weaponCount * secondaryHit * 100);
 
     score = score * 2 / (waypointCount + 1);
 
@@ -957,7 +957,7 @@ void showEventPopup(void) {
     spriteIdx = flightRecords[curRecordIdx].status & STATUS_TYPE_MASK;
     switch (spriteIdx) {
     case EVENT_AIR_KILL:
-        if (slotInfoTable[(flightRecords[curRecordIdx].unitId & UNIT_ID_MASK) * 16] & 8) {
+        if (worldObjects[flightRecords[curRecordIdx].unitId & UNIT_ID_MASK].targetFlags & TARGETF_BOAT) {
             spriteIdx = 15;
         } else {
             spriteIdx = 0;

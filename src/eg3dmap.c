@@ -72,7 +72,7 @@ struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
             if (n != -1) {
                 g_curTileEntry = matrix3dt_2[c][n];
                 for (f = 0; matrix3dt[c][n] > f; f++) {
-                    if (g_shapeTargetCategory[g_curTileEntry->shape & 0x7f] != 0) {
+                    if (g_unitSideTable[g_curTileEntry->shape & 0x7f] != 0) {
                         h = o + g_curTileEntry->x;
                         j = g_curTileEntry->y + p;
                         q = abs(h) + abs(j);
@@ -358,7 +358,7 @@ void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angl
     setViewPosition(posX, posY, posZ);
     if (renderScene != 0) {
         g_posVisibleFlag = 0;
-        if (g_detailLevel == 0) {
+        if (g_detailLevel == DETAIL_LOW) {
             g_offscreenRender = 1;
         }
         if (g_offscreenRender == 0) {

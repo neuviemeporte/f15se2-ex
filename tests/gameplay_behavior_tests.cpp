@@ -51,20 +51,20 @@ void require(bool condition, const char *message) {
 // per mission; the merged process does not, so each case starts from a clean
 // slate.)
 void resetGameplayState() {
-    std::memset(&g_planeTable, 0, sizeof(g_planeTable));
+    std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
     std::memset(g_projectiles, 0, sizeof(struct Projectile) * 12);
     std::memset(g_targetSlots, 0, sizeof(struct TargetSlot) * 2);
     std::memset(mapEvents, 0, sizeof(struct MapEvent) * 4);
     std::memset(&g_replayLog, 0, sizeof(g_replayLog));
     strBuf[0] = '\0';
-    g_viewX_ = g_viewY_ = 0;
-    g_viewZ = 0;
+    g_playerMapX = g_playerMapY = 0;
+    g_playerViewAlt = 0;
     g_ourHead = 0;
     g_frameRateScaling = 60;
-    g_missionStatus = 0;
+    g_difficulty = 0;
     g_difficultyTier = 0;
-    g_targetEntityCount = 0;
-    g_planeScanCount = 0;
+    g_threatSiteCount = 0;
+    g_firstBaseIndex = 0;
     g_playerPlaneFlags = 0;
     waypointIndex = 0;
     g_acqRange = 0;
@@ -97,8 +97,6 @@ void resetGameplayState() {
     g_lodDistNear = 0;
     g_lodDistFar = 0;
     g_trackedEnemyIdx = 0;
-    g_strTruncDot = 0;
-    g_strTruncTerm[0] = 0;
 }
 
 } // namespace
@@ -108,7 +106,7 @@ int main() {
 
     // --- Tracking-camera fine-coordinate conversion ------------------------
     // These values are from a blackbox frame that formerly flipped vertically:
-    // target Y is world-space, while g_ViewY is renderer-inverted. Mixing them
+    // target Y is world-space, while g_playerWorldY is renderer-inverted. Mixing them
     // also overflowed computeBearing's int16 input and produced a near-180 pitch.
     int16 cameraHeading = 0;
     int16 cameraPitch = 0;
@@ -206,10 +204,10 @@ int main() {
     // Score is altitude-weighted; range is rangeApprox in km units (>>6);
     // bearing uses inverted map Y. Golden values pin the scoring formula.
     resetGameplayState();
-    g_viewX_ = 0x2000;
-    g_viewY_ = 0x3000;
-    g_viewZ = 0x1000;
-    g_missionStatus = 1;
+    g_playerMapX = 0x2000;
+    g_playerMapY = 0x3000;
+    g_playerViewAlt = 0x1000;
+    g_difficulty = 1;
     int16 bearing = 0;
     int16 range = 0;
     const int threatType = 4; // SA-10: lethality 320, dangerTier 7
@@ -226,32 +224,32 @@ int main() {
             "computeThreatRangeBearing ignores sentinel threat type");
 
     resetGameplayState();
-    g_missionStatus = 2;
-    g_targetEntityCount = 4;
-    g_planeTable.planes[0].active = 2; // SA-5
-    g_planeTable.planes[1].active = 0; // empty slot, skipped
-    g_planeTable.planes[2].active = 4; // SA-10
-    g_planeTable.planes[3].active = 7; // SA-13
+    g_difficulty = 2;
+    g_threatSiteCount = 4;
+    g_mapTargets[0].active = 2; // SA-5
+    g_mapTargets[1].active = 0; // empty slot, skipped
+    g_mapTargets[2].active = 4; // SA-10
+    g_mapTargets[3].active = 7; // SA-13
     require(computeThreatScore() == 2,
             "computeThreatScore sums only active slots with original divisors");
 
     // --- updateThreatAlert reference copy + alert clamp (egthreat) -----------
     resetGameplayState();
     g_threatTimerInit = 42;
-    g_viewX_ = 0x1234;
-    g_viewY_ = 0x2345;
-    g_viewZ = 0x3456;
+    g_playerMapX = 0x1234;
+    g_playerMapY = 0x2345;
+    g_playerViewAlt = 0x3456;
     g_ourHead = 0x6789;
-    g_planeScanCount = 1;
-    g_planeTable.planes[0].active = 1;
-    g_planeTable.planes[0].alertLevel = 300; // above the 255 cap
+    g_firstBaseIndex = 1;
+    g_mapTargets[0].active = 1;
+    g_mapTargets[0].alertLevel = 300; // above the 255 cap
     updateThreatAlert();
     require(g_threatActiveTimer == 42, "updateThreatAlert arms the active timer");
     require(g_threatRefX == 0x1234 && g_threatRefY == 0x2345,
             "updateThreatAlert takes the player position when no map event is live");
     require(g_threatRefZ == 0x3456 && g_threatRefHead == 0x6789,
             "updateThreatAlert copies player altitude and heading");
-    require(g_planeTable.planes[0].alertLevel == 255,
+    require(g_mapTargets[0].alertLevel == 255,
             "updateThreatAlert clamps active alert levels to the max");
     mapEvents[0].ttl = 1;
     mapEvents[0].mapX = 0x1111;
@@ -265,7 +263,7 @@ int main() {
     g_projectiles[0].mapX = 1000;
     g_projectiles[0].mapY = 1000;
     g_projectiles[0].speed = 200;
-    g_projectiles[0].worldX = 0x4000;
+    g_projectiles[0].heading = 0x4000;
     g_frameRateScaling = 40;
     require(samCanAcquireTarget(0, 1100, 1000, 0, 0) == 1,
             "samCanAcquireTarget succeeds when projectile reaches target this frame");
@@ -276,7 +274,7 @@ int main() {
     g_projectiles[0].mapX = 1000;
     g_projectiles[0].mapY = 1000;
     g_projectiles[0].speed = 10;
-    g_projectiles[0].worldX = 0;
+    g_projectiles[0].heading = 0;
     g_projectiles[0].ttl = 1000;
     g_frameRateScaling = 20;
     require(samCanAcquireTarget(0, 1100, 3000, 0, 1) == 0,
@@ -288,7 +286,7 @@ int main() {
     g_projectiles[0].mapX = 1000;
     g_projectiles[0].mapY = 1000;
     g_projectiles[0].speed = 10;
-    g_projectiles[0].worldX = 0;
+    g_projectiles[0].heading = 0;
     g_ourHead = 0x8000;
     g_frameRateScaling = 20;
     require(samCanAcquireTarget(0, 3000, 1000, 0, 0) == 0,
@@ -298,7 +296,7 @@ int main() {
     g_projectiles[0].mapX = 1000;
     g_projectiles[0].mapY = 1000;
     g_projectiles[0].speed = 1;
-    g_projectiles[0].worldX = static_cast<int16>(0x8000);
+    g_projectiles[0].heading = static_cast<int16>(0x8000);
     g_ourHead = 0;
     g_frameRateScaling = 20;
     require(samCanAcquireTarget(0, 1000, 3000, 0, 0) == 1,
@@ -308,7 +306,7 @@ int main() {
     g_projectiles[0].mapX = 1000;
     g_projectiles[0].mapY = 1000;
     g_projectiles[0].speed = 1;
-    g_projectiles[0].worldX = static_cast<int16>(0x8000);
+    g_projectiles[0].heading = static_cast<int16>(0x8000);
     g_ourHead = 0;
     g_frameRateScaling = 20;
     require(samCanAcquireTarget(0, 1000, -1000, 0, 1) == 1,
@@ -342,13 +340,13 @@ int main() {
     // --- appendMapEvent replay log (egframe) --------------------------------
     resetGameplayState();
     g_missionTick = 1234;
-    g_viewX_ = 0x1234;
-    g_viewY_ = 0x5678;
+    g_playerMapX = 0x1234;
+    g_playerMapY = 0x5678;
     appendMapEvent(6, 42);
     require(g_eventLogCount == 1, "appendMapEvent increments the replay-log count");
     require(g_replayLog.events[0].coord == g_missionTick &&
-                g_replayLog.events[0].screenX == (uint8)((unsigned)g_viewX_ >> 7) &&
-                g_replayLog.events[0].screenY == (uint8)((unsigned)g_viewY_ >> 7) &&
+                g_replayLog.events[0].screenX == (uint8)((unsigned)g_playerMapX >> 7) &&
+                g_replayLog.events[0].screenY == (uint8)((unsigned)g_playerMapY >> 7) &&
                 g_replayLog.events[0].type == 6 && g_replayLog.events[0].arg == 42,
             "appendMapEvent stores tick, map screen coords, type, and arg");
     require(g_replayLog.events[1].type == 0, "appendMapEvent writes a terminator event");
@@ -389,19 +387,14 @@ int main() {
             "scheduleEventCheck ignores requests while a director event is pending");
 
     // --- placeString target-name compose + truncation (egframe) -------------
-    // Secondary name is read through the documented stride-8 alias, so
-    // planes[0].secondaryNameIndex feeds placeString(1)'s "at <base>" clause.
     resetGameplayState();
     g_targetNameTable[2] = const_cast<char *>("Long Primary Radar Site");
     g_targetNameTable[3] = const_cast<char *>("Coastal Airbase");
-    g_planeTable.planes[1].nameIndex = 2;
-    g_planeTable.planes[0].secondaryNameIndex = 3;
-    g_strTruncTerm[0] = 'X';
+    g_mapTargets[1].nameIndex = 2;
+    g_mapTargets[1].placeIndex = 3;
     placeString(1);
-    require(std::strcmp(strBuf, "Long Primary Radar Site at Coastal Airbase") == 0,
-            "placeString combines primary and secondary target names");
-    require(g_strTruncDot == '.' && g_strTruncTerm[0] == 0,
-            "placeString marks long target strings for truncation");
+    require(std::strcmp(strBuf, "Long Primary Radar Site .") == 0,
+            "placeString joins the target names and cuts long strings to 25 characters");
 
     // --- finalizeMission debrief handoff (egframe) --------------------------
     // Regression guard for the fixed byte-offset poke bug: worldX/worldY (which
@@ -412,8 +405,8 @@ int main() {
     gameData = &game;
     resetGameplayState();
     comm = {};
-    g_viewX_ = 0x1234;
-    g_viewY_ = 0x5678;
+    g_playerMapX = 0x1234;
+    g_playerMapY = 0x5678;
     g_bombDamageMask = 0x1357;
     g_gunHits = 0x2468;
     g_finalThreatScore = 77;
@@ -421,7 +414,7 @@ int main() {
     finalizeMission(0);
     require(g_missionEndedFlag[0] == 1 && comm.bailoutSurvived == 0 && comm.landingType == 3,
             "finalizeMission records a safe-landing outcome");
-    require(comm.worldX == (uint16)g_viewX_ && comm.worldY == (uint16)g_viewY_,
+    require(comm.worldX == (uint16)g_playerMapX && comm.worldY == (uint16)g_playerMapY,
             "finalizeMission preserves the player end position for the debrief grid");
     require(comm.weaponCount[0] == g_finalThreatScore && comm.weaponCount[1] == g_resupplyCount,
             "finalizeMission stores threat/resupply counters in weaponCount slots");

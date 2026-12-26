@@ -286,8 +286,9 @@ static void drawInstrumentGauges(void) {
             g_tapeText0[4] = g_speedTapeTickStep;
             if (di >= 40) {
                 di = 0;
-                g_tapePageCounter--;
                 g_tapeRenderX -= g_tapeTickPitch;
+                /* from 900 to 949 knots this is the last label; the original runs on */
+                if (--g_tapePageCounter == 0) break;
                 continue;
             }
             W16W(g_speedLabelBuf, W16(g_tapeDigitStrip + di + 8));

@@ -161,7 +161,7 @@ void load3DG() {
     int16 unused_1, unused_2, unused_3;
     strcpyFromDot(regnStr, ".3dG");
     while ((fileHandle = openFile(regnStr, 0)) == NULL) {
-        drawStringBothPages("Please insert F15 Disk B", 104, 40, 0x0f);
+        drawStringBothPages("Please insert scenario disk", 104, 40, 0x0f);
         drawStringBothPages("  Press a key when ready", 104, 50, 0x0f);
         gfx_flipPage();
         misc_getKey();

@@ -42,7 +42,7 @@ void updateFrame(void);
  * snapshot prev/next and write an interpolated copy into the live globals just
  * for the render, then restore the authoritative "next" values for the next sim
  * step. Beyond the player's own coords (used by the forward/side/rear/chase
- * views), this includes the player *map* coords (g_viewX_/g_viewY_, used for the
+ * views), this includes the player *map* coords (g_playerMapX/g_playerMapY, used for the
  * player->target bearing in the director/target views) and the crash-cam eye
  * (g_crashCam*, the 0x8c view) so those tracking views interpolate coherently
  * too. Moving objects are interpolated separately (object snapshot helpers
@@ -50,7 +50,7 @@ void updateFrame(void);
 typedef struct {
     int32 viewX, viewY, viewZ;
     int32 head, pitch, roll;
-    int32 mapX, mapY; /* g_viewX_ / g_viewY_ */
+    int32 mapX, mapY; /* g_playerMapX / g_playerMapY */
     int32 crashX, crashY, crashZ;
     int32 wreckX, wreckY, wreckAlt; /* downed-aircraft wreck/parachute */
     /* HUD reticle inputs derived from the player state each sim step (gun-reticle
@@ -64,14 +64,14 @@ static int32 iabs32(int32 v) {
 }
 
 static void camCapture(CamSnapshot *s) {
-    s->viewX = g_ViewX;
-    s->viewY = g_ViewY;
-    s->viewZ = g_viewZ;
+    s->viewX = g_playerWorldX;
+    s->viewY = g_playerWorldY;
+    s->viewZ = g_playerViewAlt;
     s->head = g_ourHead;
     s->pitch = g_ourPitch;
     s->roll = g_ourRoll;
-    s->mapX = g_viewX_;
-    s->mapY = g_viewY_;
+    s->mapX = g_playerMapX;
+    s->mapY = g_playerMapY;
     s->crashX = g_crashCamX;
     s->crashY = g_crashCamY;
     s->crashZ = g_crashCamZ;
@@ -84,14 +84,14 @@ static void camCapture(CamSnapshot *s) {
 }
 
 static void camRestore(const CamSnapshot *s) {
-    g_ViewX = s->viewX;
-    g_ViewY = s->viewY;
-    g_viewZ = (int16)s->viewZ;
+    g_playerWorldX = s->viewX;
+    g_playerWorldY = s->viewY;
+    g_playerViewAlt = (int16)s->viewZ;
     g_ourHead = (int16)s->head;
     g_ourPitch = s->pitch;
     g_ourRoll = (int16)s->roll;
-    g_viewX_ = (int16)s->mapX;
-    g_viewY_ = (int16)s->mapY;
+    g_playerMapX = (int16)s->mapX;
+    g_playerMapY = (int16)s->mapY;
     g_crashCamX = (int16)s->crashX;
     g_crashCamY = (int16)s->crashY;
     g_crashCamZ = (int16)s->crashZ;
@@ -147,16 +147,16 @@ static void lerpPose(int32 h0, int32 p0, int32 r0, int32 h1, int32 p1, int32 r1,
 
 static void camApplyInterp(const CamSnapshot *p, const CamSnapshot *n, int64 num, int64 den) {
     int32 poseH, poseP, poseR;
-    g_ViewX = lerpLinear(p->viewX, n->viewX, num, den);
-    g_ViewY = lerpLinear(p->viewY, n->viewY, num, den);
-    g_viewZ = (int16)lerpLinear(p->viewZ, n->viewZ, num, den);
+    g_playerWorldX = lerpLinear(p->viewX, n->viewX, num, den);
+    g_playerWorldY = lerpLinear(p->viewY, n->viewY, num, den);
+    g_playerViewAlt = (int16)lerpLinear(p->viewZ, n->viewZ, num, den);
     lerpPose(p->head, p->pitch, p->roll, n->head, n->pitch, n->roll,
              num, den, &poseH, &poseP, &poseR);
     g_ourHead = (int16)poseH;
     g_ourPitch = poseP;
     g_ourRoll = (int16)poseR;
-    g_viewX_ = (int16)lerpLinear(p->mapX, n->mapX, num, den);
-    g_viewY_ = (int16)lerpLinear(p->mapY, n->mapY, num, den);
+    g_playerMapX = (int16)lerpLinear(p->mapX, n->mapX, num, den);
+    g_playerMapY = (int16)lerpLinear(p->mapY, n->mapY, num, den);
     g_crashCamX = (int16)lerpLinear(p->crashX, n->crashX, num, den);
     g_crashCamY = (int16)lerpLinear(p->crashY, n->crashY, num, den);
     g_crashCamZ = (int16)lerpLinear(p->crashZ, n->crashZ, num, den);
@@ -217,12 +217,12 @@ typedef struct {
 
 typedef struct {
     int32 fineX, fineY, alt; /* fineX/fineY: authoritative mapX<<5-scale position */
-    int16 head, pitch;       /* g_projectiles[].worldX/worldY hold the missile yaw/pitch */
+    int16 head, pitch;       /* g_projectiles[].heading/worldY hold the missile yaw/pitch */
     int16 ttl;
 } ProjSnap;
 
 static int simObjCount(void) {
-    int n = g_groundUnitCount;
+    int n = g_mapPlaneCount;
     if (n < 0) n = 0;
     if (n > SIM_OBJ_MAX) n = SIM_OBJ_MAX;
     return n;
@@ -239,14 +239,14 @@ static void objCapture(SimObjSnap *sim, ProjSnap *proj) {
         sim[i].head = g_simObjects[i].heading.w;
         sim[i].pitch = g_simObjects[i].pitch;
         sim[i].bank = g_simObjects[i].bank.w;
-        sim[i].alive = (g_simObjects[i].flags.b[0] & 2) ? 1 : 0;
+        sim[i].alive = (g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) ? 1 : 0;
     }
     for (i = 0; i < PROJ_MAX; i++) {
         proj[i].fineX = g_projectiles[i].fineX;
         proj[i].fineY = g_projectiles[i].fineY;
         proj[i].alt = g_projectiles[i].alt;
-        proj[i].head = g_projectiles[i].worldX;
-        proj[i].pitch = g_projectiles[i].worldY;
+        proj[i].head = g_projectiles[i].heading;
+        proj[i].pitch = g_projectiles[i].pitch;
         proj[i].ttl = g_projectiles[i].ttl;
     }
 }
@@ -294,8 +294,8 @@ static void objApplyInterp(const SimObjSnap *sp, const SimObjSnap *sn,
          * not real altitude — interpolate the altitude but keep the authoritative
          * flag bit so "lost track" stays gray. */
         g_projectiles[i].alt = ((int16)lerpLinear(pp[i].alt, pn[i].alt, num, den) & ~1) | (pn[i].alt & 1);
-        g_projectiles[i].worldX = (int16)lerpAngle(pp[i].head, pn[i].head, num, den);
-        g_projectiles[i].worldY = (int16)lerpAngle(pp[i].pitch, pn[i].pitch, num, den);
+        g_projectiles[i].heading = (int16)lerpAngle(pp[i].head, pn[i].head, num, den);
+        g_projectiles[i].pitch = (int16)lerpAngle(pp[i].pitch, pn[i].pitch, num, den);
     }
 }
 
@@ -319,8 +319,8 @@ static void objRestore(const SimObjSnap *sn, const ProjSnap *pn) {
         g_projInterpX[i] = pn[i].fineX;
         g_projInterpY[i] = pn[i].fineY;
         g_projectiles[i].alt = (int16)pn[i].alt;
-        g_projectiles[i].worldX = pn[i].head;
-        g_projectiles[i].worldY = pn[i].pitch;
+        g_projectiles[i].heading = pn[i].head;
+        g_projectiles[i].pitch = pn[i].pitch;
     }
 }
 

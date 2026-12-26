@@ -4189,12 +4189,12 @@ TargetBlock targetBlock;
 char scoreString[512];
 
 /* Kill/miss counters */
-int samKilled;
-int samMissed;
-int groundKilled;
-int groundMissed;
-int airKilled;
-int airMissed;
+int enemyPlanesDowned;
+int ownPlanesDowned;
+int enemySurfaceLost;
+int alliedSurfaceLost;
+int enemyObjectsKilled;
+int friendlyObjectsKilled;
 
 /* Menu/input state */
 int selectedMenuItem;
@@ -4238,10 +4238,6 @@ char animDone;
 int curRecordIdx;
 char waypointData[4];
 int totalFlightRecords;
-/* 16-bytes-per-slot table, indexed [unitId*16] (unitId masked to 0x7F). The
- * original reserves 0x4700-0x4256 = 1194 bytes here (map/end.map: slotInfoTable
- * -> gridFlags). */
-char slotInfoTable[1194];
 uint16 cursorX;
 uint16 cursorY;
 int spriteBufSeg;

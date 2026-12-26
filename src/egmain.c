@@ -105,7 +105,7 @@ void drawCockpit() {
     }
     gfx_setDac(1);
     gfx_waitRetrace();
-    if (gfx_getModecode() == 3) {
+    if (gfx_getModecode() == GFX_MODE_VGA) {
         openBlitClosePic("256pit.PIC", 1);
     } else {
         openBlitClosePic("cockpit.PIC", 1);

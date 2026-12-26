@@ -1,4 +1,4 @@
-/* egtgt2.c — world->HUD projection + range/bearing helpers (reads g_viewZ
+/* egtgt2.c — world->HUD projection + range/bearing helpers (reads g_playerViewAlt
    as int16). Split from egtarget.c at the projectWorldToHud boundary. */
 #include "eg3dmap.h"
 #include "eg3dview.h"
@@ -51,14 +51,14 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
     int16 relZ;
     int32 camDepth;
 
-    relX = g_viewX_ - worldX;
-    relY = worldY - g_viewY_;
-    relZ = (worldZ - g_viewZ) >> 5;
+    relX = g_playerMapX - worldX;
+    relY = worldY - g_playerMapY;
+    relZ = (worldZ - g_playerViewAlt) >> 5;
 
-    if (g_viewMode & 0x80) {
-        relX -= (int16)((g_ViewX - g_camEyeX) >> 5);
-        relY -= (int16)((g_ViewY - g_camEyeY) >> 5);
-        relZ -= (int16)((-((int32)(uint16)g_viewZ - (int32)g_camEyeZ)) >> 5);
+    if (g_viewMode & VIEWF_EXTERNAL) {
+        relX -= (int16)((g_playerWorldX - g_camEyeX) >> 5);
+        relY -= (int16)((g_playerWorldY - g_camEyeY) >> 5);
+        relZ -= (int16)((-((int32)(uint16)g_playerViewAlt - (int32)g_camEyeZ)) >> 5);
     }
 
     camX = rotateVectorComponent(0, relX, relY, relZ);
@@ -111,14 +111,14 @@ void projectWorldToHudFine(int32 fineX, int32 fineY, int fineZ) {
     long relX, relY, relZ, am, camX, camY, camDepth;
     int rx, ry, rz, sh;
 
-    relX = g_ViewX - fineX;
-    relY = fineY + g_ViewY - 0x100000L; /* (relY >> 5) == object posY - g_viewY_ */
-    relZ = (long)fineZ - (long)g_viewZ;
+    relX = g_playerWorldX - fineX;
+    relY = fineY + g_playerWorldY - 0x100000L; /* (relY >> 5) == object posY - g_playerMapY */
+    relZ = (long)fineZ - (long)g_playerViewAlt;
 
-    if (g_viewMode & 0x80) {
-        relX -= g_ViewX - g_camEyeX;
-        relY -= g_ViewY - g_camEyeY;
-        relZ -= -((long)(unsigned)g_viewZ - (long)g_camEyeZ);
+    if (g_viewMode & VIEWF_EXTERNAL) {
+        relX -= g_playerWorldX - g_camEyeX;
+        relY -= g_playerWorldY - g_camEyeY;
+        relZ -= -((long)(unsigned)g_playerViewAlt - (long)g_camEyeZ);
     }
 
     am = labs(relX) | labs(relY) | labs(relZ);
@@ -192,14 +192,14 @@ int16 findWaypointEntry(int16 mapX, int16 mapY) {
     if ((g_nearestTileObj = findNearestTileObject((int32)mapX << 5, (0x8000L - (int32)mapY) << 5))) {
         mapX = g_nearestTileObj->x >> 5;
         mapY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
-        for (idx = 1; idx < g_planeCount; idx++) {
-            if (g_planeTable.planes[idx].mapX == mapX && g_planeTable.planes[idx].mapY == mapY) {
+        for (idx = 1; idx < g_mapTargetCount; idx++) {
+            if (g_mapTargets[idx].mapX == mapX && g_mapTargets[idx].mapY == mapY) {
                 return idx;
             }
         }
-        g_planeTable.planes[0].mapX = mapX;
-        g_planeTable.planes[0].mapY = mapY;
-        g_planeTable.planes[0].nameIndex = g_nearestTileObj->id + 0x100;
+        g_mapTargets[0].mapX = mapX;
+        g_mapTargets[0].mapY = mapY;
+        g_mapTargets[0].nameIndex = g_nearestTileObj->id + 0x100;
         if (g_smokeSourceIdx == 0) {
             g_smokeSourceIdx = -1;
         }
@@ -211,7 +211,7 @@ int16 findWaypointEntry(int16 mapX, int16 mapY) {
 
 // ==== seg000:0xc7a2 ====
 int16 computeMapTargetRange(int16 targetIdx) {
-    return computeTargetBearing(g_planeTable.planes[targetIdx].mapX, g_planeTable.planes[targetIdx].mapY, 1);
+    return computeTargetBearing(g_mapTargets[targetIdx].mapX, g_mapTargets[targetIdx].mapY, 1);
 }
 
 // ==== seg000:0xc7c6 ====
@@ -222,8 +222,8 @@ int16 computeSimObjectRange(int16 objIdx) {
 // ==== seg000:0xc7ea ====
 int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
     int16 dx, dy;
-    dx = g_viewX_ - targetX;
-    dy = g_viewY_ - targetY;
+    dx = g_playerMapX - targetX;
+    dy = g_playerMapY - targetY;
     if (wantBearing != 0) {
         g_targetBearing = computeBearing(-dx, dy);
     }
@@ -233,21 +233,22 @@ int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
 
 // ==== seg000:0xc82d ====
 int16 computeLoftAngle() {
-    return (int16)((uint32)((int32)(0x4000 - abs(g_ourPitch)) << 12) / (uint32)(uint16)(g_viewZ + 0x1000)) - 0x4000;
+    return (int16)((uint32)((int32)(0x4000 - abs(g_ourPitch)) << 12) / (uint32)(uint16)(g_playerViewAlt + 0x1000)) - 0x4000;
 }
 
 // ==== seg000:0xc864 ====
 int16 getTargetSymbol(int16 wpIdx) {
-    if (g_planeTable.planes[wpIdx].flags & 0x80) {
+    if (g_mapTargets[wpIdx].flags & TARGETF_DESTROYED) {
         return (isTargetOverWater(wpIdx) ? (int16)(char)g_waterTargetId[0] : (int16)(char)g_landTargetId[0]) + 0x100;
+    } else {
+        return g_mapTargets[wpIdx].nameIndex;
     }
-    return g_planeTable.planes[wpIdx].nameIndex;
 }
 
 // ==== seg000:0xc8a4 ====
 int16 isTargetOverWater(int16 wpIdx) {
     int16 category;
 
-    category = ((char *)g_shapeTargetCategory)[g_planeTable.planes[wpIdx].nameIndex & 0x7f] & 0x0f;
+    category = ((char *)g_unitSideTable)[g_mapTargets[wpIdx].nameIndex & 0x7f] & 0x0f;
     return (category == 12 || category == 9 || category == 11) ? 1 : 0;
 }

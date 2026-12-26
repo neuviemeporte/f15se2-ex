@@ -86,14 +86,14 @@ restart_40a8:
             }
         } while (targets[0].targetIdx == -1 || targets[1].targetIdx == -1 ||
                  (targets[0].targetIdx == targets[1].targetIdx) || (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) > 200);
-    } while ((gameData->theater != THEATER_DS) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
+    } while ((gameData->theater != THEATER_DESERT_STORM) && (worldObjects[targets[0].targetIdx].objectIdx == worldObjects[targets[1].targetIdx].objectIdx));
     for (slot = 0; slot < 2; slot++) {
         baseDist[slot] = 0x7fff;
         targets[slot].baseIdx = 0;
         for (idx = worldObjectCount; idx < readItemSize; idx++) {
-            if (((worldObjects[idx].targetFlags & 0x500) != 0) && ((worldObjects[idx].targetFlags & 0x201) != 0) && ((worldObjects[idx].targetFlags & 0x800) == 0)) {
+            if (((worldObjects[idx].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0) && ((worldObjects[idx].targetFlags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0) && ((worldObjects[idx].targetFlags & TARGETF_AIRSTRIP) == 0)) {
                 // placed in var_1C in IDA, but this looks like an array, sort out stack layout later
-                baseDist[2] = clampValue(itemDistance(targets[slot].targetIdx, idx) + ((worldObjects[idx].targetFlags & 0x100) != 0 ? randMul(100) * 0x40 + 0xc80 : 0), 0, 0x7fff);
+                baseDist[2] = clampValue(itemDistance(targets[slot].targetIdx, idx) + ((worldObjects[idx].targetFlags & TARGETF_NEUTRAL) != 0 ? randMul(100) * 0x40 + 0xc80 : 0), 0, 0x7fff);
                 if ((baseDist[2] < 0x7000) && (randMul(0x500) + baseDist[2] < baseDist[slot])) {
                     targets[slot].baseIdx = idx;
                     baseDist[slot] = baseDist[2];
@@ -101,9 +101,9 @@ restart_40a8:
             }
         }
     }
-    if (gameData->theater != THEATER_DS) {
+    if (gameData->theater != THEATER_DESERT_STORM) {
         totalDist = (itemDistance(targets[0].targetIdx, targets[1].targetIdx) >> 6) + (baseDist[0] >> 6) + (baseDist[1] >> 6);
-        if (((attempt + 740 < totalDist) || (totalDist < minDist)) && ((worldObjects[targets[0].baseIdx].targetFlags & 0x200) == 0)) {
+        if (((attempt + 740 < totalDist) || (totalDist < minDist)) && ((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) == 0)) {
             minDist -= 5 - difficultySaved;
             goto restart_40a8;
         }
@@ -174,7 +174,7 @@ restart_40a8:
         if (targets[idx].targetIdx < FIRST_REAL_ITEM) {
             swapTmp = 0x7fff;
             for (slot = FIRST_REAL_ITEM; slot < readItemSize; slot++) {
-                if ((worldObjects[slot].targetFlags & 0x500) == 0 && itemDistance(slot, targets[idx].targetIdx) < swapTmp && worldObjects[slot].unitRef != 0) {
+                if ((worldObjects[slot].targetFlags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) == 0 && itemDistance(slot, targets[idx].targetIdx) < swapTmp && worldObjects[slot].unitRef != 0) {
                     swapTmp = itemDistance(slot, targets[idx].targetIdx);
                     worldObjects[targets[idx].targetIdx].unitRef = worldObjects[slot].unitRef;
                 }
@@ -195,7 +195,7 @@ counterMore1k:
     6) DX:AX = 7:a800 (501760 = 15680 << 5)
     7) DX:AX = 7:a0f8 (499960 = 501760 - 1800)
     */
-    baseYPrecise = ((0x8000 - (int32)(worldObjects[targets[0].baseIdx].y_coord)) << WORLD_COORD_SHIFT) - (int32)((worldObjects[targets[0].baseIdx].targetFlags & 0x200) ? 0 : 0x708);
+    baseYPrecise = ((0x8000 - (int32)(worldObjects[targets[0].baseIdx].y_coord)) << WORLD_COORD_SHIFT) - (int32)((worldObjects[targets[0].baseIdx].targetFlags & TARGETF_CARRIER) ? 0 : 0x708);
     missionTargetX = worldObjects[targets[0].targetIdx].x_coord;
     missionTargetY = worldObjects[targets[0].targetIdx].y_coord;
     missionMidX = (worldObjects[targets[0].baseIdx].x_coord / 2) + (missionTargetX / 2);
@@ -213,20 +213,20 @@ counterMore1k:
         missionTargetY = ((missionTargetY >> 0xa) << 0xa) + 0x200;
     }
     for (idx = 0; idx < flightUnitCount - 4; idx++) {
-        if ((flightUnits[idx].flags & 0x80) != 0) {
+        if ((flightUnits[idx].flags & AIRCRAFTF_PATROL) != 0) {
             maxRange = (baseDist[0] / 4) * (4 - difficultySaved);
-            if ((flightUnits[idx].flags & 0x40) != 0) {
+            if ((flightUnits[idx].flags & AIRCRAFTF_AWACS) != 0) {
                 maxRange = baseDist[0] << 1;
             }
             do {
                 baseDist[2] = randMul(worldObjectCount - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
-            } while ((worldObjects[baseDist[2]].targetFlags & 0x100) || approxDistance(missionMidX - worldObjects[baseDist[2]].x_coord, missionMidY - worldObjects[baseDist[2]].y_coord) > (maxRange += 0x10));
+            } while ((worldObjects[baseDist[2]].targetFlags & TARGETF_NEUTRAL) || approxDistance(missionMidX - worldObjects[baseDist[2]].x_coord, missionMidY - worldObjects[baseDist[2]].y_coord) > (maxRange += 0x10));
             positionUnit(idx, baseDist[2]);
             maxRange = 0x3000;
             baseBearing = calcBearing(worldObjects[targets[0].baseIdx].x_coord - flightUnits[idx].x, flightUnits[idx].y - worldObjects[targets[0].baseIdx].y_coord);
             for (slot = 0; slot < 8; slot++) {
                 waypointIdx = randMul(worldObjectCount) + 1;
-                if ((worldObjects[waypointIdx].targetFlags & 0x400) == 0) {
+                if ((worldObjects[waypointIdx].targetFlags & TARGETF_FRIENDLY) == 0) {
                     bearing = calcBearing(worldObjects[waypointIdx].x_coord - flightUnits[idx].x, flightUnits[idx].y - worldObjects[waypointIdx].y_coord);
                     if (abs((int16)(baseBearing - bearing)) < maxRange) {
                         maxRange = abs((int16)(baseBearing - bearing));
@@ -236,7 +236,7 @@ counterMore1k:
                 }
             }
         }
-        if (((flightUnits[idx].flags & 0x100) != 0) && (escortMissionFlag != -1)) {
+        if (((flightUnits[idx].flags & AIRCRAFTF_ESCORT) != 0) && (escortMissionFlag != -1)) {
             positionUnit(idx, playerStartLoc);
             flightUnits[idx].fuel = DEFAULT_FUEL;
         }
@@ -244,7 +244,7 @@ counterMore1k:
             baseDist[2] = 0;
             do {
                 waypointIdx = randMul(worldObjectCount - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
-            } while ((((worldObjects[waypointIdx].targetFlags & 0x801) != 1) || (worldObjects[waypointIdx].patrolCount != 0)) && baseDist[2]++ < 20);
+            } while ((((worldObjects[waypointIdx].targetFlags & (TARGETF_AIRFIELD | TARGETF_AIRSTRIP)) != TARGETF_AIRFIELD) || (worldObjects[waypointIdx].patrolCount != 0)) && baseDist[2]++ < 20);
             worldObjects[waypointIdx].occupantType = flightUnits[idx].planeType;
             worldObjects[waypointIdx].patrolCount = randMul(theaterSaved + 1) + 1;
         }
@@ -268,7 +268,7 @@ counterMore1k:
                 break;
             }
             worldObjects[idx].unitType = unitType;
-            if (((worldObjects[idx].targetFlags & 8) != 0) && gameData->isCampaignMission + difficultySaved + 2 < randMul(10)) {
+            if (((worldObjects[idx].targetFlags & TARGETF_BOAT) != 0) && gameData->isCampaignMission + difficultySaved + 2 < randMul(10)) {
                 worldObjects[idx].unitType = 0;
             }
         }
@@ -283,7 +283,7 @@ counterMore1k:
     commData->weaponType[1] = 1;
     commData->weaponType[2] = 5;
     commData->weaponType[0] = 0;
-    if (gameData->theater == THEATER_DS) {
+    if (gameData->theater == THEATER_DESERT_STORM) {
         commData->weaponType[1] = 3;
         if (missionPick != -1) {
             commData->weaponType[2] = missionPickType[missionPick];
@@ -334,12 +334,12 @@ void positionUnit(int16 unit, int16 loc) {
     flightUnits[unit].y = worldObjects[loc].y_coord - 12;
     flightUnits[unit].xPrecise = (int32)flightUnits[unit].x << WORLD_COORD_SHIFT;
     flightUnits[unit].yPrecise = (int32)flightUnits[unit].y << WORLD_COORD_SHIFT;
-    flightUnits[unit].altitude = worldObjects[loc].targetFlags & 0x200 ? 140 : 12;
+    flightUnits[unit].altitude = worldObjects[loc].targetFlags & TARGETF_CARRIER ? 140 : 12;
     flightUnits[unit].maxSpeed = planes[planeType].maxSpeed;
     flightUnits[unit].heading = 0xfc00;
     flightUnits[unit].pitch = 0;
     flightUnits[unit].roll = 0;
-    flightUnits[unit].flags |= 0x403;
+    flightUnits[unit].flags |= AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_TAKEOFF;
     flightUnits[unit].waypointIdx = loc;
     flightUnits[unit].fuel = ((int32)planes[planeType].range << 0xd) / flightUnits[unit].maxSpeed;
 }
@@ -428,37 +428,37 @@ char *formatGridRef(int16 wx, int16 wy, int16 theater) {
     int16 gridOffX, gridOffY;
     (void)theater;
     switch (gameData->theater) {
-    case 0:
+    case THEATER_LIBYA:
         mystrcpy(bufCoordStr, "TD00");
         gridOffX = 6;
         gridOffY = 4;
         break;
-    case 1:
+    case THEATER_PERSIAN_GULF:
         mystrcpy(bufCoordStr, "JZ00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 2:
+    case THEATER_VIETNAM:
         mystrcpy(bufCoordStr, "XV00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 3:
+    case THEATER_MIDDLE_EAST:
         mystrcpy(bufCoordStr, "ES00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 4:
+    case THEATER_NORTH_CAPE:
         mystrcpy(bufCoordStr, "WX00");
         gridOffX = 0;
         gridOffY = 0;
         break;
-    case 5:
+    case THEATER_CENTRAL_EUROPE:
         mystrcpy(bufCoordStr, "CC00");
         gridOffX = 3;
         gridOffY = 5;
         break;
-    case 6:
+    case THEATER_DESERT_STORM:
         mystrcpy(bufCoordStr, "HZ00");
         gridOffX = 0;
         gridOffY = 0;
@@ -498,7 +498,7 @@ void buildTargetLabel(int16 idx) {
         mystrcat(todayMissStrBuf, wldOffsets[worldObjects[idx].unitRef]);
     }
     if (mystrlen(todayMissStrBuf) > 30) {
-        missionStrTrunc = 46;
-        missionStrTruncEnd[0] = 0;
+        todayMissStrBuf[29] = '.';
+        todayMissStrBuf[30] = 0;
     }
 }

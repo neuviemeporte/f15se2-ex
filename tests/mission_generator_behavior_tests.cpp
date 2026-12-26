@@ -373,7 +373,7 @@ void testHistoricalMissionWithMissingSite() {
 
     for (int seed = 0; seed < SEEDS; seed++) {
         buildWorld(seed, 1, false, false);
-        game.theater = THEATER_DS;
+        game.theater = THEATER_DESERT_STORM;
         missionPick = PICK;
         gridBuf2[(siteX >> 11) + ((0x8000 - siteY) >> 11) * 16] = 1;
         runGenerator();
@@ -397,6 +397,16 @@ void testHistoricalMissionWithMissingSite() {
 
 } // namespace
 
+void testLongTargetLabel() {
+    wldOffsets[1] = const_cast<char *>("Surface to Air Missile Battery");
+    wldOffsets[2] = const_cast<char *>("Tripoli International Airport");
+    worldObjects[FIRST_BASE].objectIdx = 1;
+    worldObjects[FIRST_BASE].unitRef = 2;
+    buildTargetLabel(FIRST_BASE);
+    require(std::strcmp(todayMissStrBuf, "Surface to Air Missile Batter.") == 0,
+            "long target labels are cut to 30 characters");
+}
+
 int main() {
     test_headless_init();
     testTargets();
@@ -406,6 +416,7 @@ int main() {
     testRadarCoverageFollowsDifficulty();
     testPatrolWaypoints();
     testHistoricalMissionWithMissingSite();
+    testLongTargetLabel();
     std::cout << "mission_generator_behavior_tests passed\n";
     return 0;
 }

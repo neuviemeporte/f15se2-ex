@@ -5,9 +5,26 @@
 
 #define HALLFAME_RECORDSZ 0x20
 
-#define THEATER_DS 6
+/* Values of Game.theater, in the order of worldFiles[] and scenarioPlh[]. */
+#define THEATER_LIBYA 0
+#define THEATER_PERSIAN_GULF 1
+#define THEATER_VIETNAM 2
+#define THEATER_MIDDLE_EAST 3
+#define THEATER_NORTH_CAPE 4 /* first of the four that come on scenario disks */
+#define THEATER_CENTRAL_EUROPE 5
+#define THEATER_DESERT_STORM 6
+#define THEATER_NORTH_ATLANTIC 7
+/* "Other Areas" is the fifth row of both theater menus: in the first it opens the scenario
+ * disk menu, in the second (rows start at THEATER_NORTH_CAPE) it goes back. */
 #define THEATER_OTHER 4
-#define DIFFICULTY_DEMO 4
+#define THEATER_OTHER_BACK (THEATER_NORTH_CAPE + 4)
+
+/* Values of Game.difficulty, in the order of missDiffLevels[]. */
+#define DIFFICULTY_ROOKIE 0
+#define DIFFICULTY_PILOT 1
+#define DIFFICULTY_VETERAN 2
+#define DIFFICULTY_ACE 3
+#define DIFFICULTY_DEMO 4 /* egame plays it as DIFFICULTY_VETERAN on autopilot */
 #define HALLFAME_SLOTS 8
 
 #define MPS_TIMEOUT 120
@@ -45,10 +62,13 @@
 #define FONT_NORMAL 1
 #define FONT_SMALL 4
 
-/* number of theaters */
+/* gfx_getModecode() for the only display mode the port emulates */
+#define GFX_MODE_VGA 3
+
+/* theaters in the base game, without the scenario disks */
 #define NUM_THEATERS 4
-/* max difficulty level (0-based) */
-#define MAX_DIFFICULTY 3
+/* highest difficulty that can be played */
+#define MAX_DIFFICULTY DIFFICULTY_ACE
 
 /* pilot roster layout */
 #define PILOTS_PER_COLUMN 4

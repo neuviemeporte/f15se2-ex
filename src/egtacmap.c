@@ -29,8 +29,7 @@ void renderHudFrame();
 int mapXToScreen();
 int mapYToScreen();
 void drawMapLine(int x1, int y1, int x2, int y2);
-void drawColorPoint();
-void drawMapPoint(int, int, int);
+void drawColorPoint(int, int, int);
 void drawPanelText(int, const char *, int);
 int readScreenPixel(int screenX, int screenY);
 
@@ -45,13 +44,13 @@ void renderHudFrame(int unused) {
     int climbMarkerY, angleFixed, waypointMarkerX, circleX, angle, circleY, prevX, speedBarLen, prevY, markerX, deltaX, markerY, deltaY;
     char seekerShift;
     // probably x,y
-    deltaX = waypoints[waypointIndex].mapX - g_viewX_;
-    deltaY = waypoints[waypointIndex].mapY - g_viewY_;
+    deltaX = waypoints[waypointIndex].mapX - g_playerMapX;
+    deltaY = waypoints[waypointIndex].mapY - g_playerMapY;
     g_waypointBearing = computeBearing(deltaX, -deltaY);
     if (g_hudVisible != 0) {
         if (g_damageTakenFlag != 0) {
             g_damageTakenFlag = 0;
-            if (!(g_viewMode & 0x80)) {
+            if (!(g_viewMode & VIEWF_EXTERNAL)) {
                 setDrawColor(COLOR_FLAMING);
                 /* Immediate on GL: the flash colour (COLOR_FLAMING = 0x0d) is a
                  * fire-cycled DAC entry, so baking it into the page would keep the
@@ -84,17 +83,17 @@ void renderHudFrame(int unused) {
             speedBarLen = clampRange((((g_cornerSpeed - g_knots) * 2) / 5) + 29, 0, 61);
             if (speedBarLen) drawViewportLine(72, 85 - speedBarLen, 72, 85);
             drawViewportLine(247, 56, 247, clampRange(-((g_climbRate >> 4) - 56), 20, 85));
-            if ((g_playerPlaneFlags & 1) == 0 && (frameTick & 1) != 0 && gameData->unk4 != 0 && g_climbRate < 0) {
-                climbMarkerY = (((g_planeTable.planes[g_closestThreatIndex].flags & 0x200 ? 0x100 : 0x80) / gameData->unk4) >> 4) + 56;
+            if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0 && (frameTick & 1) != 0 && gameData->flightRealism != 0 && g_climbRate < 0) {
+                climbMarkerY = (((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER ? 0x100 : 0x80) / gameData->flightRealism) >> 4) + 56;
                 setDrawColor(COLOR_WHITE);
                 drawViewportLine(242, climbMarkerY - 2, 244, climbMarkerY);
                 drawViewportLine(242, climbMarkerY + 2, 244, climbMarkerY);
             }
             // stall warning display
-            if (g_knots < g_cornerSpeed && g_groundAltitude != g_viewZ && frameTick & 1) {
+            if (g_knots < g_cornerSpeed && g_groundAltitude != g_playerViewAlt && frameTick & 1) {
                 drawStringActivePage("stall warning", 132, 30, 0xf);
             }
-            if (g_currentWeaponType == 0 || g_currentWeaponType == 2) {
+            if (g_currentWeaponType == WEAPONTYPE_UNUSED || g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND) {
                 setDrawColor(COLOR_LIGHTGRAY);
                 g_flightPathMarkerY = (g_rollPitchTrim >> 6) + 56;
                 if (g_flightPathMarkerY > 10 && g_flightPathMarkerY < 111) {
@@ -105,7 +104,7 @@ void renderHudFrame(int unused) {
                     }
                 }
             }
-            if (g_currentWeaponType == 1) {
+            if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
                 seekerShift = g_halfScaleRender + 4;
                 markerX = (g_aamSeekerX >> seekerShift) + 159;
                 markerY = (g_aamSeekerY >> seekerShift) + 56;
@@ -119,7 +118,7 @@ void renderHudFrame(int unused) {
                     }
                 }
                 // 7 = air to air? Only Sidewinder and Amraam have it
-                if (sams[missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex].weaponClass == 7) {
+                if (sams[missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex].weaponClass == WCLASS_AIR_TO_AIR) {
                     setDrawColor(COLOR_LIGHTGRAY);
                     for (angle = 0; angle <= 0x100; angle += 0x10) {
                         angleFixed = angle << 8;
@@ -141,7 +140,7 @@ void renderHudFrame(int unused) {
             if (g_slowMotionMode > 1) {
                 drawStringBothPages("ACCEL", 150, 4, 0xf);
             }
-            if (g_playerPlaneFlags & 0x1000) {
+            if (g_playerPlaneFlags & PLAYERF_TRAINING) {
                 drawStringBothPages("TRAINING", 234, 16, 0xf);
             }
             if (g_autopilotAltitude != 0) {
@@ -180,7 +179,7 @@ void setActivePanel(int panelId) {
         return;
     }
     switch (panelId) {
-    case 0x13:
+    case PANEL_TRACKCAM:
         strcpy(strBuf, "TrackCam ");
         switch (g_viewHeadingOffset) {
         case 0:
@@ -212,7 +211,7 @@ void refreshActivePanel(int panelId) {
 
 // ==== seg000:0x9595 ====
 void initTacMapView(void) {
-    g_mapMode = 0;
+    g_mapMode = MAPMODE_MAP;
     g_scopeClipLeft = 24;
     g_scopeClipRight = 96;
     g_scopeClipTop = 112;
@@ -238,23 +237,23 @@ static void renderTacMapContent(int centerX, int centerY) {
     loadColorPalette(0);
     gfx_setFadeSteps(19);
     renderMapTerrain(g_mapTerrainMode, g_mapCenterX / 2, -(g_mapCenterY / 2 - 0x4000), 9 - g_mapZoomLevel);
-    if (gameData->theater < 2) {
+    if (gameData->theater < THEATER_VIETNAM) {
         gfx_setFadeSteps(12);
     } else {
         gfx_setFadeSteps(16);
     }
-    for (idx = 1; idx < g_planeCount; idx++) {
-        if (g_planeTable.planes[idx].active != 0 && !(g_planeTable.planes[idx].flags & 0x80) &&
-            objectToScreen(g_planeTable.planes[idx].mapX, g_planeTable.planes[idx].mapY, &screenX, &screenY)) {
+    for (idx = 1; idx < g_mapTargetCount; idx++) {
+        if (g_mapTargets[idx].active != 0 && !(g_mapTargets[idx].flags & TARGETF_DESTROYED) &&
+            objectToScreen(g_mapTargets[idx].mapX, g_mapTargets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, 0xa4, 0, 4, 4, 0);
         }
-        if (((g_planeTable.planes[idx].flags & 0x481) == 0x401 || (g_planeTable.planes[idx].flags & 0x200)) &&
-            objectToScreen(g_planeTable.planes[idx].mapX, g_planeTable.planes[idx].mapY, &screenX, &screenY)) {
+        if (((g_mapTargets[idx].flags & (TARGETF_AIRFIELD | TARGETF_DESTROYED | TARGETF_FRIENDLY)) == (TARGETF_AIRFIELD | TARGETF_FRIENDLY) || (g_mapTargets[idx].flags & TARGETF_CARRIER)) &&
+            objectToScreen(g_mapTargets[idx].mapX, g_mapTargets[idx].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, 0xb0, 0, 4, 4, 0);
         }
     }
     for (idx = 0; idx < 2; idx++) {
-        if (!(g_playerPlaneFlags & (0x4000 >> idx)) &&
+        if (!(g_playerPlaneFlags & (PLAYERF_PRIMARY_DONE >> idx)) &&
             objectToScreen(waypoints[idx + 1].mapX, waypoints[idx + 1].mapY, &screenX, &screenY)) {
             blitSprite(screenX - 1, screenY - 1, 0xa8, 0, 4, 4, 0);
         }
@@ -282,25 +281,25 @@ void redrawTacMap(int centerX, int centerY) {
  * frame; the player marker is drawn here (no restore-from-backing patch). */
 void renderTacMapOverlay(void) {
     int16 sx, sy;
-    if (g_hudVisible == 0 || g_mapMode != 0) {
+    if (g_hudVisible == 0 || g_mapMode != MAPMODE_MAP) {
         return;
     }
-    renderTacMapContent(g_viewX_, g_viewY_);
-    if (objectToScreen(g_viewX_, g_viewY_, &sx, &sy)) {
+    renderTacMapContent(g_playerMapX, g_playerMapY);
+    if (objectToScreen(g_playerMapX, g_playerMapY, &sx, &sy)) {
         blitSprite(sx - 1, sy - 1, ((g_ourHead + 0x1000) >> 0xd & 7) * 4 + 164, 4, 4, 4, 0);
     }
 }
 
 // ==== seg000:0x9875 ====
 void zoomIn(void) {
-    if (g_viewMode & 0x80) {
+    if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist--;
     } else {
-        if (g_mapMode == 0 && g_mapZoomLevel < 9) {
+        if (g_mapMode == MAPMODE_MAP && g_mapZoomLevel < 9) {
             g_mapZoomLevel++;
-            redrawTacMap(g_viewX_, g_viewY_);
+            redrawTacMap(g_playerMapX, g_playerMapY);
         }
-        if (g_mapMode == 1) {
+        if (g_mapMode == MAPMODE_RADAR) {
             g_radarScopeRange++;
         }
     }
@@ -308,14 +307,14 @@ void zoomIn(void) {
 
 // ==== seg000:0x98b1 ====
 void zoomOut(void) {
-    if (g_viewMode & 0x80) {
+    if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist++;
     } else {
-        if (g_mapMode == 0 && g_mapZoomLevel > 2) {
+        if (g_mapMode == MAPMODE_MAP && g_mapZoomLevel > 2) {
             g_mapZoomLevel--;
-            redrawTacMap(g_viewX_, g_viewY_);
+            redrawTacMap(g_playerMapX, g_playerMapY);
         }
-        if (g_mapMode == 1 && g_radarScopeRange != 0) {
+        if (g_mapMode == MAPMODE_RADAR && g_radarScopeRange != 0) {
             g_radarScopeRange--;
         }
     }
@@ -335,17 +334,17 @@ int mapYToScreen(int mapY) {
 int plotMapObject(int mapX, int mapY, int color, int big) {
     int screenX;
     int screenY;
-    if (g_mapMode != 0 || g_hudVisible == 0) {
+    if (g_mapMode != MAPMODE_MAP || g_hudVisible == 0) {
         return 0;
     }
     screenX = mapXToScreen(mapX);
     screenY = mapYToScreen(mapY);
     if (color != -1 && screenX >= g_scopeClipLeft && screenX < g_scopeClipRight - 1 && screenY >= g_scopeClipTop && screenY < g_scopeClipBottom - 1) {
-        drawMapPoint(screenX, screenY, color);
+        drawColorPoint(screenX, screenY, color);
         if (big != 0) {
-            drawMapPoint(screenX + 1, screenY, color);
-            drawMapPoint(screenX, screenY + 1, color);
-            drawMapPoint(screenX + 1, screenY + 1, color);
+            drawColorPoint(screenX + 1, screenY, color);
+            drawColorPoint(screenX, screenY + 1, color);
+            drawColorPoint(screenX + 1, screenY + 1, color);
         }
         return 0;
     } else {
@@ -376,7 +375,7 @@ int readMapPixelColor(int mapX, int mapY) {
     int screenX;
     int screenY;
     int color;
-    if (g_mapMode != 0) return 0;
+    if (g_mapMode != MAPMODE_MAP) return 0;
     screenX = mapXToScreen(mapX);
     screenY = mapYToScreen(mapY);
     screenX = clampRange(screenX, g_scopeClipLeft, g_scopeClipRight);
@@ -480,12 +479,12 @@ void drawScreenLineOnePage(int x1, int y1, int x2, int y2) {
 // ==== seg000:0x9db0 ====
 void drawHudViewLine(int x1, int y1, int x2, int y2) {
     if (g_halfScaleRender != 0) {
-        if (gameData->unk4 < 2) {
+        if (gameData->flightRealism < 2) {
             drawViewportLine(x1, y1, x2, y2);
         } else {
             drawClippedLineRegion(x1, y1, x2, y2, 104, 216, 62, 96, 0);
         }
-    } else if (g_missionStatus != 0) {
+    } else if (g_difficulty != DIFFICULTY_ROOKIE) {
         drawClippedLineRegion(x1, y1, x2, y2, 48, 271, 15, 96, 0);
     } else {
         drawViewportLine(x1, y1, x2, y2);
@@ -501,7 +500,7 @@ void drawHudViewLine(int x1, int y1, int x2, int y2) {
 void drawHudViewLineF(float x1, float y1, float x2, float y2) {
     int l, t, r, b;
     if (g_halfScaleRender != 0) {
-        if (gameData->unk4 < 2) {
+        if (gameData->flightRealism < 2) {
             l = g_pageFront[9];
             t = g_pageFront[7];
             r = g_pageFront[10] + 1;
@@ -512,7 +511,7 @@ void drawHudViewLineF(float x1, float y1, float x2, float y2) {
             r = 217;
             b = 97;
         }
-    } else if (g_missionStatus != 0) {
+    } else if (g_difficulty != 0) {
         l = 48;
         t = 15;
         r = 272;
@@ -540,12 +539,6 @@ void fillRectBoth(int x1, int y1, int x2, int y2) {
 void drawColorPoint(int screenX, int screenY, int color) {
     setDrawColor(color);
     drawFullscreenLine(screenX, screenY, screenX, screenY);
-}
-
-// ==== seg000:0x9ea0 ====
-void drawMapPoint(int x, int y, int color) {
-    setDrawColor(color);
-    drawFullscreenLine(x, y, x, y);
 }
 
 // ==== seg000:0x9eb6 ====
@@ -633,5 +626,5 @@ void setTimedMessage(char *message) {
 
 // ==== seg000:0xa224 ====
 int missileTargetCompat(int weaponType, int objIdx) {
-    return (int)(char)g_targetCompatTable[weaponType * 13 + ((int)(char)g_shapeTargetCategory[g_planeTable.planes[objIdx].nameIndex & 0x7f] & 0xf)];
+    return (int)(char)g_targetCompatTable[weaponType * 13 + ((int)(char)g_unitSideTable[g_mapTargets[objIdx].nameIndex & 0x7f] & 0xf)];
 }

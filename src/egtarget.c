@@ -1,4 +1,4 @@
-/* egtarget.c — target lock + HUD overlay (reads g_viewZ as uint16). */
+/* egtarget.c — target lock + HUD overlay (reads g_playerViewAlt as uint16). */
 #include "eg3dmap.h"
 #include "eg3dview.h"
 #include "egcode.h"
@@ -54,10 +54,10 @@ void updateTargetLock(void) {
 
     deadInit = 0;
 
-    /* Fire at g_viewMode == 0x8b (sidewinder lock) */
+    /* The target view draws the player's plane here instead of further down. */
     if (g_viewMode == VIEW_TARGET) {
-        drawWorldObject(6, (int32)g_ViewX, 0x01000000L - g_ViewY,
-                        g_viewZ + 0x10, g_ourHead, g_ourPitch, g_ourRoll, 2);
+        drawWorldObject(6, (int32)g_playerWorldX, 0x01000000L - g_playerWorldY,
+                        g_playerViewAlt + 0x10, g_ourHead, g_ourPitch, g_ourRoll, 2);
     }
 
     if (g_aamLockCooldown != 0) {
@@ -68,10 +68,10 @@ void updateTargetLock(void) {
         if (frameTick & 0x0f) goto skip_aam;
         if (g_aamLockActive != 0) goto skip_aam;
     }
-    if (g_activePanelMode != 0x13) goto skip_aam;
+    if (g_activePanelMode != PANEL_TRACKCAM) goto skip_aam;
     if (g_aamLockCooldown != 0) goto skip_aam;
-    if (g_currentWeaponType == 1) goto skip_aam;
-    if (g_viewMode & 0x80) goto skip_aam;
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) goto skip_aam;
+    if (g_viewMode & VIEWF_EXTERNAL) goto skip_aam;
 
     if (!(g_groundTargetLock & 0x80)) {
         g_groundTargetLock = best = -1;
@@ -82,7 +82,7 @@ void updateTargetLock(void) {
     if (g_groundTargetLock != -1) {
         idx = g_groundTargetLock - 0x80;
         lockedRange = computeMapTargetRange(idx) - 1;
-        if (g_planeTable.planes[idx].active != 0) {
+        if (g_mapTargets[idx].active != 0) {
             lockedRange -= 0x280;
         }
         if (idx < 3) {
@@ -100,14 +100,14 @@ void updateTargetLock(void) {
     }
 
     best = -1;
-    for (idx = 1; idx < g_planeCount; idx++) {
+    for (idx = 1; idx < g_mapTargetCount; idx++) {
         computeMapTargetRange(idx);
         if (abs((int16)(g_ourHead + g_viewHeadingOffset - g_targetBearing)) < 0x1800 &&
-            idx + 0x80 != g_groundTargetLock && !(g_planeTable.planes[idx].flags & 0x80)) {
-            if (g_planeTable.planes[idx].active != 0) {
+            idx + 0x80 != g_groundTargetLock && !(g_mapTargets[idx].flags & TARGETF_DESTROYED)) {
+            if (g_mapTargets[idx].active != 0) {
                 g_targetRange -= 0x280;
             }
-            if (idx == g_targetSlots[0].planeIndex || idx == g_targetSlots[1].planeIndex) {
+            if (idx == g_targetSlots[0].targetIndex || idx == g_targetSlots[1].targetIndex) {
                 g_targetRange -= 0x0a00;
             }
             if (range > g_targetRange && lockedRange < g_targetRange) {
@@ -159,8 +159,8 @@ skip_aam:
     if (g_detailLevel >= 4) {
         depthShift = 0;
     } else {
-        depthShift = (g_hudVisible != 0 && (uint16)(g_nearestThreatRange + g_viewZ) > 1500) ? 1 : 0;
-        if (g_hudVisible != 0 && (uint16)(g_nearestThreatRange + g_viewZ) > 4000) {
+        depthShift = (g_hudVisible != 0 && (uint16)(g_friendlyBaseDistance + g_playerViewAlt) > 1500) ? 1 : 0;
+        if (g_hudVisible != 0 && (uint16)(g_friendlyBaseDistance + g_playerViewAlt) > 4000) {
             depthShift = 2;
         }
     }
@@ -189,8 +189,8 @@ skip_aam:
         } else {
             lockedRange = 0;
         }
-    } else if (g_currentWeaponType == 1 &&
-               (g_simObjects[g_airTargetLock].flags.b[0] & 0x22) == 2) {
+    } else if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR &&
+               (g_simObjects[g_airTargetLock].flags.b[0] & (AIRCRAFTF_PRESENT | AIRCRAFTF_SHOT_DOWN)) == AIRCRAFTF_PRESENT) {
         /* A2A missile selected and the designated target is still a live
            contact: hold the lock (T cycles to the next one). */
         airSelect = 0;
@@ -201,15 +201,15 @@ skip_aam:
     }
 
     best = -1;
-    for (idx = 0; idx < g_groundUnitCount; idx++) {
-        if (!(g_simObjects[idx].flags.b[0] & 2))
+    for (idx = 0; idx < g_mapPlaneCount; idx++) {
+        if (!(g_simObjects[idx].flags.b[0] & AIRCRAFTF_PRESENT))
             goto next2;
 
         if (computeSimObjectRange(idx) >= 4800 && g_directorMode == 0)
             goto next2;
 
-        if (airSelect && range > g_targetRange && lockedRange < g_targetRange && !(g_viewMode & 0x80) &&
-            !(g_simObjects[idx].flags.b[0] & 0x20) &&
+        if (airSelect && range > g_targetRange && lockedRange < g_targetRange && !(g_viewMode & VIEWF_EXTERNAL) &&
+            !(g_simObjects[idx].flags.b[0] & AIRCRAFTF_SHOT_DOWN) &&
             g_simObjects[idx].speed != 0) {
             computeTargetBearing(g_simObjects[idx].posX, g_simObjects[idx].posY, 1);
             if (abs((int16)(g_ourHead + g_viewHeadingOffset - g_targetBearing)) < 0x2000) {
@@ -228,12 +228,12 @@ skip_aam:
         if (g_projDepth > planeModelDepth) {
             if (g_simObjects[idx].alt < 999 && g_nightMode == 0) {
                 marker = 0;
-                if ((g_planeTable.planes[g_closestThreatIndex].flags & 0x200) &&
-                    abs(g_simObjects[idx].posX - g_planeTable.planes[g_closestThreatIndex].mapX) < g_attackRangeX >> 5 &&
-                    abs(g_simObjects[idx].posY - g_planeTable.planes[g_closestThreatIndex].mapY) < g_attackRangeY >> 5) {
+                if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER) &&
+                    abs(g_simObjects[idx].posX - g_mapTargets[g_landingBaseIndex].mapX) < g_attackRangeX >> 5 &&
+                    abs(g_simObjects[idx].posY - g_mapTargets[g_landingBaseIndex].mapY) < g_attackRangeY >> 5) {
                     marker = 0x80;
                 }
-                if (g_viewZ != 0x80 || marker == 0x80) {
+                if (g_playerViewAlt != 0x80 || marker == 0x80) {
                     drawAircraftShadow(
                                     (&aircraftTypes[g_simObjects[idx].spec].viewModelId)[(g_projDepth > planeFineDepth) ? 0 : 1],
                                     g_simObjects[idx].worldX, g_simObjects[idx].worldY,
@@ -277,9 +277,9 @@ skip_aam:
                                 g_projInterpX[idx],
                                 g_projInterpY[idx],
                                 g_projectiles[idx].alt,
-                                g_projectiles[idx].worldX, g_projectiles[idx].worldY,
-                                g_projectiles[idx].worldZ + 0x2000,
-                                ((g_viewMode & 0x80) && g_viewMode != 0x8b) ? 3 : 1);
+                                g_projectiles[idx].heading, g_projectiles[idx].pitch,
+                                g_projectiles[idx].bank + 0x2000,
+                                ((g_viewMode & VIEWF_EXTERNAL) && g_viewMode != VIEW_TARGET) ? 3 : 1);
             } else {
                 setDrawColor(idx < 8 ? COLOR_LIGHTRED : COLOR_FLAMING);
                 drawViewportLine(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
@@ -301,17 +301,17 @@ skip_aam:
     }
 
     /* Player's own aircraft fire */
-    if (!(g_viewMode & 0x80)) goto done;
+    if (!(g_viewMode & VIEWF_EXTERNAL)) goto done;
     if (g_viewMode == VIEW_TARGET) goto done;
-    if (g_viewZ == 0 && g_ejectState != 0) goto done;
+    if (g_playerViewAlt == 0 && g_ejectState != 0) goto done;
 
-    drawWorldObject(((g_playerPlaneFlags & 1) == 0) + 6, (int32)g_ViewX,
-                    0x01000000L - g_ViewY, g_viewZ + 0x10, g_ourHead, g_ourPitch, g_ourRoll,
+    drawWorldObject(((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0) + 6, (int32)g_playerWorldX,
+                    0x01000000L - g_playerWorldY, g_playerViewAlt + 0x10, g_ourHead, g_ourPitch, g_ourRoll,
                     2 - depthShift);
 
-    if ((uint16)g_viewZ < 1000 && g_nightMode == 0) {
-        drawAircraftShadow(((g_playerPlaneFlags & 1) == 0) + 6,
-                        (int32)g_ViewX, 0x01000000L - g_ViewY,
+    if ((uint16)g_playerViewAlt < 1000 && g_nightMode == 0) {
+        drawAircraftShadow(((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0) + 6,
+                        (int32)g_playerWorldX, 0x01000000L - g_playerWorldY,
                         g_groundAltitude, g_ourHead, g_ourPitch, g_ourRoll, 2);
     }
 
@@ -382,17 +382,17 @@ int groundModelRadius(int nameIndex) {
 static int groundHitRadiusMap(int nameIndex) {
     int r = (groundModelRadius(nameIndex) * GUN_GROUND_HIT_SCALE_Q8) >> (8 + 4);
     if (r < GROUND_HIT_MIN_MAP) r = GROUND_HIT_MIN_MAP;
-    r /= (g_missionStatus + 1);
+    r /= (g_difficulty + 1);
     return r < 1 ? 1 : r;
 }
 
 /* Model-derived gun hit radius (fine world units) for a target, with the
- * original difficulty tightening kept (higher g_missionStatus -> smaller). */
+ * original difficulty tightening kept (higher g_difficulty -> smaller). */
 static int aircraftGunRadiusFine(int spec) {
     int r;
     if (spec < 0 || spec >= 19) spec = 0;
     r = ((int)s_aircraftModelRadius[spec] * 2 * GUN_AIRCRAFT_HIT_SCALE_Q8) >> 8;
-    r /= (g_missionStatus + 1);
+    r /= (g_difficulty + 1);
     return r < 1 ? 1 : r;
 }
 
@@ -474,8 +474,8 @@ void drawWorldEffects(void) {
         by = (int16)(bulletTracks[idx].posY >> 5);
 
         if (idx < g_bulletTrackCount) {
-            for (objIdx = 0; objIdx < g_groundUnitCount; objIdx++) {
-                if ((g_simObjects[objIdx].flags.b[0] & 0x22) == 2) {
+            for (objIdx = 0; objIdx < g_mapPlaneCount; objIdx++) {
+                if ((g_simObjects[objIdx].flags.b[0] & (AIRCRAFTF_PRESENT | AIRCRAFTF_SHOT_DOWN)) == AIRCRAFTF_PRESENT) {
 
                     dist = (abs((int16)(bulletTracks[idx].alt - g_simObjects[objIdx].alt)) >> 5) +
                            abs((int16)(bx - g_simObjects[objIdx].posX)) +
@@ -485,7 +485,7 @@ void drawWorldEffects(void) {
                     /* Broad phase (cheap, and bounds the squared math below): only
                      * targets within the old generous radius are worth the precise
                      * swept-path test against the model-sized box. */
-                    if (dist < gunRadius / (g_missionStatus + 1)) {
+                    if (dist < gunRadius / (g_difficulty + 1)) {
                         int rFine = aircraftGunRadiusFine(g_simObjects[objIdx].spec);
                         long d2 = roundToTargetDist2(idx, objIdx);
                         long r2 = (long)rFine * rFine;
@@ -493,7 +493,7 @@ void drawWorldEffects(void) {
                         if (d2 < r2) {
 
                             hitFlag = 1;
-                            g_simObjects[objIdx].flags.b[0] |= 0x10;
+                            g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
                             g_hitEffectTimer = 1;
 
                             if (d2 * 4 < r2) {
@@ -508,12 +508,12 @@ void drawWorldEffects(void) {
                 }
             }
         } else {
-            dist = (abs((int16)(bulletTracks[idx].alt - g_viewZ)) >> 5) + abs((int16)(bx - g_viewX_)) + abs((int16)(by - g_viewY_));
+            dist = (abs((int16)(bulletTracks[idx].alt - g_playerViewAlt)) >> 5) + abs((int16)(bx - g_playerMapX)) + abs((int16)(by - g_playerMapY));
             dist = abs(dist);
             if (dist < 0x20) {
                 hitFlag = 1;
                 hudMessage("Hit by gunfire");
-                if (0x20 / (4 - g_missionStatus) > dist) {
+                if (0x20 / (4 - g_difficulty) > dist) {
                     bombTarget();
                 }
             }
@@ -536,13 +536,13 @@ void drawWorldEffects(void) {
             bulletTracks[idx].posX = 0;
 
             wpEntry = findWaypointEntry(g_hitMapX, g_hitMapY);
-            if (wpEntry != -1 && !(g_planeTable.planes[wpEntry].flags & 0x80)) {
+            if (wpEntry != -1 && !(g_mapTargets[wpEntry].flags & TARGETF_DESTROYED)) {
                 pointX = (int16)(g_nearestTileObj->x >> 5);
                 pointY = 0x8000 - (int16)(g_nearestTileObj->y >> 5);
 
                 if (rangeApprox(g_hitMapX - pointX, g_hitMapY - pointY) <
-                        groundHitRadiusMap(g_planeTable.planes[wpEntry].nameIndex) &&
-                    (g_planeTable.planes[wpEntry].nameIndex & 0x7f) != *(uint8 *)g_landTargetId) {
+                        groundHitRadiusMap(g_mapTargets[wpEntry].nameIndex) &&
+                    (g_mapTargets[wpEntry].nameIndex & 0x7f) != *(uint8 *)g_landTargetId) {
                     destroyGroundTarget(wpEntry);
                     strcat(strBuf, " destroyed by gunfire");
                     hudMessage(strBuf);
@@ -593,8 +593,8 @@ void drawWorldEffects(void) {
 void drawHudWorldOverlay(void) {
     int p, lockFlag, r, wpEntry, tmp, t, missileSpecD, loftDist, e, missileSpec, marker, idx, g, radius, objIdx, pointY, pointX, dist, wpIdx, prevX, compat, prevY;
 
-    g_prevKillMarker = g_targetInHudFlag;
-    g_targetInHudFlag = 0;
+    g_prevKillMarker = g_targetVisibleNow;
+    g_targetVisibleNow = 0;
 
     for (idx = 0; idx < 12; idx++) {
         if (g_projectiles[idx].ttl != 0) {
@@ -617,16 +617,16 @@ void drawHudWorldOverlay(void) {
     drawFullscreenLine(319, 199, 319, 199);
     g_lockToneFlag = 0;
 
-    if (g_currentWeaponType == 2) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND) {
         if (g_viewMode == VIEW_COCKPIT) {
             if (g_groundTargetLock >= 0) {
 
-                projectWorldToHudFine((int32)g_planeTable.planes[g_groundTargetLock].mapX << 5,
-                                      (int32)g_planeTable.planes[g_groundTargetLock].mapY << 5, 0);
+                projectWorldToHudFine((int32)g_mapTargets[g_groundTargetLock].mapX << 5,
+                                      (int32)g_mapTargets[g_groundTargetLock].mapY << 5, 0);
 
                 missileSpec = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-                if (missileSpec == 28 && computeMapTargetRange(g_groundTargetLock) < (g_viewZ >> 5) * 5 && g_projDepth < 0) {
+                if (missileSpec == SAM_IDX_LGBOMB && computeMapTargetRange(g_groundTargetLock) < (g_playerViewAlt >> 5) * 5 && g_projDepth < 0) {
                     g_lockToneFlag = 1;
                 }
 
@@ -637,13 +637,16 @@ void drawHudWorldOverlay(void) {
 
                     compat = missileTargetCompat(missleSpec[missileSpecIndex].weaponIdx, g_groundTargetLock) != 0 ? 4 : 0;
 
-                    if (compat != 0 && (missileSpec != 4 || g_planeTable.planes[g_groundTargetLock].active != 0)) {
+                    // BUGFIX: this compares the sams[] index, and 4 is the SA-10, which the player never carries.
+                    // It should probably be sams[missileSpec].weaponClass != WCLASS_ANTI_RADAR, as the HARM
+                    // only homes in on active targets.
+                    if (compat != 0 && (missileSpec != 4 || g_mapTargets[g_groundTargetLock].active != 0)) {
                         if (missleSpec[missileSpecIndex].ammo != 0) {
                             setDrawColor(COLOR_WHITE);;
                             if ((rangeApprox(vtxScratch.vproj.x.lo - 160, vtxScratch.vproj.y.lo - 56) < 48 || g_lockToneFlag != 0) &&
                                 -g_projDepth / 7 < sams[missileSpec].lockRange &&
-                                sams[missileSpec].weaponClass != 7) {
-                                if (sams[missileSpec].weaponClass != 28 || g_lockToneFlag != 0) {
+                                sams[missileSpec].weaponClass != WCLASS_AIR_TO_AIR) {
+                                if (sams[missileSpec].weaponClass != WCLASS_GUIDED_BOMB || g_lockToneFlag != 0) {
                                     g_lockToneFlag = 1;
                                     lockFlag = 1;
                                     if (sams[missileSpec].lockRange > (-g_projDepth >> 1 >> 1)) {
@@ -668,54 +671,54 @@ void drawHudWorldOverlay(void) {
     }
 
     if (g_scopeSweepTimer > 0 && g_threatLabelTarget >= 0) {
-        projectWorldToHudFine((int32)g_planeTable.planes[g_threatLabelTarget].mapX << 5,
-                              (int32)g_planeTable.planes[g_threatLabelTarget].mapY << 5, 0);
-        drawTargetLabel(g_targetNameTable[((int16 *)&g_planeTable)[g_threatLabelTarget * 8]], g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
+        projectWorldToHudFine((int32)g_mapTargets[g_threatLabelTarget].mapX << 5,
+                              (int32)g_mapTargets[g_threatLabelTarget].mapY << 5, 0);
+        drawTargetLabel(g_targetNameTable[g_mapTargets[g_threatLabelTarget].placeIndex], g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
     g_playerPlaneFlags &= ~0x200;
     g_pageFront[1] = 4;
 
-    if (g_activePanelMode == 0x13) {
-        if (g_currentWeaponType == 2 || g_currentWeaponType == 0) {
+    if (g_activePanelMode == PANEL_TRACKCAM) {
+        if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND || g_currentWeaponType == WEAPONTYPE_UNUSED) {
             if (g_groundTargetLock != -1) {
 
                 wpIdx = g_groundTargetLock & 0x7f;
 
                 /* Ground targets only carry coarse map coords; scale to the fine
-                 * (mapX<<5) space drawTargetView now differences against g_ViewX. */
+                 * (mapX<<5) space drawTargetView now differences against g_playerWorldX. */
                 drawTargetView(getTargetSymbol(wpIdx),
-                               (int32)g_planeTable.planes[wpIdx].mapX << 5,
-                               (int32)g_planeTable.planes[wpIdx].mapY << 5,
+                               (int32)g_mapTargets[wpIdx].mapX << 5,
+                               (int32)g_mapTargets[wpIdx].mapY << 5,
                                0, 0, 0, 0, 1, -1);
                 drawMissileLock();
                 buildRangeString(computeMapTargetRange(wpIdx));
                 drawStringActivePage(strBuf, 244, 170, 0x0f);
 
-                strcpy(strBuf, g_targetNameTable[g_planeTable.planes[wpIdx].nameIndex & 0x7f]);
+                strcpy(strBuf, g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]);
                 drawStringActivePage(strBuf, -((int16)strlen(strBuf) * 2 - 268), 130, 0x0f);
 
-                if ((int16)strlen(g_targetNameTable[((int16 *)&g_planeTable)[wpIdx * 8]]) != 0) {
+                if ((int16)strlen(g_targetNameTable[g_mapTargets[wpIdx].placeIndex]) != 0) {
                     strcpy(strBuf,
-                           strlen(g_targetNameTable[g_planeTable.planes[wpIdx].nameIndex & 0x7f]) != 0 ? " at " : "");
-                    strcat(strBuf, g_targetNameTable[((int16 *)&g_planeTable)[wpIdx * 8]]);
+                           strlen(g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]) != 0 ? " at " : "");
+                    strcat(strBuf, g_targetNameTable[g_mapTargets[wpIdx].placeIndex]);
                     drawStringActivePage(strBuf, -((int16)strlen(strBuf) * 2 - 268), 136, 0x0f);
                 }
 
-                if (g_currentWeaponType == 0) {
-                    projectWorldToHudFine((int32)g_planeTable.planes[g_groundTargetLock].mapX << 5,
-                                          (int32)g_planeTable.planes[g_groundTargetLock].mapY << 5, 0);
+                if (g_currentWeaponType == WEAPONTYPE_UNUSED) {
+                    projectWorldToHudFine((int32)g_mapTargets[g_groundTargetLock].mapX << 5,
+                                          (int32)g_mapTargets[g_groundTargetLock].mapY << 5, 0);
                     setDrawColor(COLOR_WHITE);;
                     drawTargetBoxF(g_hudProjXf, g_hudProjYf, 8, 0);
-                } else if (g_targetSlots[0].planeIndex == g_groundTargetLock) {
+                } else if (g_targetSlots[0].targetIndex == g_groundTargetLock) {
                     drawStringActivePage(egPrimaryTarget, 0xec, 0x8e, 0x0f);
-                } else if (g_targetSlots[1].planeIndex == g_groundTargetLock) {
+                } else if (g_targetSlots[1].targetIndex == g_groundTargetLock) {
                     drawStringActivePage("Secondary Target", 236, 142, 0x0f);
                 } else if (!(frameTick & 1) &&
-                           ((g_difficultyTier < 2 && (g_shapeTargetCategory[g_planeTable.planes[wpIdx].nameIndex & 0x7f] & 0xc0) != 0) ||
-                            (g_planeTable.planes[wpIdx].flags & 0x500) != 0 ||
-                            (g_mapCellFlags[((uint16)g_planeTable.planes[wpIdx].mapX >> 11) +
-                                            ((uint16)g_planeTable.planes[wpIdx].mapY >> 11) * 16] &
+                           ((g_difficultyTier < 2 && (g_unitSideTable[g_mapTargets[wpIdx].nameIndex & 0x7f] & 0xc0) != 0) ||
+                            (g_mapTargets[wpIdx].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0 ||
+                            (g_mapCellFlags[((uint16)g_mapTargets[wpIdx].mapX >> 11) +
+                                            ((uint16)g_mapTargets[wpIdx].mapY >> 11) * 16] &
                              1) != 0)) {
                     drawStringActivePage("No Target", 252, 142, 0x0f);
                 }
@@ -729,7 +732,7 @@ void drawHudWorldOverlay(void) {
 
     g_axisInput1 = readAxisInput(1);
 
-    if (g_currentWeaponType == 1) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
         if (g_viewMode == VIEW_COCKPIT) {
             if (!(g_airTargetLock & 0x80)) {
 
@@ -744,7 +747,7 @@ void drawHudWorldOverlay(void) {
 
                     missileSpec = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-                    if (missleSpec[missileSpecIndex].ammo != 0 && sams[missileSpec].weaponClass == 7) {
+                    if (missleSpec[missileSpecIndex].ammo != 0 && sams[missileSpec].weaponClass == WCLASS_AIR_TO_AIR) {
                         setDrawColor(COLOR_WHITE);;
                         if (rangeApprox(vtxScratch.vproj.x.lo - 160, vtxScratch.vproj.y.lo - 56) < 48) {
                             if (-g_projDepth >> 3 < sams[missileSpec].lockRange) {
@@ -762,7 +765,7 @@ void drawHudWorldOverlay(void) {
         }
     }
 
-    if (g_activePanelMode == 0x13 && g_currentWeaponType == 1 && g_airTargetLock != -1) {
+    if (g_activePanelMode == PANEL_TRACKCAM && g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && g_airTargetLock != -1) {
         wpIdx = g_airTargetLock & 0x7f;
 
         /* Fine (integrated) world position, not the coarse posX/posY seed, so the
@@ -776,8 +779,8 @@ void drawHudWorldOverlay(void) {
                        g_simObjects[wpIdx].bank.w,
                        1, 1);
         drawMissileLock();
-        buildRangeString(rangeApprox(g_viewX_ - g_simObjects[wpIdx].posX,
-                                     g_viewY_ - g_simObjects[wpIdx].posY));
+        buildRangeString(rangeApprox(g_playerMapX - g_simObjects[wpIdx].posX,
+                                     g_playerMapY - g_simObjects[wpIdx].posY));
         drawStringActivePage(strBuf, 244, 170, 0x0f);
 
         idx = g_simObjects[wpIdx].spec;
@@ -789,7 +792,7 @@ void drawHudWorldOverlay(void) {
             drawStringActivePage("No Target", 252, 140, 0x0f);
         }
 
-        if (g_detailLevel != 0 && (frameTick & 1)) {
+        if (g_detailLevel != DETAIL_LOW && (frameTick & 1)) {
             g_aamLeadDist = (int16)(((uint32)(uint16)(0x8000 - g_simObjects[wpIdx].pitch) *
                                      (int32)g_simObjects[wpIdx].speed) >>
                                     15);
@@ -808,14 +811,14 @@ void drawHudWorldOverlay(void) {
                         g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
-    if (g_currentWeaponType == 2 && g_viewMode == VIEW_COCKPIT) {
+    if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && g_viewMode == VIEW_COCKPIT) {
         missileSpecD = missiles[missleSpec[missileSpecIndex].weaponIdx].specIndex;
 
-        if (missileSpecD == 30 && abs((int16)g_ourRoll) < 0x2000) {
+        if (missileSpecD == SAM_IDX_FFBOMB && abs((int16)g_ourRoll) < 0x2000) {
             tmp = computeLoftAngle();
             loftDist = cosMul(tmp, g_altitude) / (sinMul(-tmp, 0x20) + 1);
-            pointX = sinMul(g_ourHead, loftDist) + g_viewX_;
-            pointY = g_viewY_ - cosMul(g_ourHead, loftDist);
+            pointX = sinMul(g_ourHead, loftDist) + g_playerMapX;
+            pointY = g_playerMapY - cosMul(g_ourHead, loftDist);
             projectWorldToHud(pointX, pointY, 0);
             if (vtxScratch.vproj.x.lo == -1) {
                 vtxScratch.vproj.x.lo = (sinMul(g_ourRoll, 96 - g_flightPathMarkerY) << 2) / 3 + 160;
@@ -828,16 +831,16 @@ void drawHudWorldOverlay(void) {
             drawHudViewLine(160, g_flightPathMarkerY, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
         }
 
-        if ((missileSpecD == 30 || missileSpecD == 29) && g_groundTargetLock >= 0) {
-            projectWorldToHud(g_planeTable.planes[g_groundTargetLock].mapX + sinMul(g_ourHead, 0x80),
-                              g_planeTable.planes[g_groundTargetLock].mapY - cosMul(g_ourHead, 0x80),
-                              g_viewZ);
+        if ((missileSpecD == SAM_IDX_FFBOMB || missileSpecD == SAM_IDX_RTBOMB) && g_groundTargetLock >= 0) {
+            projectWorldToHud(g_mapTargets[g_groundTargetLock].mapX + sinMul(g_ourHead, 0x80),
+                              g_mapTargets[g_groundTargetLock].mapY - cosMul(g_ourHead, 0x80),
+                              g_playerViewAlt);
 
             if (vtxScratch.vproj.x.lo != -1) {
-                if (missileSpecD == 30) {
+                if (missileSpecD == SAM_IDX_FFBOMB) {
                     g_projDepth = clampRange(
-                        rangeApprox(pointX - g_planeTable.planes[g_groundTargetLock].mapX,
-                                    pointY - g_planeTable.planes[g_groundTargetLock].mapY) >>
+                        rangeApprox(pointX - g_mapTargets[g_groundTargetLock].mapX,
+                                    pointY - g_mapTargets[g_groundTargetLock].mapY) >>
                             3,
                         0x0000, 0x0040);
                 } else {
@@ -856,11 +859,11 @@ void drawHudWorldOverlay(void) {
         }
     }
 
-    if (g_hitEffectTimer != 0 && g_activePanelMode == 0x13 && g_lockedTargetKilled != 0 && g_targetInHudFlag != 0) {
+    if (g_hitEffectTimer != 0 && g_activePanelMode == PANEL_TRACKCAM && g_lockedTargetKilled != 0 && g_targetVisibleNow != 0) {
         blitSprite(252, 140, (abs(g_hitEffectTimer) - 8) * -32, 0x3f, 32, 32, 0);
     }
 
-    if (g_activePanelMode == 0x13 && g_prevKillMarker != 0 && g_targetInHudFlag == 0) {
+    if (g_activePanelMode == PANEL_TRACKCAM && g_prevKillMarker != 0 && g_targetVisibleNow == 0) {
         fillPanelBox(3, 3);
     }
 }

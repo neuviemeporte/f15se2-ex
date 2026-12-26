@@ -79,12 +79,12 @@ void drawTacticalMap(char page) {
     fillSpanRectImmediate(g_pageFront, 120, 104, 199, 175);
     setDrawColor(COLOR_DARKGRAY);
     gridStep = 1;
-    if (g_radarScopeRange < 2 && g_detailLevel != 0) {
+    if (g_radarScopeRange < 2 && g_detailLevel != DETAIL_LOW) {
         gridStep = (1 << (2 - (unsigned char)g_radarScopeRange)) + 1;
     }
     gridLo = 1 - gridStep;
-    gridX = g_viewX_ & 0xf800;
-    gridY = g_viewY_ & 0xf800;
+    gridX = g_playerMapX & 0xf800;
+    gridY = g_playerMapY & 0xf800;
     /* ±0x2c00 spans the whole scope at long range: past the corner radius
      * (~0x2312 at shift 7) + grid alignment (0x7ff); submit clip trims to box. */
     i = gridLo * 2;
@@ -105,11 +105,11 @@ void drawTacticalMap(char page) {
         scopeLine(startX, startY, g_scopeFx, g_scopeFy, 0.5f);
         i += 2;
     }
-    for (i = 0; i < g_groundUnitCount; i++) {
-        if ((g_simObjects[i].flags.b[0] & 2) && g_simObjects[i].speed != 0) {
+    for (i = 0; i < g_mapPlaneCount; i++) {
+        if ((g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) && g_simObjects[i].speed != 0) {
             projectMapPoint(g_simObjects[i].posX, g_simObjects[i].posY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == 1 && i == g_airTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && i == g_airTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 /* The original stores the threat label as a 16-bit encoded
@@ -119,7 +119,7 @@ void drawTacticalMap(char page) {
                 if (g_scopeSweepTimer > 0 && i == 0xffff - (uint16)g_threatLabelTarget) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, g_scopeArcColor);
                 }
-                altDiff = g_simObjects[i].alt - g_viewZ;
+                altDiff = g_simObjects[i].alt - g_playerViewAlt;
                 altBand = 0;
                 if (altDiff < -1000) {
                     altBand = 1;
@@ -139,24 +139,24 @@ void drawTacticalMap(char page) {
             }
         }
     }
-    for (i = 0; i < g_planeCount; i++) {
-        if (!(g_planeTable.planes[i].flags & 0x80)) {
-            projectMapPoint(g_planeTable.planes[i].mapX, g_planeTable.planes[i].mapY);
+    for (i = 0; i < g_mapTargetCount; i++) {
+        if (!(g_mapTargets[i].flags & TARGETF_DESTROYED)) {
+            projectMapPoint(g_mapTargets[i].mapX, g_mapTargets[i].mapY);
             if (g_projDepth != -1) {
-                if (g_currentWeaponType == 2 && i == g_groundTargetLock) {
+                if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && i == g_groundTargetLock) {
                     drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
                 }
                 code = 5;
-                if (g_planeTable.planes[i].flags & 0x201) {
+                if (g_mapTargets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) {
                     code = (((-g_ourHead + 0x1000) >> 13) & 3) + 8;
                 }
-                if (g_planeTable.planes[i].active != 0) {
+                if (g_mapTargets[i].active != 0) {
                     code = 1;
                 }
-                if (g_planeTable.planes[i].flags & 8) {
+                if (g_mapTargets[i].flags & TARGETF_BOAT) {
                     code = 7;
                 }
-                if (i == g_targetSlots[0].planeIndex || i == g_targetSlots[1].planeIndex) {
+                if (i == g_targetSlots[0].targetIndex || i == g_targetSlots[1].targetIndex) {
                     code = 6;
                 }
                 /* Landing-field runway (cols 8-11, no status override): GL spins the
@@ -170,7 +170,7 @@ void drawTacticalMap(char page) {
             }
         }
     }
-    projectMapPoint(g_viewX_, g_viewY_);
+    projectMapPoint(g_playerMapX, g_playerMapY);
     if (g_projDepth != -1) {
         if (!hdsprite_drawRadarOwnship(g_scopeFx, g_scopeFy)) {
             blitGaugeSprite(0, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
@@ -181,10 +181,10 @@ void drawTacticalMap(char page) {
             projectMapPoint(mapEvents[i].mapX, mapEvents[i].mapY);
             if (g_projDepth != -1) {
                 switch (mapEvents[i].type) {
-                case 1:
+                case DECOY_FLARE:
                     blitGaugeSprite(2, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
                     break;
-                case 2:
+                case DECOY_CHAFF:
                     blitGaugeSprite(3, 3, vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo);
                     break;
                 }
@@ -197,12 +197,12 @@ void drawTacticalMap(char page) {
         if (g_projectiles[i].ttl != 0) {
             projectMapPoint(g_projectiles[i].mapX, g_projectiles[i].mapY);
             if (g_projDepth != -1) {
-                if (sams[g_projectiles[i].specIdx].weaponClass <= 0) {
+                if (sams[g_projectiles[i].specIdx].weaponClass <= WCLASS_HEAT_REAR) {
                     setDrawColor(COLOR_LIGHTRED);
                 } else {
                     setDrawColor(COLOR_YELLOW);
                 }
-                if (sams[g_projectiles[i].specIdx].weaponClass == 3) {
+                if (sams[g_projectiles[i].specIdx].weaponClass == WCLASS_RADAR_3) {
                     setDrawColor(COLOR_FLAMING);
                 }
                 if (!(g_projectiles[i].alt & 1)) {
@@ -218,7 +218,7 @@ void drawTacticalMap(char page) {
                  * (sine/cosine over 32768, matching sinMul/cosMul without the Q15
                  * truncation) so the tick points in the true heading at a consistent
                  * length, like the scope's grid lines. */
-                code = g_projectiles[i].worldX - g_ourHead;
+                code = g_projectiles[i].heading - g_ourHead;
                 /* Full weight (1.0), not the grid's thin 0.5 — an inbound weapon
                  * must read apart from the grid lines it overlays at a glance. */
                 scopeLine(g_scopeFx, g_scopeFy,
@@ -254,8 +254,8 @@ void projectMapPoint(int mapX, int mapY) {
      * fixedMulQ14(sine, v) = sine*v/32768, so cosine()/sine() over 32768 reproduce
      * them without the whole-unit truncation that made the scope wobble. */
     float inv = 1.0f / (float)(1 << shift);
-    float fsx = (float)(int16)(mapX - g_viewX_) * inv;
-    float fsy = (float)(int16)(g_viewY_ - mapY) * inv;
+    float fsx = (float)(int16)(mapX - g_playerMapX) * inv;
+    float fsy = (float)(int16)(g_playerMapY - mapY) * inv;
     float c = (float)cosine(g_ourHead) * (1.0f / 32768.0f);
     float s = (float)sine(g_ourHead) * (1.0f / 32768.0f);
     float rx = c * fsx - s * fsy;

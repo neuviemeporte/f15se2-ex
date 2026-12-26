@@ -585,7 +585,7 @@ int main() {
                 g_lastOpenMode == kOpenModeRead,
             "load3DG retries opening the original region grid filename in read mode");
     require(g_drawCalls == kExpectedTwoCalls &&
-                std::strcmp(g_drawLog[0].text, "Please insert F15 Disk B") == 0 &&
+                std::strcmp(g_drawLog[0].text, "Please insert scenario disk") == 0 &&
                 g_drawLog[0].x == kPromptFirstX &&
                 g_drawLog[0].y == kPromptFirstY &&
                 g_drawLog[0].color == kPromptColor &&

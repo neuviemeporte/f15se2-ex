@@ -19,9 +19,9 @@ extern void fireAirThreat(int16 objIdx);
 extern void spawnEnemyAircraft(int16 slot, int16 objType);
 extern void updateThreatTargeting(void);
 extern void destroyAircraft(int16 objIdx);
-extern void destroyGroundTarget(int16 planeIdx);
+extern void destroyGroundTarget(int16 targetIdx);
 extern void bombTarget(void);
-extern void fireGroundThreat(int16 planeIdx);
+extern void fireGroundThreat(int16 targetIdx);
 extern void updateThreatSites();
 extern void updateObjects(void);
 
@@ -63,7 +63,7 @@ void resetCombatState() {
     }
     g_targetNameTable[1] = targetName;
 
-    std::memset(&g_planeTable, 0, sizeof(g_planeTable));
+    std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
     std::memset(g_projectiles, 0, sizeof(struct Projectile) * 12);
     std::memset(g_simObjects, 0, sizeof(struct SimObject) * 20);
     std::memset(g_targetSlots, 0, sizeof(struct TargetSlot) * 2);
@@ -77,16 +77,16 @@ void resetCombatState() {
 
     g_frameRateScaling = RATE;
     frameTick = 0;
-    g_missionStatus = 1;
+    g_difficulty = 1;
     g_difficultyTier = 0;
     g_playerPlaneFlags = 0;
     waypointIndex = 0;
 
-    g_viewX_ = 0x4000;
-    g_viewY_ = 0x4000;
-    g_viewZ = 5000;
-    g_ViewX = (int32)0x4000 << 5;
-    g_ViewY = (int32)0x4000 << 5;
+    g_playerMapX = 0x4000;
+    g_playerMapY = 0x4000;
+    g_playerViewAlt = 5000;
+    g_playerWorldX = (int32)0x4000 << 5;
+    g_playerWorldY = (int32)0x4000 << 5;
     g_ourHead = g_ourPitch = g_ourRoll = 0;
     g_velocity = 20 << 11;
 
@@ -105,13 +105,13 @@ void resetCombatState() {
     g_currentWeaponType = 0;
     g_lockedTargetKilled = 0;
     g_loftTargetIdx = 0;
-    g_groundUnitCount = 0;
-    g_planeCount = 0;
-    g_planeScanCount = 0;
+    g_mapPlaneCount = 0;
+    g_mapTargetCount = 0;
+    g_firstBaseIndex = 0;
     g_enemyAirRemaining = g_enemyGroundRemaining = 5;
-    g_enemyThreatCount = 0;
+    g_enemyAircraftCount = 0;
     g_enemyAlertFlag = 0;
-    g_northSouthSign = 1;
+    g_takeoffNorthDir = 1;
     g_bombDamageMask = 0;
     g_gunHits = 0;
     g_damageTakenFlag = 0;
@@ -125,10 +125,10 @@ void resetCombatState() {
     g_threatActiveTimer = 0;
     g_threatTimerInit = 250 * RATE;
     g_threatDisplayTtl = 200 * RATE;
-    g_nearestThreatRange = 0x7000;
-    g_closestThreatIndex = 0;
+    g_friendlyBaseDistance = 0x7000;
+    g_landingBaseIndex = 0;
     g_activeThreatCount = 0;
-    g_targetEntityCount = 0;
+    g_threatSiteCount = 0;
     g_threatScopeRange = 0;
     g_scopeSweepTimer = -1;
     g_smokeSourceIdx = -1;
@@ -150,18 +150,18 @@ void placeAircraft(int idx, int mapX, int mapY, int alt) {
     obj.speed = 10;
     obj.spec = 0; // MIG-23
     obj.flags.w = OBJ_IN_FLIGHT;
-    if (g_groundUnitCount <= idx) {
-        g_groundUnitCount = idx + 1;
+    if (g_mapPlaneCount <= idx) {
+        g_mapPlaneCount = idx + 1;
     }
 }
 
 void placeGroundTarget(int idx, int mapX, int mapY) {
-    g_planeTable.planes[idx].mapX = mapX;
-    g_planeTable.planes[idx].mapY = mapY;
-    g_planeTable.planes[idx].active = 1;
-    g_planeTable.planes[idx].nameIndex = 1;
-    if (g_planeCount <= idx) {
-        g_planeCount = idx + 1;
+    g_mapTargets[idx].mapX = mapX;
+    g_mapTargets[idx].mapY = mapY;
+    g_mapTargets[idx].active = 1;
+    g_mapTargets[idx].nameIndex = 1;
+    if (g_mapTargetCount <= idx) {
+        g_mapTargetCount = idx + 1;
     }
 }
 
@@ -173,7 +173,7 @@ void placeProjectile(int slot, int spec, int mapX, int mapY, int alt, int speed,
     p.fineY = (int32)mapY << 5;
     p.alt = alt;
     p.speed = speed;
-    p.worldX = heading;
+    p.heading = heading;
     p.specIdx = spec;
     p.targetLock = -1;
     p.ttl = 100;
@@ -204,7 +204,7 @@ void testLaunch() {
             "a missile starts just below the player");
     require(shot.fineX >> 5 == shot.mapX && shot.fineY >> 5 == shot.mapY,
             "the fine launch position agrees with the map position");
-    require(shot.worldX == 0x1234 && shot.worldY == -0x1000 && shot.speed == 20,
+    require(shot.heading == 0x1234 && shot.pitch == -0x1000 && shot.speed == 20,
             "a missile inherits heading and speed and drops off the rail");
     require(shot.targetLock == -1, "an unlocked shot has no remembered target");
     require(std::strcmp(tempString, "Sidewinder fired") == 0, "a launch is announced");
@@ -261,7 +261,7 @@ void testLaunch() {
     loadWeapon(WPN_ROCKEYE, 1);
     fireMissile();
     require(g_projectiles[LAST_PLAYER_SLOT].ttl == 999 &&
-                g_projectiles[LAST_PLAYER_SLOT].worldY == (int16)0xc000 &&
+                g_projectiles[LAST_PLAYER_SLOT].pitch == (int16)0xc000 &&
                 g_projectiles[LAST_PLAYER_SLOT].speed == 1,
             "a retarded bomb drops straight down with no range limit");
 }
@@ -324,13 +324,13 @@ void testAirToGround() {
     placeGroundTarget(1, 0x4000, 0x4000 - 0x100);
     placeGroundTarget(2, 0x4000, 0x4000 - 0x200);
     g_groundTargetLock = 2;
-    g_viewZ = 1000;
+    g_playerViewAlt = 1000;
     fireMissile();
     require(flyOut(LAST_PLAYER_SLOT), "the Maverick's flight ends");
-    require((g_planeTable.planes[2].flags & GROUND_DESTROYED) != 0 &&
-                g_planeTable.planes[2].active == 0,
+    require((g_mapTargets[2].flags & GROUND_DESTROYED) != 0 &&
+                g_mapTargets[2].active == 0,
             "a Maverick destroys the locked ground target");
-    require((g_planeTable.planes[1].flags & GROUND_DESTROYED) == 0,
+    require((g_mapTargets[1].flags & GROUND_DESTROYED) == 0,
             "a Maverick flies past an unlocked target");
     require(std::strcmp(tempString, "Depot hit by AGM-65") == 0, "the hit is announced");
 
@@ -338,11 +338,11 @@ void testAirToGround() {
     resetCombatState();
     placeGroundTarget(1, 0x4000 + 0x40, 0x4000);
     placeProjectile(FIRST_PLAYER_SLOT, SAM_FREEFALL, 0x4000, 0x4000, 10, 10, 0);
-    g_projectiles[FIRST_PLAYER_SLOT].worldY = g_projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
+    g_projectiles[FIRST_PLAYER_SLOT].pitch = g_projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
     g_projectiles[FIRST_PLAYER_SLOT].weaponIdx = WPN_SLICK;
     g_loftTargetIdx = 1;
     require(flyOut(FIRST_PLAYER_SLOT), "the bomb lands");
-    require((g_planeTable.planes[1].flags & GROUND_DESTROYED) != 0 && g_hitEffectTimer == 8,
+    require((g_mapTargets[1].flags & GROUND_DESTROYED) != 0 && g_hitEffectTimer == 8,
             "a bomb landing inside the blast radius destroys its target");
     require(std::strcmp(tempString, "Depot destroyed by Slick") == 0,
             "the bomb's hit replaces the miss message");
@@ -350,11 +350,11 @@ void testAirToGround() {
     resetCombatState();
     placeGroundTarget(1, 0x4000 + 0x100, 0x4000);
     placeProjectile(FIRST_PLAYER_SLOT, SAM_FREEFALL, 0x4000, 0x4000, 10, 10, 0);
-    g_projectiles[FIRST_PLAYER_SLOT].worldY = g_projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
+    g_projectiles[FIRST_PLAYER_SLOT].pitch = g_projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
     g_projectiles[FIRST_PLAYER_SLOT].weaponIdx = WPN_SLICK;
     g_loftTargetIdx = 1;
     require(flyOut(FIRST_PLAYER_SLOT), "the wide bomb lands");
-    require((g_planeTable.planes[1].flags & GROUND_DESTROYED) == 0 && g_hitEffectTimer == -3,
+    require((g_mapTargets[1].flags & GROUND_DESTROYED) == 0 && g_hitEffectTimer == -3,
             "a bomb landing outside the blast radius only makes a short burst");
 }
 
@@ -362,7 +362,7 @@ void setupIncomingSam() {
     resetCombatState();
     placeProjectile(0, SAM_SA2, 0x4000, 0x4000 + 0x100, 5000, 31, 0);
     g_projectiles[0].targetRef = 1;
-    g_planeTable.planes[1].flags = 0x10; // launching site keeps tracking
+    g_mapTargets[1].flags = 0x10; // launching site keeps tracking
 }
 
 void testIncoming() {
@@ -383,8 +383,8 @@ void testIncoming() {
 
     setupIncomingSam();
     mapEvents[0].ttl = 100;
-    mapEvents[0].mapX = g_viewX_;
-    mapEvents[0].mapY = g_viewY_;
+    mapEvents[0].mapX = g_playerMapX;
+    mapEvents[0].mapY = g_playerMapY;
     require(flyOut(0), "the decoyed SAM's flight ends");
     require(g_gunHits == 0 && g_eventLogCount == 0, "a SAM that hits the decoy does no damage");
 
@@ -408,7 +408,7 @@ void testIncoming() {
 void testEnemyLaunch() {
     for (int southbound = 0; southbound < 2; ++southbound) {
         resetCombatState();
-        g_viewZ = 0x4000;
+        g_playerViewAlt = 0x4000;
         g_threatSpec = 0;
         placeAircraft(0, 0x4000 + 8, southbound ? 0x4000 - 0x600 : 0x4000 + 0x600, 6000);
         g_simObjects[0].heading.w = southbound ? 0x7f00 : 0x0100;
@@ -426,7 +426,7 @@ void testEnemyLaunch() {
     }
 
     resetCombatState();
-    g_viewZ = 0x4000;
+    g_playerViewAlt = 0x4000;
     g_threatSpec = 0;
     placeAircraft(0, 0x4000, 0x4000 + 0x600, 6000);
     g_simObjects[0].heading.w = 0x4000;
@@ -456,10 +456,10 @@ void testDestruction() {
     placeGroundTarget(1, 0x1000, 0x2000);
     placeGroundTarget(2, 0x1100, 0x2000);
     placeGroundTarget(3, 0x1200, 0x2000);
-    g_planeTable.planes[1].flags = 0x1000; // mission-relevant enemy
-    g_planeTable.planes[3].active = 0;
-    g_targetSlots[0].planeIndex = 1;
-    g_targetSlots[1].planeIndex = 9;
+    g_mapTargets[1].flags = 0x1000; // mission-relevant enemy
+    g_mapTargets[3].active = 0;
+    g_targetSlots[0].targetIndex = 1;
+    g_targetSlots[1].targetIndex = 9;
     destroyGroundTarget(1);
     destroyGroundTarget(1);
     require(g_enemyGroundRemaining == 4 && g_eventLogCount == 1,
@@ -475,7 +475,7 @@ void testDestruction() {
 
     // --- player damage ------------------------------------------------------------
     resetCombatState();
-    g_missionStatus = 3;
+    g_difficulty = 3;
     bombTarget();
     require(g_gunHits == 4, "damage per hit scales with difficulty");
     g_autopilotEngaged = -1;
@@ -499,7 +499,7 @@ void testTakeoff() {
 
     resetCombatState();
     placeGroundTarget(1, 0x1000, 0x2000);
-    g_planeTable.planes[1].flags = 0x200; // carrier
+    g_mapTargets[1].flags = 0x200; // carrier
     spawnEnemyAircraft(0, 1);
     require(g_simObjects[0].posX == 0x1003 && g_simObjects[0].posY == 0x2000 - 12 &&
                 g_simObjects[0].alt == 140 && g_simObjects[0].speed == 100,
@@ -514,7 +514,7 @@ void placeFighter(int idx, int mapX, int mapY, int alt, int heading) {
     g_simObjects[idx].speed = 500;
     g_simObjects[idx].timer = 5000;
     g_simObjects[idx].heading.w = heading;
-    g_groundUnitCount = 10;
+    g_mapPlaneCount = 10;
 }
 
 void alertFighters(int mapX, int mapY, int alt) {
@@ -535,7 +535,7 @@ void testFighterGuns() {
         resetCombatState();
         placeFighter(1, 0x4000 + 4, southbound ? 0x4000 - 0x200 : 0x4000 + 0x200, 5000,
                      southbound ? 0x7f00 : 0x0100);
-        alertFighters(g_viewX_, g_viewY_, 5000);
+        alertFighters(g_playerMapX, g_playerMapY, 5000);
         updateObjects();
         const struct BulletTrack &round = bulletTracks[8];
         require(round.posX != 0 && (southbound ? round.velY > 0 : round.velY < 0),
@@ -545,13 +545,13 @@ void testFighterGuns() {
 
     resetCombatState();
     placeFighter(1, 0x4000, 0x4000 + 0x200, 5000, 0x1000);
-    alertFighters(g_viewX_, g_viewY_, 5000);
+    alertFighters(g_playerMapX, g_playerMapY, 5000);
     updateObjects();
     require(bulletTracks[8].posX == 0, "a fighter holds fire until its nose is on the player");
 
     resetCombatState();
     placeFighter(1, 0x4000, 0x4000 + 0x500, 5000, 0);
-    alertFighters(g_viewX_, g_viewY_, 5000);
+    alertFighters(g_playerMapX, g_playerMapY, 5000);
     updateObjects();
     require(bulletTracks[8].posX == 0 && g_activeThreatCount == 1,
             "a fighter closing in counts as a threat before it is in gun range");
@@ -565,12 +565,12 @@ void testFighterDestination() {
     for (int seed = 0; seed < 40; ++seed) {
         resetCombatState();
         std::srand(seed);
-        g_viewX_ = 0x4000 + 0x10;
-        g_viewY_ = 0x4000 + 0x1000;
+        g_playerMapX = 0x4000 + 0x10;
+        g_playerMapY = 0x4000 + 0x1000;
         placeFighter(1, 0x4000, 0x4000, 6000, 0);
         placeGroundTarget(1, 0x4000 - 0x10, 0x4000 + 0x1000);
         placeGroundTarget(2, 0x4000 + 0x1000, 0x4000);
-        g_planeCount = 2;
+        g_mapTargetCount = 2;
         g_simObjects[1].objType = 2;
         g_missionTick = 0x38; // the tick on which slot 1 picks a destination
         updateObjects();
@@ -622,8 +622,8 @@ void testFighterFlight() {
     placeGroundTarget(3, 0x4000, 0x4000 - 0x1000);
     placeGroundTarget(4, 0x4000, 0x4000 + 0x400);
     placeGroundTarget(5, 0x4000, 0x4000 + 0x100);
-    g_planeTable.planes[3].flags = g_planeTable.planes[4].flags = 1; // airfields
-    g_planeScanCount = 6;
+    g_mapTargets[3].flags = g_mapTargets[4].flags = 1; // airfields
+    g_firstBaseIndex = 6;
     g_simObjects[1].timer = 1;
     updateObjects();
     require((g_simObjects[1].flags.b[0] & 4) != 0 && g_simObjects[1].objType == 4,
@@ -634,9 +634,9 @@ void testFighterFlight() {
     placeFighter(1, 0, 0, 0, 0);
     g_simObjects[1].flags.w = 1; // on the ground
     placeGroundTarget(0, 0x3000, 0x4000);
-    g_planeTable.planes[0].flags = 1;
-    g_planeScanCount = 1;
-    alertFighters(g_viewX_, g_viewY_, 5000);
+    g_mapTargets[0].flags = 1;
+    g_firstBaseIndex = 1;
+    alertFighters(g_playerMapX, g_playerMapY, 5000);
     g_missionTick = 0x110; // the tick on which slot 1 may launch
     updateObjects();
     require((g_simObjects[1].flags.b[0] & OBJ_IN_FLIGHT) != 0 && g_simObjects[1].posX == 0x3000 &&
@@ -647,9 +647,9 @@ void testFighterFlight() {
 
 void placeSamSite(int distance) {
     resetCombatState();
-    g_viewZ = 0x4000;
+    g_playerViewAlt = 0x4000;
     placeGroundTarget(1, 0x4000, 0x4000 + distance); // active == 1: SA-2
-    g_targetEntityCount = 2;
+    g_threatSiteCount = 2;
 }
 
 void testSamSites() {
@@ -657,9 +657,9 @@ void testSamSites() {
     for (int ping = 0; ping < 3; ++ping) {
         fireGroundThreat(1);
     }
-    require(g_planeTable.planes[1].alertLevel == 192 && g_projectiles[0].ttl == 0,
+    require(g_mapTargets[1].alertLevel == 192 && g_projectiles[0].ttl == 0,
             "a SAM site tracks for a while before it launches");
-    require((g_planeTable.planes[1].flags & 0x10) != 0, "a tracking site is marked as such");
+    require((g_mapTargets[1].flags & 0x10) != 0, "a tracking site is marked as such");
     fireGroundThreat(1);
     const struct Projectile &sam = g_projectiles[0];
     require(sam.ttl == 258 && sam.specIdx == SAM_SA2 && sam.targetRef == 1,
@@ -667,41 +667,41 @@ void testSamSites() {
     require(sam.mapX == 0x4000 + 8 && sam.mapY == 0x4800 && sam.alt == 0 &&
                 sam.fineX >> 5 == sam.mapX && sam.fineY >> 5 == sam.mapY,
             "the missile starts at the site");
-    require(sam.worldX == 0 && sam.worldY == 0x4000,
+    require(sam.heading == 0 && sam.pitch == 0x4000,
             "the missile climbs vertically, facing the player");
     require(std::strcmp(tempString, "Depot firing SA-2") == 0, "the launch is announced");
 
     placeSamSite(0x800);
-    g_planeTable.planes[1].alertLevel = 255;
-    g_enemyThreatCount = 2;
+    g_mapTargets[1].alertLevel = 255;
+    g_enemyAircraftCount = 2;
     fireGroundThreat(1);
     require(g_projectiles[0].ttl == 0, "sites hold fire while enough fighters are engaged");
 
     placeSamSite(0x3f00);
-    g_viewZ = 0;
-    g_planeTable.planes[1].alertLevel = 0x18;
-    g_planeTable.planes[1].flags = 0x10;
+    g_playerViewAlt = 0;
+    g_mapTargets[1].alertLevel = 0x18;
+    g_mapTargets[1].flags = 0x10;
     fireGroundThreat(1);
-    require(g_planeTable.planes[1].alertLevel == 8 && (g_planeTable.planes[1].flags & 0x10) == 0,
+    require(g_mapTargets[1].alertLevel == 8 && (g_mapTargets[1].flags & 0x10) == 0,
             "a site that cannot see the player loses track and calms down");
     fireGroundThreat(1);
-    require(g_planeTable.planes[1].alertLevel == 0, "a calm site does not go below zero alert");
+    require(g_mapTargets[1].alertLevel == 0, "a calm site does not go below zero alert");
 
     // --- radar sweep scheduling -------------------------------------------------
     placeSamSite(0x800);
-    g_planeTable.planes[1].threatTimer = 5;
+    g_mapTargets[1].threatTimer = 5;
     updateThreatSites();
-    require(g_planeTable.planes[1].alertLevel == 64 && (g_planeTable.planes[1].flags & 2) != 0,
+    require(g_mapTargets[1].alertLevel == 64 && (g_mapTargets[1].flags & 2) != 0,
             "a site sweeps when its timer comes up");
     placeSamSite(0x800);
     updateThreatSites();
-    require(g_planeTable.planes[1].threatTimer == 64 && g_planeTable.planes[1].alertLevel == 0,
+    require(g_mapTargets[1].threatTimer == 64 && g_mapTargets[1].alertLevel == 0,
             "a calm site waits eight seconds between sweeps");
     placeSamSite(0x800);
-    g_planeTable.planes[1].threatTimer = 5;
-    g_planeTable.planes[1].flags = GROUND_DESTROYED | 2;
+    g_mapTargets[1].threatTimer = 5;
+    g_mapTargets[1].flags = GROUND_DESTROYED | 2;
     updateThreatSites();
-    require(g_planeTable.planes[1].alertLevel == 0 && (g_planeTable.planes[1].flags & 2) == 0,
+    require(g_mapTargets[1].alertLevel == 0 && (g_mapTargets[1].flags & 2) == 0,
             "a destroyed site stops sweeping");
 }
 

@@ -38,14 +38,14 @@ void require(bool condition, const char *message) {
 }
 
 void seedCameraState(int base) {
-    g_ViewX = base + 10;
-    g_ViewY = base + 20;
-    g_viewZ = static_cast<int16>(base + 30);
+    g_playerWorldX = base + 10;
+    g_playerWorldY = base + 20;
+    g_playerViewAlt = static_cast<int16>(base + 30);
     g_ourHead = static_cast<int16>(base + 40);
     g_ourPitch = base + 50;
     g_ourRoll = static_cast<int16>(base + 60);
-    g_viewX_ = static_cast<int16>(base + 70);
-    g_viewY_ = static_cast<int16>(base + 80);
+    g_playerMapX = static_cast<int16>(base + 70);
+    g_playerMapY = static_cast<int16>(base + 80);
     g_crashCamX = static_cast<int16>(base + 90);
     g_crashCamY = static_cast<int16>(base + 100);
     g_crashCamZ = static_cast<int16>(base + 110);
@@ -88,18 +88,18 @@ int main() {
     seedCameraState(2000);
     camCapture(&next);
     camApplyInterp(&prev, &next, kHalfNumerator, kHalfDenominator);
-    require(g_ViewX == 1510 &&
-                g_ViewY == 1520 &&
-                g_viewZ == 1530 &&
+    require(g_playerWorldX == 1510 &&
+                g_playerWorldY == 1520 &&
+                g_playerViewAlt == 1530 &&
                 g_ourPitch == 1550 &&
-                g_viewX_ == 1570 &&
+                g_playerMapX == 1570 &&
                 g_crashCamZ == 1610 &&
                 g_wreckX == 1620 &&
                 g_wreckAlt == 1640,
             "camApplyInterp interpolates camera, map, crash, and wreck state");
     camRestore(&next);
-    require(g_ViewX == 2010 &&
-                g_viewY_ == 2080 &&
+    require(g_playerWorldX == 2010 &&
+                g_playerMapY == 2080 &&
                 g_wreckAlt == 2140,
             "camRestore restores the authoritative next camera snapshot");
 
@@ -133,13 +133,13 @@ int main() {
             "camApplyInterp skips wreck interpolation across teleport-sized jumps");
 
     clearObjects();
-    g_groundUnitCount = -1;
+    g_mapPlaneCount = -1;
     require(simObjCount() == 0, "simObjCount clamps negative object count to zero");
-    g_groundUnitCount = 50;
+    g_mapPlaneCount = 50;
     require(simObjCount() == kSimObjectClampCount,
             "simObjCount clamps object count to the snapshot array capacity");
 
-    g_groundUnitCount = 1;
+    g_mapPlaneCount = 1;
     g_simObjects[0].worldX = 1000;
     g_simObjects[0].worldY = 2000;
     g_simObjects[0].posX = 31;
@@ -154,8 +154,8 @@ int main() {
     g_projectiles[kProjectileSlot].fineX = 100 << 5;
     g_projectiles[kProjectileSlot].fineY = 200 << 5;
     g_projectiles[kProjectileSlot].alt = 300;
-    g_projectiles[kProjectileSlot].worldX = 0x0100;
-    g_projectiles[kProjectileSlot].worldY = 0x0200;
+    g_projectiles[kProjectileSlot].heading = 0x0100;
+    g_projectiles[kProjectileSlot].pitch = 0x0200;
     g_projectiles[kProjectileSlot].ttl = kProjectilePrevTtl;
     objCapture(simPrev, projPrev);
 
@@ -173,8 +173,8 @@ int main() {
     g_projectiles[kProjectileSlot].fineX = 300 << 5;
     g_projectiles[kProjectileSlot].fineY = 600 << 5;
     g_projectiles[kProjectileSlot].alt = 900;
-    g_projectiles[kProjectileSlot].worldX = 0x0300;
-    g_projectiles[kProjectileSlot].worldY = 0x0400;
+    g_projectiles[kProjectileSlot].heading = 0x0300;
+    g_projectiles[kProjectileSlot].pitch = 0x0400;
     g_projectiles[kProjectileSlot].ttl = kProjectileNextTtl;
     objCapture(simNext, projNext);
 
@@ -188,7 +188,7 @@ int main() {
                 g_projectiles[kProjectileSlot].mapX == 200 &&
                 g_projectiles[kProjectileSlot].mapY == 400 &&
                 g_projectiles[kProjectileSlot].alt == 600 &&
-                g_projectiles[kProjectileSlot].worldX == 0x0200,
+                g_projectiles[kProjectileSlot].heading == 0x0200,
             "objApplyInterp interpolates alive objects and one-step projectiles");
 
     objRestore(simNext, projNext);

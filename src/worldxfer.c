@@ -5,15 +5,9 @@
  * byte cursor. Each module keeps its own typed view of the same records; the two
  * seams below are explicit typed conversions between those views.
  *
- * The plane table is the one non-trivial case: START/END describe it as
- * `struct WorldObject` while EGAME plays it as `struct MapTarget`, and EGAME's
- * table has a 2-byte `nameIndexLead` word before `planes[]`. The original loaded
- * the WorldObject block straight into that buffer starting at the lead word, so
- * every MapTarget is shifted +2 bytes relative to its WorldObject — which is
- * exactly what lines the columns up (x_coord->mapX, objectIdx->nameIndex, and the
- * NEXT object's unitRef -> this plane's secondaryNameIndex). occupantType and
- * patrolCount are carried into the alertLevel/threatTimer slots (EGAME does not
- * re-zero them). Reproduced here as explicit field moves rather than a byte copy. */
+ * START/END describe the target table as `struct WorldObject`, EGAME plays it as
+ * `struct MapTarget`; the columns correspond one to one. occupantType and
+ * patrolCount carry into alertLevel/threatTimer (EGAME does not re-zero them). */
 
 #include <string.h>
 #include "inttype.h"
@@ -47,13 +41,13 @@ extern int16 missionBase2Y;
 /* ---- EGAME live gameplay globals (defined in egdata.c) ---- */
 extern uint8 g_landTargetId[];
 extern uint8 g_waterTargetId[];
-extern int16 g_planeCount;
-extern int16 g_targetEntityCount;
-extern int16 g_planeScanCount;
-extern struct GroundTargetTable g_planeTable;
-extern int16 g_groundUnitCount;
+extern int16 g_mapTargetCount;
+extern int16 g_threatSiteCount;
+extern int16 g_firstBaseIndex;
+extern struct MapTarget g_mapTargets[75];
+extern int16 g_mapPlaneCount;
 extern struct SimObject g_simObjects[];
-extern uint8 g_shapeTargetCategory[];
+extern uint8 g_unitSideTable[];
 extern uint8 g_tileKillTally[];
 extern char g_stringPool[];
 extern uint8 g_mapCellFlags[];
@@ -95,16 +89,14 @@ void worldImportToEgame(void) {
 
     g_landTargetId[0] = wldReadBuf1[0];
     g_waterTargetId[0] = wldReadBuf1[1];
-    g_planeCount = (int16)readItemSize;
-    g_targetEntityCount = groundUnitCount;
-    g_planeScanCount = (int16)worldObjectCount;
+    g_mapTargetCount = (int16)readItemSize;
+    g_threatSiteCount = groundUnitCount;
+    g_firstBaseIndex = (int16)worldObjectCount;
 
-    memset(&g_planeTable, 0, sizeof(g_planeTable));
-    if (planeCnt > 0) {
-        g_planeTable.nameIndexLead = (int16)worldObjects[0].unitRef;
-    }
+    memset(g_mapTargets, 0, sizeof(g_mapTargets));
     for (i = 0; i < planeCnt; i++) {
-        struct MapTarget *p = &g_planeTable.planes[i];
+        struct MapTarget *p = &g_mapTargets[i];
+        p->placeIndex = (int16)worldObjects[i].unitRef;
         p->mapX = worldObjects[i].x_coord;
         p->mapY = worldObjects[i].y_coord;
         p->active = worldObjects[i].unitType;
@@ -112,17 +104,12 @@ void worldImportToEgame(void) {
         p->alertLevel = worldObjects[i].occupantType;
         p->threatTimer = worldObjects[i].patrolCount;
         p->nameIndex = worldObjects[i].objectIdx;
-        if (i + 1 < planeCnt) {
-            p->secondaryNameIndex = (int16)worldObjects[i + 1].unitRef;
-        }
-        /* last plane's secondaryNameIndex stays 0 — the original copy stopped one
-         * word short and read it out of fresh (zeroed) BSS. */
     }
 
-    g_groundUnitCount = (int16)flightUnitCount;
+    g_mapPlaneCount = (int16)flightUnitCount;
     memcpy(g_simObjects, flightUnits, (size_t)flightCnt * sizeof(struct SimObject));
 
-    memcpy(g_shapeTargetCategory, wldReadBuf7, CATEGORY_BYTES);
+    memcpy(g_unitSideTable, wldReadBuf7, CATEGORY_BYTES);
     memcpy(g_tileKillTally, wldReadBuf8, KILLTALLY_BYTES);
     memcpy(g_stringPool, wldReadBuf11, STRINGPOOL_BYTES);
     memcpy(g_mapCellFlags, terrainGrid, GRIDFLAGS_BYTES);
@@ -147,17 +134,16 @@ void worldImportToEgame(void) {
  * array, overwritten here with the post-mission plane state. */
 void worldExportToEnd(void) {
     int i;
-    int planeCnt = g_planeCount;
+    int planeCnt = g_mapTargetCount;
 
     worldWaypointCount = (int16)(g_landTargetId[0] | (g_waterTargetId[0] << 8));
-    worldObjectCount = (uint16)g_planeCount;
-    memcpy(worldRouteTable, &g_targetEntityCount, 2);
-    worldRouteCount = g_planeScanCount;
+    worldObjectCount = (uint16)g_mapTargetCount;
+    memcpy(worldRouteTable, &g_threatSiteCount, 2);
+    worldRouteCount = g_firstBaseIndex;
 
     for (i = 0; i < planeCnt; i++) {
-        struct MapTarget *p = &g_planeTable.planes[i];
-        worldObjects[i].unitRef =
-            (uint16)((i == 0) ? g_planeTable.nameIndexLead : g_planeTable.planes[i - 1].secondaryNameIndex);
+        struct MapTarget *p = &g_mapTargets[i];
+        worldObjects[i].unitRef = (uint16)p->placeIndex;
         worldObjects[i].x_coord = p->mapX;
         worldObjects[i].y_coord = p->mapY;
         worldObjects[i].unitType = p->active;
@@ -167,10 +153,10 @@ void worldExportToEnd(void) {
         worldObjects[i].objectIdx = p->nameIndex;
     }
 
-    worldSamCount = (uint16)g_groundUnitCount;
-    memcpy(worldSamTable, g_simObjects, (size_t)g_groundUnitCount * sizeof(struct SimObject));
+    worldSamCount = (uint16)g_mapPlaneCount;
+    memcpy(worldSamTable, g_simObjects, (size_t)g_mapPlaneCount * sizeof(struct SimObject));
 
-    memcpy(unitTypeTable, g_shapeTargetCategory, CATEGORY_BYTES);
+    memcpy(unitTypeTable, g_unitSideTable, CATEGORY_BYTES);
     memcpy(worldUnitFlags, g_tileKillTally, KILLTALLY_BYTES);
     memcpy(worldStringBuf, g_stringPool, STRINGPOOL_BYTES);
     memcpy(gridFlags, g_mapCellFlags, GRIDFLAGS_BYTES);

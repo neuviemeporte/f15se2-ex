@@ -95,7 +95,7 @@ static void renderGridTile(int lod, int tileX, int tileY, int gridX, int gridY, 
     if (cell == -1) {
         return;
     }
-    g_objColorBase = (g_detailLevel == 2) ? 0 : ((unsigned char)lod << 8);
+    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((unsigned char)lod << 8);
     g_curTileEntry = matrix3dt_2[lod][cell];
     for (subIdx = 0; subIdx < matrix3dt[lod][cell]; subIdx++) {
         if (g_curTileEntry->shape & 0x80) {
@@ -141,7 +141,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
      * [0,7]; mask to 16 bits or the grid index runs
      * wild past g_dirGridOffsets[192]. */
     dirSector = (uint16)(-heading + 0x1000) >> 13;
-    g_curLod = (g_detailLevel != 0) ? 4 : 3;
+    g_curLod = (g_detailLevel != DETAIL_LOW) ? 4 : 3;
     goto outer_test;
     do {
         g_curLod--;
@@ -171,7 +171,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                                            lodEyeFracQ8(g_curLod, g_camEyeFracZ));
             for (sampleIdx = 0;; sampleIdx++) {
                 if (g_detailLevel >= 4) break; /* detail 4: the dense walk below replaces this sparse pattern */
-                if (g_curLod == 4 && g_detailLevel >= 2) {
+                if (g_curLod == 4 && g_detailLevel >= DETAIL_HIGH) {
                     if (sampleIdx == 15) {
                         break;
                     }
@@ -187,7 +187,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                     if (sampleIdx == 9) {
                         break;
                     }
-                    if (g_curLod != 4 && g_detailLevel < 2 && sampleIdx < 4) {
+                    if (g_curLod != 4 && g_detailLevel < DETAIL_HIGH && sampleIdx < 4) {
                         goto next_iter;
                     }
                     if (rangeGate < (int16)0xd555) {
@@ -206,8 +206,8 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                 if (cell == -1) {
                     goto next_iter;
                 }
-                if (sampleIdx >= 4 || g_detailLevel >= 2) {
-                    g_objColorBase = (g_detailLevel == 2) ? 0 : ((uint8)g_curLod << 8);
+                if (sampleIdx >= 4 || g_detailLevel >= DETAIL_HIGH) {
+                    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((uint8)g_curLod << 8);
                     g_curTileEntry = matrix3dt_2[g_curLod][cell];
                     for (subIdx = 0; subIdx < matrix3dt[g_curLod][cell]; subIdx++) {
                         if (g_curTileEntry->shape & 0x80) {

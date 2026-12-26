@@ -61,13 +61,13 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
 
     dataOff = shapeDataOffset(shapeId);
     drawPg = g_pageFront;
-    relX = worldX - g_ViewX;
-    relY = worldY + g_ViewY - 0x01000000L;
-    altDiff = altitude - g_viewZ;
-    if ((g_viewMode & 0x80) != 0) {
-        relX += g_ViewX - g_camEyeX;
-        relY += g_camEyeY - g_ViewY;
-        altDiff += g_viewZ - g_camEyeZ;
+    relX = worldX - g_playerWorldX;
+    relY = worldY + g_playerWorldY - 0x01000000L;
+    altDiff = altitude - g_playerViewAlt;
+    if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
+        relX += g_playerWorldX - g_camEyeX;
+        relY += g_camEyeY - g_playerWorldY;
+        altDiff += g_playerViewAlt - g_camEyeZ;
         /* Q8 remainder of the external eye position (true eye is frac/256
          * further along each axis than the integer subtracted above). */
         efx = g_camEyeFracX;
@@ -140,13 +140,13 @@ static int worldPointToCamera(long worldX, long worldY, int altitude,
     long relX, relY;
     int altDiff, shiftAmt;
 
-    relX = worldX - g_ViewX;
-    relY = worldY + g_ViewY - 0x01000000L;
-    altDiff = altitude - g_viewZ;
-    if ((g_viewMode & 0x80) != 0) {
-        relX += g_ViewX - g_camEyeX;
-        relY += g_camEyeY - g_ViewY;
-        altDiff += g_viewZ - g_camEyeZ;
+    relX = worldX - g_playerWorldX;
+    relY = worldY + g_playerWorldY - 0x01000000L;
+    altDiff = altitude - g_playerViewAlt;
+    if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
+        relX += g_playerWorldX - g_camEyeX;
+        relY += g_camEyeY - g_playerWorldY;
+        altDiff += g_playerViewAlt - g_camEyeZ;
     }
     /* scaleShift 0 -> -2 (half-scale) / -3 (full) in drawWorldObject; a right shift. */
     shiftAmt = (g_halfScaleRender != 0) ? 2 : 3;
@@ -205,8 +205,8 @@ int16 computeBearing32(int32 deltaX, int32 deltaY) {
 
 // ==== seg000:0xcb42 ====
 /* worldX/worldY are the target's FINE world position (mapX<<5 scale, matching
- * g_ViewX/g_ViewY and SimObject.worldX). The original took the coarse map coords
- * (posX/mapX) and subtracted the coarse g_viewX_; with the port's render/sim
+ * g_playerWorldX/g_playerWorldY and SimObject.worldX). The original took the coarse map coords
+ * (posX/mapX) and subtracted the coarse g_playerMapX; with the port's render/sim
  * decouple both operands round to the ÷32 grid independently and beat ±1 against
  * each other between sim ticks, so the tracked model jittered on a ~32-unit grid.
  * Differencing the fine coords (once, below) and taking the bearing/pitch off those
@@ -229,14 +229,14 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
     int fracX = 0, fracY = 0, fracZ = 0; /* Q8 sub-unit remainders of the submit position */
     char categoryLow;
 
-    g_targetInHudFlag = 1;
+    g_targetVisibleNow = 1;
 
     dataOff = shapeDataOffset(shapeId);
     *g_targetViewParams = 1;
 
-    dxFine = worldX - g_ViewX;
-    dyFine = worldY - g_ViewY;
-    dzFine = altitude - g_viewZ;
+    dxFine = worldX - g_playerWorldX;
+    dyFine = worldY - g_playerWorldY;
+    dzFine = altitude - g_playerViewAlt;
 
     if (mode < 2) {
         g_trkRoll = 0;
@@ -327,7 +327,7 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
             fillSpanRectImmediate(g_targetViewParams, 232, 128, 304, horizonY);
         }
         colorIdx = g_world3dData[0x2f];
-        category = (int16)(signed char)g_shapeTargetCategory[shapeId & 0x7f];
+        category = (int16)(signed char)g_unitSideTable[shapeId & 0x7f];
         if (category & 0x10) {
             colorIdx = 8;
         }

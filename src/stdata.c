@@ -167,12 +167,12 @@ int16 clipMaxY = 111;
 /* Ctrl-Break handler state */
 uint8 cbreakHit = 0;
 
-/* Page descriptor for buffer page 0 (color=0x0F, font=0x0100) */
-int16 bufPageDesc[7] = {0, 0, 0x0F, 0, 0, 0, 0x0100};
+/* Page descriptor for the screen (color=0x0F, font=1) */
+int16 bufPageDesc[11] = {0, 0, 0x0F, 0, 0, 0, 1};
 alignas(void *) int16 *bufPtr = bufPageDesc;
 
-/* Weapon table (struct Weapon, 14 bytes/entry, 23 entries) */
-extern const struct Weapon aNone[] = {
+/* Weapon table (struct ThreatType, 14 bytes/entry, 23 entries) */
+extern const struct ThreatType g_threatTypes[] = {
     {"None", 0, 0, 0x0000},
     {"SA-2", 200, 3, 0x0000},
     {"SA-5", 350, 2, 0x0000},
@@ -498,9 +498,7 @@ int readItemSize;
 int flightUnitCount;
 uint8 joyReady[4];
 uint8 intRegs[12];
-char todayMissStrBuf[0x1D];
-uint8 missionStrTrunc;
-uint8 missionStrTruncEnd[1];
+char todayMissStrBuf[100];
 int16 exitCode;
 struct NearestTerrain *nearestTerrainResult;
 char objectTypeTable[0x64];

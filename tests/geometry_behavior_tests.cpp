@@ -357,7 +357,7 @@ int main() {
         std::memset(matrix3dt, 0, sizeof(matrix3dt));
         std::memset(matrix3dt_2, 0, sizeof(matrix3dt_2));
         std::memset(buf3d3, 0, sizeof(uint16) * kShapeOffsetTableEntries);
-        std::memset(g_shapeTargetCategory, 0, sizeof(g_shapeTargetCategory));
+        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
         std::memset(g_world3dData, 0, kWorld3dClearBytes);
         g_tileEntryCount = 0;
         g_tileEntryIdx = -1;
@@ -366,7 +366,7 @@ int main() {
         matrix3dt[2][0] = 1;
         matrix3dt_2[1][0] = &targetScene;
         matrix3dt_2[2][0] = &targetScene;
-        g_shapeTargetCategory[kNearestTileShape] = kNearestTileTargetCategory;
+        g_unitSideTable[kNearestTileShape] = kNearestTileTargetCategory;
         g_render3DTiles = 0;
         require(findNearestTileObject(0, 0) == nullptr,
                 "findNearestTileObject skips original empty target models when tile rendering is disabled");
@@ -462,8 +462,8 @@ int main() {
     }
 
     // --- missileTargetCompat weapon/category table lookup (egtacmap) --------
-    g_planeTable.planes[5].nameIndex = 0x80 | 2;
-    g_shapeTargetCategory[2] = kCompatTargetCategory;
+    g_mapTargets[5].nameIndex = 0x80 | 2;
+    g_unitSideTable[2] = kCompatTargetCategory;
     require(missileTargetCompat(kCompatWeaponType, 5) ==
                 static_cast<int>(static_cast<int8>(
                     g_targetCompatTable[kCompatWeaponType * 13 + kCompatTargetCategory])),
@@ -479,8 +479,8 @@ int main() {
             "mapYToScreen uses original 3/4 vertical aspect formula");
 
     // --- projectMapPoint radar-scope projection + clip (egui) ---------------
-    g_viewX_ = 0x2000;
-    g_viewY_ = 0x3000;
+    g_playerMapX = 0x2000;
+    g_playerMapY = 0x3000;
     g_ourHead = 0;
     g_radarScopeRange = 1;
     projectMapPoint(0x2100, 0x2F00);
@@ -559,9 +559,9 @@ int main() {
     g_camRotMatrix[0] = kRangeMax;
     g_camRotMatrix[5] = kRangeMax;
     g_camRotMatrix[7] = kRangeMax;
-    g_viewX_ = kHudProjWorldX;
-    g_viewY_ = kHudProjWorldY;
-    g_viewZ = kHudProjViewZ;
+    g_playerMapX = kHudProjWorldX;
+    g_playerMapY = kHudProjWorldY;
+    g_playerViewAlt = kHudProjViewZ;
     g_viewMode = VIEW_COCKPIT;
     g_halfScaleRender = 0;
     g_pageFront[8] = 199;
@@ -571,9 +571,9 @@ int main() {
                 g_projDepth == kHudProjStoredDepth,
             "projectWorldToHud projects centered points through the original full-height HUD center");
     g_viewMode = (ViewMode)kHudCrashCamFlag;
-    g_ViewX = g_camEyeX + kHudCamEyeDelta;
-    g_ViewY = g_camEyeY;
-    g_camEyeZ = g_viewZ;
+    g_playerWorldX = g_camEyeX + kHudCamEyeDelta;
+    g_playerWorldY = g_camEyeY;
+    g_camEyeZ = g_playerViewAlt;
     projectWorldToHud(kHudProjWorldX, kHudProjWorldY, 0);
     require(vtxScratch.vproj.x.lo != -1,
             "projectWorldToHud preserves original crash-camera relative-eye adjustment path");
@@ -604,8 +604,8 @@ int main() {
     g_pageFront[8] = 199;
 
     // --- computeTargetBearing / map / sim range (egtgt2) --------------------
-    g_viewX_ = 5000;
-    g_viewY_ = 7000;
+    g_playerMapX = 5000;
+    g_playerMapY = 7000;
     const int range = computeTargetBearing(4700, 7600, 1);
     require(range == expectedRangeApprox(300, -600),
             "computeTargetBearing stores original range approximation");
@@ -616,8 +616,8 @@ int main() {
     computeTargetBearing(4700, 7600, 0);
     require(g_targetBearing == 1234, "computeTargetBearing leaves bearing unchanged when not requested");
 
-    g_planeTable.planes[kMapRangeTargetIdx].mapX = 4700;
-    g_planeTable.planes[kMapRangeTargetIdx].mapY = 7600;
+    g_mapTargets[kMapRangeTargetIdx].mapX = 4700;
+    g_mapTargets[kMapRangeTargetIdx].mapY = 7600;
     require(computeMapTargetRange(kMapRangeTargetIdx) == expectedRangeApprox(300, -600) &&
                 static_cast<uint16>(g_targetBearing) == static_cast<uint16>(expectedBearing(-300, -600)),
             "computeMapTargetRange reads map target coordinates and requests original bearing update");
@@ -630,28 +630,28 @@ int main() {
 
     // --- computeLoftAngle unsigned divide (egtgt2) --------------------------
     g_ourPitch = 0x1000;
-    g_viewZ = 0x2000;
+    g_playerViewAlt = 0x2000;
     require(computeLoftAngle() ==
                 static_cast<int>((static_cast<unsigned long>((0x4000 - std::abs(g_ourPitch)) << 12) /
-                                  static_cast<unsigned int>(g_viewZ + 0x1000)) -
+                                  static_cast<unsigned int>(g_playerViewAlt + 0x1000)) -
                                  0x4000),
             "computeLoftAngle matches original unsigned divide formula");
 
     // --- isTargetOverWater / getTargetSymbol category remap (egtgt2) --------
     g_waterTargetId[0] = kWaterTargetSymbol;
     g_landTargetId[0] = kLandTargetSymbol;
-    g_planeTable.planes[kMapRangeTargetIdx].flags = kTargetIdentifiedFlag;
-    g_planeTable.planes[kMapRangeTargetIdx].nameIndex = 2;
-    g_shapeTargetCategory[2] = kWaterTargetCategory;
+    g_mapTargets[kMapRangeTargetIdx].flags = kTargetIdentifiedFlag;
+    g_mapTargets[kMapRangeTargetIdx].nameIndex = 2;
+    g_unitSideTable[2] = kWaterTargetCategory;
     require(isTargetOverWater(kMapRangeTargetIdx) == 1 &&
                 getTargetSymbol(kMapRangeTargetIdx) == kWaterTargetSymbol + 0x100,
             "isTargetOverWater and getTargetSymbol preserve original water-category symbol remap");
-    g_shapeTargetCategory[2] = kLandTargetCategory;
+    g_unitSideTable[2] = kLandTargetCategory;
     require(isTargetOverWater(kMapRangeTargetIdx) == 0 &&
                 getTargetSymbol(kMapRangeTargetIdx) == kLandTargetSymbol + 0x100,
             "getTargetSymbol uses the original land symbol for identified non-water targets");
-    g_planeTable.planes[kMapRangeTargetIdx].flags = 0;
-    g_planeTable.planes[kMapRangeTargetIdx].nameIndex = kExplicitTargetSymbol;
+    g_mapTargets[kMapRangeTargetIdx].flags = 0;
+    g_mapTargets[kMapRangeTargetIdx].nameIndex = kExplicitTargetSymbol;
     require(getTargetSymbol(kMapRangeTargetIdx) == kExplicitTargetSymbol,
             "getTargetSymbol returns the explicit target name index when the identified flag is clear");
 
@@ -661,8 +661,8 @@ int main() {
         zeroTileGridBuffers();
         std::memset(matrix3dt, 0, sizeof(matrix3dt));
         std::memset(matrix3dt_2, 0, sizeof(matrix3dt_2));
-        std::memset(g_shapeTargetCategory, 0, sizeof(g_shapeTargetCategory));
-        std::memset(g_planeTable.planes, 0, sizeof(g_planeTable.planes));
+        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
+        std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
         std::memset(g_world3dData, 0, kWorld3dClearBytes);
         std::memset(buf3d3, 0, sizeof(uint16) * kShapeOffsetTableEntries);
         g_tileEntryCount = 0;
@@ -673,22 +673,22 @@ int main() {
         matrix3dt[2][0] = 1;
         matrix3dt_2[1][0] = &waypointScene;
         matrix3dt_2[2][0] = &waypointScene;
-        g_shapeTargetCategory[kWaypointLookupShape] = kWaterTargetCategory;
+        g_unitSideTable[kWaypointLookupShape] = kWaterTargetCategory;
         g_render3DTiles = 1;
-        g_planeCount = 2;
+        g_mapTargetCount = 2;
         g_smokeSourceIdx = 0;
         const int createdIdx = findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY);
         require(createdIdx == 0 &&
-                    g_planeTable.planes[0].nameIndex ==
+                    g_mapTargets[0].nameIndex ==
                         nearestTile.id + kWaypointDynamicNameBase &&
                     g_smokeSourceIdx == kWaypointSmokeSourceReset,
                 "findWaypointEntry creates the original dynamic waypoint in slot zero when no plane matches");
-        g_planeTable.planes[kWaypointExistingIndex].mapX = g_planeTable.planes[0].mapX;
-        g_planeTable.planes[kWaypointExistingIndex].mapY = g_planeTable.planes[0].mapY;
+        g_mapTargets[kWaypointExistingIndex].mapX = g_mapTargets[0].mapX;
+        g_mapTargets[kWaypointExistingIndex].mapY = g_mapTargets[0].mapY;
         require(findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY) == kWaypointExistingIndex,
                 "findWaypointEntry returns the original existing waypoint index when map coordinates match");
         std::memset(matrix3dt, 0, sizeof(matrix3dt));
-        std::memset(g_shapeTargetCategory, 0, sizeof(g_shapeTargetCategory));
+        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
         require(findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY) == -1,
                 "findWaypointEntry returns the original no-waypoint sentinel when no nearest tile object exists");
     }
