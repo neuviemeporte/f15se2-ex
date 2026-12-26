@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 from .io import (
     from_base64,
+    join_c_strings,
     read_s16_le,
     read_u16_le,
     split_c_strings,
@@ -144,6 +145,19 @@ def parse_wld(data: bytes) -> Dict[str, Any]:
     }
 
 
+def _name_table(payload: Dict[str, Any]) -> bytes:
+    """The bytes of the name table, with any edits made to name_strings."""
+    table = from_base64(payload["name_table"])
+    names = payload.get("name_strings")
+    if names is None or names == split_c_strings(table):
+        return table
+    names = list(names)
+    while names and not names[-1]:
+        names.pop()  # padding
+    size = max(len(table), sum(len(name) + 1 for name in names))
+    return join_c_strings(names, size)
+
+
 def build_wld(payload: Dict[str, Any]) -> bytes:
     if payload.get("format") != "WLD":
         raise ValueError("invalid payload format")
@@ -206,7 +220,7 @@ def build_wld(payload: Dict[str, Any]) -> bytes:
 
     terrain_grid = from_base64(payload["terrain_grid"])
     out.extend(terrain_grid[:256].ljust(256, b"\x00"))
-    out.extend(from_base64(payload["name_table"]))
+    out.extend(_name_table(payload))
 
     trailing = payload.get("trailing_bytes")
     if trailing:

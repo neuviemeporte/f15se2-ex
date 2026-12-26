@@ -4,7 +4,7 @@ Developer and customizer tools for converting original F-15 Strike Eagle II asse
 The overlapping MicroProse formats used by F-117A are partially supported too,
 including external `.PAL` palettes for `PIC` images.
 
-These tools are forward-conversion first. They are meant to make original game assets inspectable, editable, and eventually loadable by a modernized game runtime when replacement assets are present. They do not currently promise full backward conversion into original binary formats.
+Edited images and world data can be converted back into game files, which work in this port and are in the original format for the DOS game. For 3D models, use the Blender add-on (`tools/f15se2_3d3_blender.py`) instead. Fonts and sounds are export only.
 
 ## Source and output layout
 
@@ -20,16 +20,15 @@ Recommended output folder:
 converted_assets_all
 ```
 
-Run commands from the repository root that contains this `tools` directory.
-
 ## Commands
+
+`f15assets` is in the same folder as the game, both in the release packages and in the `build`
+folder. It is not made for DOS. Run it with `--help` for all options.
 
 ## Convert all game assets
 
-From the `f15se2-ex` repository root, run:
-
 ```bash
-python3 -m tools.f15assets.cli convert-all /home/xor/games/f15 converted_assets_all
+f15assets convert-all /home/xor/games/f15 converted_assets_all
 ```
 
 This produces:
@@ -46,51 +45,81 @@ Use a different source path if your original DOS game files are not in
 For F-117A CD assets, use the F-117A game folder as the source:
 
 ```bash
-python3 -m tools.f15assets.cli convert-tree /home/xor/games/F117A/F117.CD converted_f117_assets
+f15assets convert-tree /home/xor/games/F117A/F117.CD converted_f117_assets
 ```
 
 Optional flags:
 
-- Add global `--pretty` before `convert-all` for pretty-printed JSON.
-- Use `convert-tree` directly if you need YAML sidecars, recursive input, or non-default model output.
+- Add `--pretty` for pretty-printed JSON.
+- Use `convert-tree` directly if you need recursive input or non-default model output.
 - Use `export-sounds` directly if you need a non-default sample rate.
 
 Convert a whole asset tree:
 
 ```bash
-python3 -m tools.f15assets.cli convert-tree /home/xor/games/f15 converted_assets_all --yaml
+f15assets convert-tree /home/xor/games/f15 converted_assets_all
 ```
 
 Decode one asset:
 
 ```bash
-python3 -m tools.f15assets.cli decode /home/xor/games/f15/VN.WLD converted_assets_all/VN.WLD.json --format WLD --yaml converted_assets_all/VN.WLD.yaml
+f15assets decode /home/xor/games/f15/VN.WLD converted_assets_all/VN.WLD.json
 ```
+
+## Convert edited files back
+
+```bash
+f15assets encode TITLE16.png /home/xor/games/f15/TITLE16.PIC
+f15assets encode VN.WLD.json /home/xor/games/f15/VN.WLD
+```
+
+The output is overwritten, so keep a copy of the original game files.
+
+Images (`PIC`, `SPR`):
+
+- The PNG must be 320x200 and indexed, with the same colors at the same palette indexes as the
+  exported one. Anything else is refused, because the game only gets the indexes. Many editors
+  reorder or drop colors unless told not to.
+- F-117A images need `--sidecar` with the JSON of the exported original, for its palette.
+- `TITLE640.PIC` and `1.PIC`..`4.PIC` cannot be written.
+
+World data (`WLD`, `3DT`, `3DG`), from JSON:
+
+- Edits the game would refuse to load are reported with the field that is wrong.
+- Mission generation would search forever in a world without free terrain cells or suitable
+  targets, so those are refused too. Checking for targets takes all three files of the theater:
+  the other two are read from the output folder, and there is a warning if they are not there.
+- The preset Desert Storm missions look for targets at fixed places. These are not checked, so
+  try those missions after editing `JP`.
+- Names can be edited in `name_strings`; `name_table` is only used when they are unchanged.
+- `ground_unit_count` and `world_object_count` divide the world objects: first the ground units
+  and targets, then from `world_object_count` on the bases. The map editor does not change them
+  (or `waypointIdx`) when it adds or deletes an object, so correct them by hand.
 
 Export fonts:
 
 ```bash
-python3 -m tools.f15assets.cli export-fonts . converted_assets_all/fonts
+f15assets export-fonts converted_assets_all/fonts
 ```
 
 Export digitized sounds and driver sidecars:
 
 ```bash
-python3 -m tools.f15assets.cli --pretty export-sounds /home/xor/games/f15 converted_assets_all/sounds --sample-rate 7850
+f15assets --pretty export-sounds /home/xor/games/f15 converted_assets_all/sounds --sample-rate 7850
 ```
 
 ## Converted formats
 
 | Original | Modern output | Notes |
 | --- | --- | --- |
-| `*.PIC`, `*.SPR` | indexed PNG + JSON/YAML sidecar | PNG keeps palette-based pixels; sidecar keeps original decode metadata and source bytes. |
-| F-117A `*.PIC` + `*.PAL` | indexed PNG + JSON/YAML sidecar | Same-stem `.PAL` is used first; known aliases handle files such as `256LEFT.PIC` using `FLIGHT.PAL` and `CLIMBIN.PIC` using `ADV.PAL`; otherwise `PALETTES.PAL` chunk 0 is used as an F-117A fallback. |
+| `*.PIC`, `*.SPR` | indexed PNG + JSON sidecar | PNG keeps palette-based pixels; sidecar keeps original decode metadata and source bytes. |
+| F-117A `*.PIC` + `*.PAL` | indexed PNG + JSON sidecar | Same-stem `.PAL` is used first; known aliases handle files such as `256LEFT.PIC` using `FLIGHT.PAL` and `CLIMBIN.PIC` using `ADV.PAL`; otherwise `PALETTES.PAL` chunk 0 is used as an F-117A fallback. |
 | `TITLE640.PIC` | `640x350` PNG + sidecar | Stored as alternating left/right rows by the original 640-mode loader. |
 | `1.PIC`..`4.PIC` | VGA-style PNG + sidecar | Demo-only images use a different byte-indexed loader path. |
-| `*.3D3` | `.glb` + JSON/YAML sidecar | Blender-friendly model export. JSON keeps shape ids, offsets, raw chunks, and metadata. |
-| `*.3DT` | JSON/YAML sidecar | Terrain object placement tables. |
-| `*.3DG` | JSON/YAML sidecar | Terrain grid lookup data. |
-| `*.WLD` | JSON/YAML sidecar | Theater/world objects, terrain grid, mission object type table, flight-unit templates, and names. |
+| `*.3D3` | `.glb` + JSON sidecar | Blender-friendly model export. JSON keeps shape ids, offsets, raw chunks, and metadata. |
+| `*.3DT` | JSON sidecar | Terrain object placement tables. |
+| `*.3DG` | JSON sidecar | Terrain grid lookup data. |
+| `*.WLD` | JSON sidecar | Theater/world objects, terrain grid, mission object type table, flight-unit templates, and names. |
 | fonts | BDF + PNG + JSON | Uses Unicode codepoints while preserving original CP437 source bytes. |
 | `F15DGTL.BIN` | raw WAV + cue WAVs + JSON | Unsigned 8-bit mono PCM at 7850 Hz by default. |
 | sound drivers | JSON sidecars | Driver executables are preserved for reverse-engineering metadata. |
@@ -183,16 +212,20 @@ For future game loading, prefer a manifest-like approach:
 
 Do not rely on PNG, GLB, or WAV alone for game replacement. The sidecar JSON carries ids, flags, palette metadata, original offsets, and unresolved bytes that the runtime may need.
 
-## Python package notes
+## Source code
 
-The package is intentionally simple and local:
+The tool is C++ and is built along with the game (CMake target `f15assets`):
 
 ```text
-tools/f15assets/cli.py
-tools/f15assets/f15assets/*.py
-tools/f15assets/tests/*.py
+cli.cpp       commands and options
+pic.cpp       PIC/SPR images
+world.cpp     WLD, 3DT and 3DG
+checks.cpp    what the game accepts in edited world data
+model3d.cpp   3D3 models to glTF
+fonts.cpp     fonts to BDF and PNG
+sounds.cpp    digitized sounds to WAV
+io.cpp        files, base64 and text encoding
+json.cpp      JSON values
 ```
 
-No install step is required when running from the repository root with `python3 -m tools.f15assets.cli`.
-
-The tests are smoke/round-trip helpers for converter development. Run them only when you intentionally want validation work.
+The tests are `tests/asset_tools_behavior_tests.cpp`, and `tests/asset_tools_game_files_tests.cpp` for the original game files. The latter reads them from `F15SE2_DIR`, or else from the build folder, and is skipped without them.

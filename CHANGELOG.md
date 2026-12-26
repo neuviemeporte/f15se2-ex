@@ -10,6 +10,8 @@ the original DOS game (v451.03). Downloads are on the
 
 - Modified game files can be used: a file that differs from the original only logs a warning.
 - Blender add-on for importing and exporting the game's 3D models (`tools/f15se2_3d3_blender.py`).
+- `f15assets`, a command line tool next to the game that converts the game files to editable files,
+  and edited PNG images and world data back. See [its README](tools/f15assets/README.md).
 
 ### Changed
 

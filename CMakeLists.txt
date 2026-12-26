@@ -557,6 +557,40 @@ add_custom_command(
 )
 add_custom_target(mirror_assets ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp)
 
+#==============================================================================
+# Asset tools (tools/f15assets): converts game files to editable files and back
+#==============================================================================
+if(NOT F15_DOS)
+    set(F15ASSETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tools/f15assets)
+    add_library(f15assets_core STATIC
+        ${F15ASSETS_DIR}/checks.cpp
+        ${F15ASSETS_DIR}/cli.cpp
+        ${F15ASSETS_DIR}/fonts.cpp
+        ${F15ASSETS_DIR}/io.cpp
+        ${F15ASSETS_DIR}/json.cpp
+        ${F15ASSETS_DIR}/model3d.cpp
+        ${F15ASSETS_DIR}/pic.cpp
+        ${F15ASSETS_DIR}/sounds.cpp
+        ${F15ASSETS_DIR}/world.cpp
+    )
+    target_include_directories(f15assets_core PUBLIC ${F15ASSETS_DIR})
+    # The game library has the palette.
+    target_link_libraries(f15assets_core PUBLIC f15se2_core)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(f15assets_core PRIVATE -Wall -Wextra)
+    endif()
+
+    add_executable(f15assets ${F15ASSETS_DIR}/main.cpp)
+    target_link_libraries(f15assets PRIVATE f15assets_core)
+    # Next to the game, so it uses the same bundled SDL3.
+    get_target_property(F15_RPATH f15se2 INSTALL_RPATH)
+    if(F15_RPATH)
+        set_target_properties(f15assets PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE
+            INSTALL_RPATH "${F15_RPATH}")
+    endif()
+endif()
+
 # The behavior tests and coverage targets are host-only (they run under ctest with
 # SDL dummy drivers and std::thread); they aren't cross-built for the DOS target.
 if(NOT F15_DOS)
@@ -664,6 +698,12 @@ add_behavior_test(pilot_save_behavior_tests LINK_CORE)
 add_behavior_test(mission_generator_behavior_tests LINK_CORE)
 add_behavior_test(log_behavior_tests LINK_CORE)
 add_behavior_test(vgapal_behavior_tests SOURCES ${SRC_DIR}/vgapal.c DEFS main=vgapal_program_main)
+add_behavior_test(asset_tools_behavior_tests LINK_CORE)
+target_link_libraries(asset_tools_behavior_tests PRIVATE f15assets_core)
+# Needs the original game files, from F15SE2_DIR or else the build directory.
+add_behavior_test(asset_tools_game_files_tests LINK_CORE DEFS F15_BUILD_DIR="${CMAKE_BINARY_DIR}")
+target_link_libraries(asset_tools_game_files_tests PRIVATE f15assets_core)
+set_tests_properties(asset_tools_game_files_tests PROPERTIES SKIP_RETURN_CODE 77)
 
 
 #------------------------------------------------------------------------------
@@ -742,6 +782,11 @@ endif()
 install(TARGETS f15se2
     RUNTIME DESTINATION "${F15_INSTALL_BINDIR}"
 )
+if(TARGET f15assets)
+    install(TARGETS f15assets
+        RUNTIME DESTINATION "${F15_INSTALL_BINDIR}"
+    )
+endif()
 
 # The HD asset overlays, resolved at runtime relative to the executable
 # (SDL_GetBasePath, see hdsprite.c), so they must sit beside the binary.

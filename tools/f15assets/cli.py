@@ -19,6 +19,15 @@ try:
         parse_wld,
         export_fonts,
         export_sounds,
+        build_3dg,
+        build_3dt,
+        build_wld,
+        check_3dg,
+        check_3dt,
+        check_theater,
+        check_wld,
+        encode_pic_asset,
+        png_to_pic_record,
     )
     from tools.f15assets.f15assets.pic import to_png_data
     from tools.f15assets.f15assets.io import from_base64, to_base64
@@ -34,6 +43,15 @@ except ModuleNotFoundError:
         parse_wld,
         export_fonts,
         export_sounds,
+        build_3dg,
+        build_3dt,
+        build_wld,
+        check_3dg,
+        check_3dt,
+        check_theater,
+        check_wld,
+        encode_pic_asset,
+        png_to_pic_record,
     )
     from f15assets.pic import to_png_data
     from f15assets.io import from_base64, to_base64
@@ -50,6 +68,15 @@ ASSET_EXT_FORMATS = {
 THEATER_WLD_STEM_ALIASES = {
     "LB": "LIBYA",
     "PG": "GULF",
+}
+
+# Images with a different layout inside, that the game would not show correctly.
+UNWRITABLE_PICS = {"TITLE640.PIC", "1.PIC", "2.PIC", "3.PIC", "4.PIC"}
+
+WORLD_WRITERS = {
+    "WLD": (parse_wld, check_wld, build_wld),
+    "3DT": (parse_3dt, check_3dt, build_3dt),
+    "3DG": (parse_3dg, check_3dg, build_3dg),
 }
 
 F117_PIC_PALETTE_ALIASES = {
@@ -313,6 +340,91 @@ def cmd_decode(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_sidecar(path: Path) -> Dict[str, Any]:
+    if path.suffix.lower() in {".yaml", ".yml"}:
+        return _read_yaml(path)
+    with path.open("r", encoding="utf-8") as f:
+        payload = json.load(f)
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path} is not a sidecar")
+    return payload
+
+
+def _refuse_problems(source: str, problems: list[str]) -> None:
+    if problems:
+        raise ValueError(f"{source} would not work in the game:\n" + "\n".join(f"  {p}" for p in problems))
+
+
+def _find_sibling(path: Path, name: str) -> Path | None:
+    if not path.parent.is_dir():
+        return None
+    for candidate in sorted(path.parent.iterdir()):
+        if candidate.name.upper() == name and candidate.is_file():
+            return candidate
+    return None
+
+
+def _check_with_theater(source: str, fmt: str, payload: Dict[str, Any], output: Path) -> None:
+    """Check a world file together with the two others of its theater, next to the output."""
+    stem = output.stem.upper()
+    wld_stem = THEATER_WLD_STEM_ALIASES.get(stem, stem)
+    tile_stem = {wld: tile for tile, wld in THEATER_WLD_STEM_ALIASES.items()}.get(stem, stem)
+    parts = {fmt: payload}
+    for other, name in (("WLD", wld_stem), ("3DT", tile_stem), ("3DG", tile_stem)):
+        if other == fmt:
+            continue
+        path = _find_sibling(output, f"{name}.{other}")
+        if path is None:
+            print(
+                f"warning: no {name}.{other} next to {output}, so it is not checked"
+                " whether missions can find a target",
+                file=sys.stderr,
+            )
+            return
+        parse, check, _ = WORLD_WRITERS[other]
+        parts[other] = parse(_read_binary(path))
+        _refuse_problems(str(path), check(parts[other]))
+    _refuse_problems(
+        source,
+        check_theater(parts["WLD"], parts["3DT"], parts["3DG"], desert_storm=wld_stem == "JP"),
+    )
+
+
+def cmd_encode(args: argparse.Namespace) -> int:
+    source = Path(args.input)
+    output = Path(args.output)
+    fmt = args.format.upper() if args.format else _detect_format(output)
+    if not fmt:
+        raise ValueError("cannot detect format from the output extension; pass --format")
+
+    if fmt == "PIC":
+        if source.suffix.lower() != ".png":
+            raise ValueError("PIC/SPR files are made from a PNG")
+        if output.name.upper() in UNWRITABLE_PICS:
+            raise ValueError(f"cannot write {output.name}: it has its own image layout")
+        sidecar = _read_sidecar(Path(args.sidecar)) if args.sidecar else None
+        output.write_bytes(encode_pic_asset(png_to_pic_record(str(source), sidecar)))
+        return 0
+
+    if args.sidecar:
+        raise ValueError("--sidecar is only supported for PIC/SPR outputs")
+    if fmt not in WORLD_WRITERS:
+        raise ValueError(f"cannot write {fmt} files; use the Blender add-on (tools/f15se2_3d3_blender.py)")
+
+    payload = _read_sidecar(source)
+    if payload.get("format") != fmt:
+        raise ValueError(f"{source} holds {payload.get('format')} data, not {fmt}")
+    _, check, build = WORLD_WRITERS[fmt]
+    try:
+        _refuse_problems(str(source), check(payload))
+        _check_with_theater(str(source), fmt, payload, output)
+        data = build(payload)
+    except KeyError as exc:
+        raise ValueError(f"{source} has no {exc.args[0]}") from exc
+    output.write_bytes(data)
+    return 0
+
+
 def cmd_convert_tree(args: argparse.Namespace) -> int:
     input_root = Path(args.input)
     output_root = Path(args.output)
@@ -335,13 +447,12 @@ def cmd_convert_tree(args: argparse.Namespace) -> int:
         dst_base = output_root / relative.with_suffix("")
         dst_base.parent.mkdir(parents=True, exist_ok=True)
         output_base = dst_base
-        if fmt == "3D3":
-            # Keep the original extension in the basename, e.g. 15FLT.3D3.glb,
-            # so similarly named model records from different formats do not
-            # collide in bulk exports.
+        if fmt != "PIC":
+            # Keep the original extension in the basename, e.g. VN.WLD.json, as
+            # a theater has the same name in several formats.
             output_base = dst_base.with_name(src.name)
 
-        if fmt == "3D3":
+        if fmt != "PIC":
             json_path = output_base.with_name(output_base.name + ".json")
             yaml_path = output_base.with_name(output_base.name + ".yaml")
         else:
@@ -458,7 +569,7 @@ def cmd_convert_all(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="F-15 asset converter (forward-only: game binary -> modern editable outputs)"
+        description="F-15 asset converter (game files to modern editable files, and images and world data back)"
     )
     parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON output")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -492,6 +603,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional .gltf or .glb output for 3D3 models",
     )
     decode.set_defaults(func=cmd_decode)
+
+    encode = sub.add_parser(
+        "encode",
+        help="make a game file from an edited PNG (PIC/SPR) or JSON/YAML (WLD/3DT/3DG)",
+    )
+    encode.add_argument("input", help="Edited PNG, or JSON/YAML sidecar")
+    encode.add_argument("output", help="Output game file")
+    encode.add_argument(
+        "--format",
+        type=str.upper,
+        choices=["PIC", "WLD", "3DT", "3DG"],
+        help="Force output format",
+    )
+    encode.add_argument(
+        "--sidecar",
+        help="Sidecar of the decoded original, for the palette and compression mode of a PIC/SPR",
+    )
+    encode.set_defaults(func=cmd_encode)
 
     convert = sub.add_parser(
         "convert-tree",

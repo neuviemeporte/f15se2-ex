@@ -49,26 +49,26 @@ The technical supplement lists additional scenario-disk files such as `NC.WLD`,
 
 Use different intermediate formats for different jobs. The goal is not one
 universal conversion target; the goal is to make each asset easy to edit and
-stable to share. The project is intentionally forward-only: convert from game binaries
-into stable, modern, self-contained formats for customization.
+stable to share. Images and world data can be written back to game files with the
+`encode` command, and models with the Blender add-on (`tools/f15se2_3d3_blender.py`).
+Fonts and sounds are export only.
 
-The converter prioritizes forward conversion only:
+Rules for the converter:
 
 - Export should create an editable file plus a metadata sidecar.
 - Unknown bytes, padding, original order, raw numeric values, compression mode,
   palette identity, and offsets must be preserved in the sidecar.
-- Rebuild/backward conversion to original game files is explicitly unsupported and is not part of the project contract.
-  The canonical source is the decoded payload plus a metadata sidecar.
+- Writing back an unedited export must give the original file, byte for byte.
 - The modern baseline used for authoring is:
   - `glTF 2.0` (`.glb` by default, `.gltf` optional) for models.
   - Indexed `PNG` (with embedded palette chunk) for image assets.
-  - `JSON` (with optional `YAML`) for structured world/terrain/table data.
+  - `JSON` for structured world/terrain/table data.
 - The default developer workflow is stable-then-edit: export to modern formats
   first, then modify only the exported modern format plus metadata sidecars.
 - Modern reliable authoring targets:
   - `glTF 2.0` (`.glb` by default, `.gltf` optional) for geometry and model editing (Blender-first).
   - Indexed `PNG` for image art.
-  - `JSON`/`YAML` for structured world/terrain/table data.
+  - `JSON` for structured world/terrain/table data.
 - For stable pipelines, the modern editable target for 3D is **glTF 2.0**
   (`.glb`) because it is reproducible, self-contained, widely supported, and easy to
   move into Blender.
@@ -77,14 +77,14 @@ The converter prioritizes forward conversion only:
 
 | Game format | Best editable format | Canonical export source | Export from game | Import back to game | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `*.PIC` | Indexed PNG | PNG + JSON sidecar + original header/compression metadata | Yes | No | Best for full-screen images and cockpit/title art. JSON keeps palette, image mode, max code width, output layout, and original compression metadata. |
-| `*.SPR` | Indexed PNG sprite sheet + JSON atlas | PNG + JSON sidecar + original header/compression metadata | Yes | No | Same compressed image stream as PIC. The atlas is not embedded in SPR; generate/maintain JSON from code sprite descriptors and hand-assigned names. |
-| `*.3D3` theater models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw display-list chunks and vertex-pool data | Yes | No | glTF is the stable modern mesh target for Blender, tools, and web pipelines. Keep a canonical `3D3` sidecar for traceable edits. |
-| `15FLT.3D3` aircraft models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw aircraft display-list chunks | Yes | No | Same model-stream issue as theater `.3D3`; preserve shape ids and aircraft table mapping in JSON metadata. |
-| `PHOTO.3D3` target-photo models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw chunks and append metadata | Yes | No | Treat like `.3D3`; preserve append/slot metadata because runtime appends selected chunks. |
-| `*.3DT` tile placements | YAML or JSON, optional CSV view | Canonical YAML/JSON with every 16-bit field preserved | Yes | No | Text is better than Blender for placements. It is object placement data: tile level, tile index, x/y/z, and a 16-bit shape word whose low byte is used at runtime. CSV can be a view, not the canonical source. |
-| `*.3DG` terrain grid | JSON/YAML data + PNG previews | Canonical JSON/YAML with all five grid buffers | Yes | No | PNG previews are only for visualization. Exact hierarchical grid data must be kept in JSON/YAML. |
-| `*.WLD` world/campaign | YAML or JSON, optional CSV tables | Canonical YAML/JSON preserving named binary tables, name table bytes, and record order | Yes | No | Best as structured text: world objects, flight units, terrain grid, name table, and proven mission/category tables. CSV helps spreadsheet editing, but JSON/YAML should be canonical. |
+| `*.PIC` | Indexed PNG | PNG + JSON sidecar + original header/compression metadata | Yes | Yes | Best for full-screen images and cockpit/title art. JSON keeps palette, image mode, max code width, output layout, and original compression metadata. |
+| `*.SPR` | Indexed PNG sprite sheet + JSON atlas | PNG + JSON sidecar + original header/compression metadata | Yes | Yes | Same compressed image stream as PIC. The atlas is not embedded in SPR; generate/maintain JSON from code sprite descriptors and hand-assigned names. |
+| `*.3D3` theater models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw display-list chunks and vertex-pool data | Yes | Blender add-on | glTF is the stable modern mesh target for Blender, tools, and web pipelines. Keep a canonical `3D3` sidecar for traceable edits. |
+| `15FLT.3D3` aircraft models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw aircraft display-list chunks | Yes | Blender add-on | Same model-stream issue as theater `.3D3`; preserve shape ids and aircraft table mapping in JSON metadata. |
+| `PHOTO.3D3` target-photo models | **glTF (`.glb` default)** + `3D3` JSON sidecar | Parsed `.3D3` JSON plus raw chunks and append metadata | Yes | Blender add-on | Treat like `.3D3`; preserve append/slot metadata because runtime appends selected chunks. |
+| `*.3DT` tile placements | JSON, optional CSV view | Canonical JSON with every 16-bit field preserved | Yes | Yes | Text is better than Blender for placements. It is object placement data: tile level, tile index, x/y/z, and a 16-bit shape word whose low byte is used at runtime. CSV can be a view, not the canonical source. |
+| `*.3DG` terrain grid | JSON data + PNG previews | Canonical JSON with all five grid buffers | Yes | Yes | PNG previews are only for visualization. Exact hierarchical grid data must be kept in JSON. |
+| `*.WLD` world/campaign | JSON, optional CSV tables | Canonical JSON preserving named binary tables, name table bytes, and record order | Yes | Yes | Best as structured text: world objects, flight units, terrain grid, name table, and proven mission/category tables. CSV helps spreadsheet editing, but JSON should be canonical. |
 | Palette data | GIMP `.gpl` or JASC `.pal` for editing | JSON with exact DAC tables, mode, and 6-bit/8-bit level metadata | Yes | No | Editor palette files are useful but not enough; JSON must preserve exact game palette/register metadata. |
 | Text and strings | `.po` + `.json` text bundles | In-binary text regions extracted from executable/overlay segments | Planned | No | No standalone text resource files were identified. Use string-id and source-offset maps to support translation and custom copy editing. |
 | Fonts | Unicode `BDF` + atlas `PNG` + metadata JSON | Extracted font tables in `src/fontdata.h` + metrics in `src/gfx_impl.c` | Yes | No | `export-fonts` emits one BDF, atlas, and sidecar per known font. BDF is the editable Unicode-capable bitmap font target; JSON preserves legacy CP437 source bytes, Unicode codepoints, atlas rects, advance widths, and raw bitmap rows. |
@@ -100,21 +100,20 @@ The modern stable formats for developer workflows are:
 - `glTF 2.0` (`.glb` by default, `.gltf` optional) for `3D3` model previews/editing.  
   Blender users should import/export via glTF (`.blend` is a downstream workspace,
   not the canonical interchange artifact).
-- JSON (and optional YAML) for table/world data (`.3DT`, `.3DG`, `.WLD`), with stable
+- JSON for table/world data (`.3DT`, `.3DG`, `.WLD`), with stable
   schemas and explicit byte-preservation sidecars.
 - `.po`/`.json` for translatable text bundles and locale work.
 - Unicode `BDF` + font atlas `PNG` + glyph-metrics `JSON` for font extensions and localization.
 - PCM `WAV` (`AIFF/FLAC` as needed) + sidecar JSON for game sounds.
 
-Blender interoperability is achieved via glTF import/export. There is no direct
-`.3D3` editor round-trip in this project. The stable authoritative interchange
-format for model customization is `.glb` (fallback: `.gltf`).
+The Blender add-on (`tools/f15se2_3d3_blender.py`) reads and writes `.3D3` directly, and is
+the way to get an edited model into the game. For other tools the interchange format is
+`.glb` (fallback: `.gltf`), which cannot be converted back.
 
 A practical modernization goal is: export each game format into one of the above
 stable formats plus a machine-readable metadata sidecar (`.json`) before any custom
 editor tooling is applied. For development workflows, the canonical artifact must be
-the modern self-contained export plus its sidecar; raw binary edits are not part of the supported
-customization path.
+the modern self-contained export plus its sidecar, not a hand-edited binary.
 
 For developer customization, the project treats `.glb` as the stable
 modern format for mesh/content workflows and `JSON` as the stable format for all
@@ -159,18 +158,16 @@ Translator guidance:
 Implement forward export support in this order:
 
 1. `PIC`/`SPR` to indexed PNG + JSON sidecar.
-2. `WLD`, `3DT`, and `3DG` to structured JSON/YAML sidecars.
+2. `WLD`, `3DT`, and `3DG` to structured JSON sidecars.
 3. `3D3`/`15FLT.3D3` to glTF export for viewing/editing in modern toolchains.
-   Backward conversion/import back to `.3D3` is intentionally unsupported.
+   The Blender add-on writes `.3D3`.
 4. Text extraction from executable/overlay data, then export to the formats
    above for localization workflows. Font and sound forward export now have
    initial CLI support.
 
-For editable text, prefer YAML when humans will hand-edit files and JSON when
-tools will generate or validate files. A robust converter can support both, but
-one canonical form should be chosen per format to avoid noisy diffs.
+Editable text is JSON.
 
-### Python Converter CLI
+### Converter CLI
 
 The local converter lives at `tools/f15assets/` and handles supported image,
 model, terrain, world, font, and sound export paths:
@@ -184,13 +181,14 @@ model, terrain, world, font, and sound export paths:
 Usage:
 
 ```text
-python -m tools.f15assets.cli [--pretty] decode <asset> <sidecar.json>
-python -m tools.f15assets.cli [--pretty] decode <input> <output.json> --png <out.png>
-python -m tools.f15assets.cli [--pretty] decode <input> <output.json> --yaml <output.yaml>
-python -m tools.f15assets.cli [--pretty] decode <input.3d3> <output.json> --gltf <out.gltf|out.glb>
-python -m tools.f15assets.cli [--pretty] convert-tree <asset_dir> <out_dir> [--recursive] [--models glb|gltf|none] [--yaml] [--no-png]
-python -m tools.f15assets.cli [--pretty] export-fonts <repo_root> <out_dir> [--no-bdf]
-python -m tools.f15assets.cli [--pretty] export-sounds <asset_dir> <out_dir> [--sample-rate 7850]
+f15assets [--pretty] decode <asset> <sidecar.json>
+f15assets [--pretty] decode <input> <output.json> --png <out.png>
+f15assets [--pretty] decode <input.3d3> <output.json> --gltf <out.gltf|out.glb>
+f15assets encode <edited.png> <output.pic|output.spr> [--sidecar <sidecar.json>]
+f15assets encode <edited.json> <output.wld|output.3dt|output.3dg>
+f15assets [--pretty] convert-tree <asset_dir> <out_dir> [--recursive] [--models glb|gltf|none] [--no-png] [--continue-on-error]
+f15assets [--pretty] export-fonts <out_dir> [--no-bdf]
+f15assets [--pretty] export-sounds <asset_dir> <out_dir> [--sample-rate 7850]
 ```
 
 Supported flags:
@@ -198,16 +196,18 @@ Supported flags:
 - `--format`: force a format if the extension is missing or ambiguous.
 - `--png`: extract indexed PNG for PIC/SPR only.
 - `--gltf`: export `*.3D3` to `.gltf` or `.glb` while writing the `3D3` JSON sidecar.
-- `--yaml`: optional YAML sidecar output for table formats (`3DT`, `3DG`, `WLD`) and other parser outputs.
-- `--pretty`: pretty-print JSON output. It is a global option and must appear
-  before the subcommand.
+- `--pretty`: pretty-print JSON output.
+- `encode` command:
+  - `--format`: force the output format if the extension is missing or ambiguous.
+  - `--sidecar`: palette and compression mode for an image. Without it they follow from the
+    colors, which is enough for the images of this game.
 - `convert-tree` command:
   - `--recursive`: recurse input directories.
   - `--models {glb,gltf,none}`: choose 3D model output; defaults to `glb` for self-contained outputs.
   - `--no-png`: skip image exports for PIC/SPR.
-  - `--yaml`: emit YAML sidecars for all supported parsable formats.
+  - `--continue-on-error`: report files that fail and convert the rest.
 - `export-fonts` command:
-  - Reads `src/fontdata.h` and `src/gfx_impl.c`.
+  - Uses the font tables of the port (`src/fontdata.h`), which are built into the tool.
   - Emits `font_<id>.bdf`, `font_<id>.png`, and `font_<id>.json`.
   - Current known font ids are `0`, `1`, `3`, `4`, and `5`.
   - JSON uses Unicode codepoints while preserving original CP437 source bytes
@@ -229,15 +229,11 @@ Supported flags:
   - Uses unsigned 8-bit mono PCM at a PIT-derived `7850` Hz by default; override
     with `--sample-rate` if a different recovered driver rate is confirmed.
 
-Current objective is forward conversion from game assets to modern editable
-formats only. Rebuild/import pathways are intentionally unsupported to keep the
-output pipeline stable and script-friendly.
-
 A required modern compatibility baseline is therefore:
 
 - `.glb` (fallback `.gltf`) for 3D geometry (Blender-first workflows), and it should remain self-contained.
 - Indexed `.png` for image assets.
-- JSON or YAML text for structural tables and world data, with strict,
+- JSON text for structural tables and world data, with strict,
   versioned sidecar metadata.
 
 PIC/SPR sidecars are lossless for decoded pixel payloads at export time.
@@ -256,14 +252,14 @@ PIC/SPR sidecars are lossless for decoded pixel payloads at export time.
 For exports where palette data is unavailable (historically the common case for
 `.PIC`/`.SPR`), the converter now applies a fallback `16`-color VGA palette for
 `index_bit_depth: 4` assets to avoid near-black renders. `index_bit_depth: 8`
-assets still use a grayscale fallback.
+assets get the palette of daytime flight.
 - `compressed_payload_base64`: full original compressed payload, preserved for replayable export
 - `pixels_base64`: full decoded pixel stream (row-major)
 - `lzw_payload_size`: original compressed payload size in bytes
 
-Forward-conversion tests are implemented in `tools/f15assets/tests/test_smoke.py` and
-`tools/f15assets/tests/test_full_assets.py` (the latter is skipped when
-`/home/xor/games/f15` is missing).  
+The tests are `tests/asset_tools_behavior_tests.cpp` and `tests/asset_tools_game_files_tests.cpp`.
+The latter needs the original game files, from `F15SE2_DIR` or else `build/`, and is skipped without
+them.
 
 Current text/font/sound extraction state:
 
@@ -278,42 +274,11 @@ Current text/font/sound extraction state:
 
 ### Implementation Language
 
-Use Python as the primary converter language.
-
-Reasons:
-
-- Blender scripting is Python, so `.3D3` to Blender import/export can share code
-  with the command-line converter.
-- PNG, indexed palettes, YAML, JSON, CSV, and binary struct handling are all
-  well-supported.
-- Reverse-engineering work benefits from quick scripts, readable parsers, and
-  fast iteration more than from maximum runtime speed.
-- Kaitai Struct can generate Python parsers for the container formats.
-- The asset files are small enough that Python performance is not a problem.
-
-Recommended layout:
-
-```text
-tools/f15assets/
-    README.md
-    map_editor.html
-    cli.py              # command-line entry point
-    f15assets/
-        pic.py          # PIC/SPR LZW/RLE decode
-        fonts.py        # extracted font tables to BDF/PNG/JSON
-        sounds.py       # F15DGTL.BIN WAV/cue export and driver sidecars
-        model3d.py      # .3D3 container and display-list parser
-        terrain.py      # .3DT and .3DG
-        world.py        # .WLD
-        io.py           # binary/base64 helpers
-    tests/
-        test_smoke.py
-        test_full_assets.py
-```
-
-Do not start with a mixed-language converter. Add Rust or C++ later only if a
-specific hot path or library boundary needs it. If that happens, keep the file
-format tests and reference parser in Python so reverse-engineering remains easy.
+The converter is C++ and is built along with the game, so it needs nothing that the game does not
+need, ships in the release packages, and uses the palette and font tables of the port itself. The
+Blender add-on has to be Python, and has its own copy of the `.3D3` code because it must be a single
+file. Keep the two in step when the understanding of that format changes. The source files are listed
+in `tools/f15assets/README.md`.
 
 ## PIC and SPR Images
 
@@ -350,6 +315,16 @@ The format is a stateful LZW stream followed by an RLE stage:
 8. Output byte `0x90` is an RLE escape.
    - `0x90 0x00` emits a literal `0x90`.
    - `0x90 count` repeats the previous output byte `count - 1` more times.
+
+The original compressor can be reproduced exactly (`LzwEncoder` in `pic.cpp`):
+
+- Runs of 4 or more equal bytes, up to 255, become `value 0x90 count`. A run of `0x90`
+  bytes starts with the escaped `0x90 0x00`.
+- The decoder adds a dictionary entry for every code it reads, also for the first one after
+  the start or a reset, when there is no valid previous code. Entry 256 is therefore junk:
+  the writer has to count it but never use it.
+- At the reset, the entry that was about to be added is dropped.
+- Every original file has a max width of 11.
 
 Decoded output modes:
 
@@ -461,9 +436,8 @@ Important facts for a Blender converter:
 
 A Blender exporter should emulate the display-list parser and collect vertices,
 edges, and filled faces before worrying about exact screen-space rasterization.
-A backward conversion/importer to `.3D3` is intentionally unsupported.
-It would need to rebuild game-compatible display lists, LODs, color commands, and
-optional shared-vertex pools.
+The Blender add-on (`tools/f15se2_3d3_blender.py`) writes `.3D3`; glTF cannot be converted back.
+An edited shape loses its LOD chain and face normals.
 
 ## Terrain Tile Placements (`.3DT`)
 
@@ -501,7 +475,7 @@ struct TileSceneObject {
 
 The file stores the final field as a 16-bit value. `load3DT()` and
 `parseTerrain()` read that word, then store only the low byte in the runtime
-tile object. A future round-trip converter should preserve the original 16-bit
+tile object. `build_3dt()` preserves the original 16-bit
 `shape_word` in text output even if the current game renderer only uses the low
 8 bits.
 
@@ -639,11 +613,11 @@ Proven table meanings from source:
 
 `exportWorldToComm()` is not a plain `.WLD` writer. It writes most loaded world
 state into `commData->worldBuf`, but omits `mission_object_type_table` and appends
-mission/runtime fields. A future `.WLD` round-trip converter should preserve the
-original load order above, including the named binary tables.
+mission/runtime fields. `buildWld()` in `tools/f15assets` writes the file, in the load order
+above.
 
 For editor-facing exports, keep `name_table` bytes as parsed and include any
-suffix bytes beyond the game payload as `trailing_bytes` in the JSON/YAML
+suffix bytes beyond the game payload as `trailing_bytes` in the JSON
 representation so variant or unknown tails are not discarded.
 
 ## Manual and Map Facts Useful for RE
@@ -678,8 +652,7 @@ Recommended approach:
 2. Use Kaitai `instances` for model chunks selected by offset tables.
 3. Keep PIC decompression and 3D display-list interpretation in normal code,
    called after Kaitai parses the container.
-4. For future two-way converters, do not depend only on generated Kaitai writers.
-   Preserve unknown bytes and use purpose-built encoders for PIC and display
+4. For writing, do not depend only on generated Kaitai writers. Preserve unknown bytes and use purpose-built encoders for PIC and display
    lists.
 
 ## Converter Roadmap
@@ -698,7 +671,6 @@ For Blender:
    LOD records, and animated transform markers.
 3. Parse `.3DT` placements to instantiate theater shapes.
 4. Use `.3DG` and `.WLD` to place terrain/world objects at theater scale.
-5. Keep export forward-only: game assets are exported to stable modern formats.
 
 For world/campaign editing:
 
@@ -706,7 +678,8 @@ For world/campaign editing:
 2. Preserve the named binary tables and the name-table payload.
 3. Expose `WorldObject`, `FlightUnit`, `terrainGrid`, and mission object type table as
    editable structured data.
-4. Keep `.WLD` workflows forward-only; no rebuild/writer path is planned.
+4. Refuse edits that the game would not load or could not make a mission from
+   (`checks.cpp`).
 5. Keep parsed `name_table` bytes as they were read (including legacy short
    tables), and append `trailing_bytes` only from bytes after the parsed name
    table.

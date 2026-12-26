@@ -7,7 +7,7 @@ no Pillow, no repo packages) and needs no configuration.
 
 The .3D3 container/display-list decode and encode are vendored below so the
 add-on can be copied out of the repository and used on its own. The reference
-implementation lives in the f15se2-ex repo (tools/f15assets/f15assets/model3d.py);
+implementation lives in the f15se2-ex repo (tools/f15assets/model3d.cpp);
 keep the two in rough sync if the format understanding changes.
 
 Import creates one Blender object per .3D3 shape:

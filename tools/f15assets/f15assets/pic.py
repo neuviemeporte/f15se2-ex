@@ -8,8 +8,14 @@ from .io import to_base64, from_base64
 
 PIC_WIDTH = 320
 PIC_HEIGHT = 200
+PIC_MAX_LZW_WIDTH = 11  # in every original file
 TITLE640_WIDTH = 640
 TITLE640_HEIGHT = 350
+
+_LZW_MAX_CODES = 2048
+_RLE_MARKER = 0x90
+_RLE_MIN_RUN = 4
+_RLE_MAX_RUN = 255
 
 # Demo-only images use a different loader path. They may appear as PIC files by
 # extension, but are either M0 wrapped or need byte-indexed decode rather than
@@ -155,55 +161,57 @@ class _LZWDecoder:
 
 
 class _LZWEncoder:
+    """Compresses in the same way as the original files, down to the last byte."""
+
     def __init__(self, max_width: int):
-        self._max_width = max(1, max_width)
-        self._code_width = 9
-        self._max_code_at_width = 0x1FF
-        self._next_code = 256
-        self._reset_dictionary()
+        self._max_width = max_width
         self._bit_buffer = 0
         self._bit_count = 0
-        self._packed: List[int] = []
+        self._packed = bytearray()
+        self._strings: Dict[tuple[int, int], int] = {}
+        self._reset_dictionary()
 
     def _reset_dictionary(self) -> None:
+        self._strings.clear()
         self._next_code = 256
         self._code_width = 9
-        self._max_code_at_width = 0x1FF
 
-    def _emit(self, code: int) -> None:
-        mask = (1 << self._code_width) - 1
-        self._bit_buffer |= (code & mask) << self._bit_count
+    def _emit(self, code: int) -> bool:
+        """Write a code. Returns whether the string after it can get _next_code."""
+        self._bit_buffer |= code << self._bit_count
         self._bit_count += self._code_width
         while self._bit_count >= 8:
             self._packed.append(self._bit_buffer & 0xFF)
             self._bit_buffer >>= 8
             self._bit_count -= 8
 
-    def finalize(self) -> bytes:
-        if self._bit_count:
-            self._packed.append(self._bit_buffer & 0xFF)
-            self._bit_buffer = 0
-            self._bit_count = 0
-        return bytes(self._packed)
+        # Count along with the decoder. It adds an entry for every code it reads,
+        # also for the first one after the start or a reset. That makes entry 256
+        # junk, so it is counted here but never used.
+        if self._next_code < _LZW_MAX_CODES:
+            self._next_code += 1
+        if self._next_code >= 1 << self._code_width:
+            self._code_width += 1
+            if self._code_width > self._max_width:
+                self._reset_dictionary()
+                return False
+        return self._next_code < _LZW_MAX_CODES
 
     def encode(self, payload: bytes) -> bytes:
-        if not payload:
-            return self.finalize()
-
-        for ch in payload:
-            # Emit raw byte literals to keep encoder behavior stable with the
-            # legacy decoder. This guarantees semantic round-trip even if
-            # compression ratio is not optimal.
-            self._emit(ch)
-            if self._next_code < 2048:
-                self._next_code += 1
-
-            if self._next_code > self._max_code_at_width:
-                self._code_width += 1
-                self._max_code_at_width = (1 << self._code_width) - 1
-                if self._code_width > self._max_width:
-                    self._reset_dictionary()
-        return self.finalize()
+        if payload:
+            code = payload[0]
+            for ch in payload[1:]:
+                longer = self._strings.get((code, ch))
+                if longer is not None:
+                    code = longer
+                    continue
+                if self._emit(code):
+                    self._strings[(code, ch)] = self._next_code
+                code = ch
+            self._emit(code)
+        if self._bit_count:
+            self._packed.append(self._bit_buffer)
+        return bytes(self._packed)
 
 
 def decode_pic_asset(
@@ -404,71 +412,53 @@ def encode_pic_asset(record: Dict[str, Any], *, source_pixels: Optional[bytes] =
     if source_pixels is None and preserved_payload:
         return from_base64(str(preserved_payload))
 
+    if "container" in record or "title640_layout" in record:
+        raise ValueError("cannot write the TITLE640.PIC and demo (1.PIC-4.PIC) image layouts")
+
     width = int(record.get("decoded_width", PIC_WIDTH))
     height = int(record.get("decoded_height", PIC_HEIGHT))
     if width != PIC_WIDTH or height != PIC_HEIGHT:
         raise ValueError("PIC converter currently supports only 320x200 output")
 
     mode = record.get("bitstream_mode", "byte")
-    max_width = int(record.get("max_lzw_width", 12))
-    if max_width <= 0:
-        max_width = 12
+    max_width = int(record.get("max_lzw_width", PIC_MAX_LZW_WIDTH))
+    if not 9 <= max_width <= 12:
+        raise ValueError(f"max_lzw_width must be 9 to 12, not {max_width}")
 
     if source_pixels is None:
         pixel_data = from_base64(record.get("pixels_base64", ""))
     else:
         pixel_data = source_pixels
 
-    if len(pixel_data) < PIC_WIDTH * PIC_HEIGHT:
-        pixel_data = pixel_data + b"\x00" * (PIC_WIDTH * PIC_HEIGHT - len(pixel_data))
-    elif len(pixel_data) > PIC_WIDTH * PIC_HEIGHT:
+    if len(pixel_data) != PIC_WIDTH * PIC_HEIGHT:
         raise ValueError("PIC pixel payload has unexpected size")
 
     if mode == "nibble":
         if any((value & 0xF0) != 0 for value in pixel_data):
             raise ValueError("nibble-mode pixels must be 4-bit values (0x00..0x0F)")
         pixel_data = _pack_nibbles(pixel_data)
-    elif mode != "byte":
+        mode_byte = max_width
+    elif mode == "byte":
+        mode_byte = 256 - max_width
+    else:
         raise ValueError(f"unsupported bitstream_mode: {mode}")
 
-    rle_input = _rle_encode(pixel_data)
-    encoder = _LZWEncoder(max_width)
-    packed = encoder.encode(rle_input)
-
-    if mode == "nibble":
-        mode_byte = max_width & 0x7F
-    else:
-        mode_byte = (256 - (max_width & 0x7F)) & 0xFF
-
-    first_data = packed[0] if packed else 0
-    return bytes([mode_byte, first_data]) + packed[1:]
+    return bytes([mode_byte]) + _LZWEncoder(max_width).encode(_rle_encode(pixel_data))
 
 
 def _rle_encode(payload: bytes) -> bytes:
-    if not payload:
-        return b""
-
     out = bytearray()
     i = 0
-    n = len(payload)
-
-    while i < n:
-        current = payload[i]
+    while i < len(payload):
+        value = payload[i]
         run = 1
-        while i + run < n and payload[i + run] == current and run < 255:
+        while run < _RLE_MAX_RUN and i + run < len(payload) and payload[i + run] == value:
             run += 1
-
-        if current == 0x90:
-            out.extend((0x90, 0x00))
-            remaining = run - 1
+        literal = bytes([_RLE_MARKER, 0]) if value == _RLE_MARKER else bytes([value])
+        if run >= _RLE_MIN_RUN:
+            out += literal + bytes([_RLE_MARKER, run])
         else:
-            out.append(current)
-            remaining = run - 1
-
-        while remaining > 0:
-            count = min(255, remaining + 1)
-            out.extend((0x90, count))
-            remaining -= count - 1
+            out += literal * run
         i += run
     return bytes(out)
 
@@ -675,16 +665,67 @@ def to_png_data(
     return image
 
 
-def png_to_pixels(path: str) -> bytes:
+def _wrong_color(pixels: bytes, colors: List[int], palette: List[int]) -> Optional[int]:
+    """The first palette index the image uses that is not the game's color."""
+    for index in sorted(set(pixels)):
+        color = colors[index * 3 : index * 3 + 3]
+        if len(color) < 3 or color != palette[index * 3 : index * 3 + 3]:
+            return index
+    return None
+
+
+def png_to_pic_record(path: str, sidecar: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Read a PNG as a record for encode_pic_asset().
+
+    The game has its own palette and only gets the palette indexes, so the PNG must
+    have the same colors at the same indexes. The sidecar of the decoded original
+    gives the palette and compression mode; without it they follow from the colors.
+    """
     try:
         from PIL import Image
     except Exception as exc:
         raise RuntimeError("Pillow is required for PNG conversion") from exc
 
-    image = Image.open(path)
-    if image.mode != "P":
-        image = image.convert("P")
-    width, height = image.size
-    if width != PIC_WIDTH or height != PIC_HEIGHT:
-        raise ValueError("Expected 320x200 indexed PNG")
-    return bytes(image.tobytes())
+    with Image.open(path) as image:
+        if image.size != (PIC_WIDTH, PIC_HEIGHT):
+            raise ValueError(
+                f"{path} is {image.width}x{image.height}, but must be {PIC_WIDTH}x{PIC_HEIGHT}"
+            )
+        if image.mode != "P":
+            raise ValueError(f"{path} must be an indexed (palette) PNG, not {image.mode}")
+        pixels = image.tobytes()
+        colors = list(image.getpalette("RGB") or [])
+
+    max_width = PIC_MAX_LZW_WIDTH
+    if sidecar is not None:
+        if sidecar.get("format") != "PIC":
+            raise ValueError("the sidecar is not from a PIC/SPR image")
+        if "container" in sidecar or "title640_layout" in sidecar:
+            raise ValueError("cannot write the TITLE640.PIC and demo (1.PIC-4.PIC) image layouts")
+        mode = sidecar["bitstream_mode"]
+        max_width = int(sidecar["max_lzw_width"])
+        stored = sidecar.get("palette_rgb8_base64")
+        palette = list(from_base64(stored)) if stored else _default_palette(4 if mode == "nibble" else 8)
+    else:
+        mode = "nibble"
+        palette = _default_palette(4)
+        if _wrong_color(pixels, colors, palette) is not None:
+            mode = "byte"
+            palette = _default_palette(8)
+
+    wrong = _wrong_color(pixels, colors, palette)
+    if wrong is not None:
+        raise ValueError(
+            f"{path} does not have the game's palette: color {wrong} is "
+            f"{tuple(colors[wrong * 3 : wrong * 3 + 3])}, but must be "
+            f"{tuple(palette[wrong * 3 : wrong * 3 + 3])}"
+        )
+
+    return {
+        "format": "PIC",
+        "decoded_width": PIC_WIDTH,
+        "decoded_height": PIC_HEIGHT,
+        "bitstream_mode": mode,
+        "max_lzw_width": max_width,
+        "pixels_base64": to_base64(pixels),
+    }

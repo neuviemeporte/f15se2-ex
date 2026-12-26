@@ -796,14 +796,14 @@ class SmokeConvertersTest(unittest.TestCase):
             self.assertTrue((output_root / "SCENERY.3D3.yaml").exists())
             self.assertTrue((output_root / "SCENERY.3D3.glb").exists())
 
-            self.assertTrue((output_root / "nested" / "TACTICS.json").exists())
-            self.assertTrue((output_root / "nested" / "TACTICS.yaml").exists())
+            self.assertTrue((output_root / "nested" / "TACTICS.3DT.json").exists())
+            self.assertTrue((output_root / "nested" / "TACTICS.3DT.yaml").exists())
 
-            self.assertTrue((output_root / "nested" / "LANDS.json").exists())
-            self.assertTrue((output_root / "nested" / "LANDS.yaml").exists())
+            self.assertTrue((output_root / "nested" / "LANDS.3DG.json").exists())
+            self.assertTrue((output_root / "nested" / "LANDS.3DG.yaml").exists())
 
-            self.assertTrue((output_root / "WORLD.json").exists())
-            self.assertTrue((output_root / "WORLD.yaml").exists())
+            self.assertTrue((output_root / "WORLD.WLD.json").exists())
+            self.assertTrue((output_root / "WORLD.WLD.yaml").exists())
 
 
 if __name__ == "__main__":
