@@ -1,4 +1,4 @@
-/* egtarget.c — target lock + HUD overlay (reads g_playerViewAlt as uint16). */
+/* egtarget.c — target lock + HUD overlay. */
 #include "eg3dmap.h"
 #include "eg3dview.h"
 #include "egcode.h"

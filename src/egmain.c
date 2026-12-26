@@ -29,94 +29,22 @@ void runGameSession();
  * process, so leaving these values intact can make a new ground start look like
  * the final frame of the previous mission's landing sequence. */
 void resetMissionRuntimeState(void) {
-    g_initPhase = 0;
-    g_missionEndedFlag[0] = g_missionEndedFlag[1] = 0;
-    g_eventLogCount = 0;
-    g_ejectState = 0;
-    g_ejectPending = 0;
-    g_slowMotionMode = 1;
-    g_playerPlaneFlags = 0;
-    g_autopilotEngaged = 0;
-    g_autopilotAltitude = 0;
-    g_inLandingCorridor = 1;
-    g_landingDoneFlag = 1;
-    g_landingTimer = 0;
-    g_autoLandingActive = 0;
-    g_resupplyCount = 1;
-    g_hudMsgTimer = 0;
-    g_dirMsgTimer = 0;
-    tempString[0] = '\0';
-    g_viewMode = VIEW_COCKPIT;
-    g_directorMode = 0;
-    g_directorEventDeadline = -1;
+    g_mission = {};
+    g_player = {};
+    g_landing = {};
+    g_worldEffects = {};
+    g_threats = {};
+    g_targeting = {};
+    g_camera = {};
+    g_cockpit = {};
+
+    /* Mission-dependent entries of otherwise static tables: indicator colors, and
+     * the viewport height for the cockpit view. */
     g_tacmapIndicators[7] = 3;
     g_tacmapIndicators[12] = 3;
     g_tacmapIndicators[17] = 3;
     g_tacmapIndicators[22] = 3;
-
-    /* Leftovers in the world: missiles, tracers, decoys, smoke, wreck, buildings. */
-    memset(g_projectiles, 0, sizeof(g_projectiles));
-    memset(bulletTracks, 0, sizeof(bulletTracks));
-    memset(mapEvents, 0, sizeof(mapEvents));
-    memset(g_particles, 0, sizeof(g_particles));
-    memset(g_dynTileEntries, 0, sizeof(g_dynTileEntries));
-    g_tileEntryCount = 0;
-    g_render3DTiles = 1;
-    g_smokeParticleSlot = 0;
-    g_hitEffectTimer = 0;
-    g_wreckX = g_wreckY = g_wreckAlt = g_wreckFallVel = 0;
-    g_lastMissileSlot = 0;
-    g_savedSamTtl = 0;
-    g_loftTargetIdx = 0;
-
-    /* Threats. g_lastSpawnTick is compared against g_missionTick. */
-    g_missionTick = 0;
-    g_lastSpawnTick = 0;
-    g_activeThreatCount = g_enemyAircraftCount = 0;
-    g_enemyAlertFlag = 0;
-    g_threatDisplayTtl = 0;
-    g_threatToneLevel = 0;
-    g_threatLabelTarget = 0;
-    g_threatRadarFlag = 0;
-    g_scopeArcRange = g_scopeArcStart = g_scopeArcEnd = 0;
-    g_scopeArcColor = 0;
-
-    /* Player aircraft. The first sim step reads speed, ground height and the
-     * collision flag before it computes them. */
-    g_ourHead = g_ourPitch = g_ourRoll = 0;
-    g_altitude = 0;
-    g_playerViewAlt = 0;
-    g_groundAltitude = 0;
-    g_knots = 0;
-    g_savedPosVisible = 0;
-    g_gearDownArmed = 1;
-    g_gunFiredFlag = 0;
-    g_autoCrashDive = 0;
-    g_deckLandingAngle = 0;
-    g_damageTakenFlag = 0;
-    g_destroyedCueDeadline = 0;
-    g_joyCalibTimer = 0;
-    g_frameRateAccum = 0;
-
-    /* Target locks and seeker. */
-    g_airTargetLock = g_groundTargetLock = -1;
-    g_aamLockActive = 0;
-    g_aamLockCooldown = 0;
-    g_aamSeekerX = g_aamSeekerY = 0;
-    g_lockedTargetKilled = 0;
-    g_targetVisibleNow = g_prevKillMarker = 0;
-
-    /* Views and cockpit. drawCockpit() picks the palette from g_nightMode, and
-     * the viewport height has to match g_hudVisible and g_lastViewKey. */
-    g_nightMode = 0;
-    g_hudVisible = 1;
-    g_lastViewKey = VIEW_COCKPIT;
     g_pageFront[8] = 0x60;
-    g_externalCamDist = 4;
-    g_viewTargetObj = 0;
-    memset(g_viewSnapshotRing, 0, sizeof(g_viewSnapshotRing));
-    g_activePanelMode = 0;
-    g_weaponMarkerSel = 0;
 }
 
 int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */

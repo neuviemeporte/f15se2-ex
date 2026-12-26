@@ -29,6 +29,17 @@ extern char aNc_xxx[];
 extern char aCe_xxx[];
 extern char aJp_xxx[];
 extern char aNa_xxx[];
+
+/* Per-mission state; see egmission.h. */
+struct MissionState g_mission;
+struct PlayerState g_player;
+struct LandingState g_landing;
+struct WorldEffectState g_worldEffects;
+struct ThreatState g_threats;
+struct TargetingState g_targeting;
+struct CameraState g_camera;
+struct CockpitState g_cockpit;
+
 uint8 g_dacSupported = 0;
 
 int16 f15DgtlResult = 0;
@@ -62,12 +73,9 @@ int16 g_decoyCount[3] = {0, 12, 18};
 int16 missileSpecIndex = 0;
 
 int16 g_gunAmmo = 650;
-int16 g_autopilotAltitude = 0;
 int16 g_difficulty = 1;
 int16 g_difficultyTier = 1;
-int16 g_nightMode = 0;
 int16 g_inputDisabled = 0;
-int16 g_hudVisible = 1;
 int16 g_frameRateScaling = 4;
 
 /* g_targetCompatTable: weapon/target compatibility matrix, 20 weapons x 13 target
@@ -337,10 +345,6 @@ extern const int8 g_targetCompatTable[260] = {
     0,
 };
 
-/* g_particles: 8-entry ring of short-lived world effect markers (smoke trails,
- * weapon-hit sparks, flight markers); see struct Particle (8-byte record). */
-struct Particle g_particles[8];
-
 /* sams[39]: threat/weapon spec table — name, lockRange (radar/detect range),
  * maxSpeed (projectile speed term), weaponClass (WCLASS_*), turnRate, modelId
  * (category). Indexed by threat/weapon id. */
@@ -411,10 +415,8 @@ struct AircraftType aircraftTypes[19] = {
     {"F-5", " Tiger", 500, 250, 3, 22, 22, 2, 0},
     {"767", " Boeing", 400, 1000, 1, -1, 18, 2, 0},
 };
-int16 g_smokeParticleSlot = 0;
 
-/* g_maneuverTable[3][8][8]: terrain/threat lookup, read as [a][r][t].
- * g_targetVisibleNow: scalar flag (compared against 0/1). */
+/* g_maneuverTable[3][8][8]: terrain/threat lookup, read as [a][r][t]. */
 extern const int16 g_maneuverTable[3][8][8] = {
     {
         {3, 3, 2, 1, 0, -1, -2, -1},
@@ -447,9 +449,6 @@ extern const int16 g_maneuverTable[3][8][8] = {
         {2, 1, -1, -1, -2, -2, -3, -1},
     },
 };
-/* g_projectiles: in-flight projectile/missile table (player rounds + threat
- * shots), 12 entries. g_viewSnapshotRing: 16-entry camera/view replay snapshot ring. */
-struct Projectile g_projectiles[12];
 /* Per-projectile fine (worldX-scale, i.e. mapX<<5) interpolated position, filled
  * each render frame by objApplyInterp. The sim only carries the coarse uint16
  * mapX/mapY (1 unit = 32 fine); drawing/tracking a missile from mapX<<5 makes it
@@ -461,33 +460,15 @@ int32 g_projInterpY[12];
 int16 g_threatScopeRange = 4;
 int16 g_trackedEnemyIdx = -1;
 int16 frameTick = 0;
-int16 g_autopilotEngaged = 0;
-int16 g_gearDownArmed = 1;
-int16 g_destroyedCueDeadline = 0;
 
 int16 g_threatActiveTimer = 0;
-int16 g_airTargetLock = -1;
-int16 g_groundTargetLock = -1;
 int16 g_smokeSourceIdx = -1;
 int16 g_scopeSweepTimer = 1;
-int16 g_threatToneLevel = 0;
 int16 g_padlockAircraft = -1;
-int16 g_externalCamDist = 4;
 int16 g_prevThreatIndex = -1;
-int16 g_inLandingCorridor = 1;
-int16 g_render3DTiles = 1;
-int16 g_landingDoneFlag = 1;
-uint16 g_frameRateAccum = 0;
-int16 g_slowMotionMode = 1;
-int16 g_directorEventDeadline = -1;
-int g_directorMode = 0;
-int16 g_resupplyCount = 1;
-int16 g_autoLandingActive = 0;
-int16 g_landingTimer = 0;
 
 /* g_weaponMarkerBoxX: 3 weapon-indicator box X-coordinates, read as g_weaponMarkerBoxX[weaponIdx]. */
 extern const int16 g_weaponMarkerBoxX[3] = {76, 40, 115};
-int16 g_weaponMarkerSel = 0;
 
 /* Three more 11-word page/viewport descriptors (sub-window regions) reached
    through the g_viewParams/567/568 near-pointers; same field layout as the g_pageFront
@@ -1630,9 +1611,6 @@ uint8 g_tapeColumn = 0;
 uint8 g_tapeChar = 0;
 int16 g_tapeCursorX = 0;
 
-/* mapEvents: 4 tactical-map marker slots (flare/chaff/lock markers). A slot is
-   free when ttl == 0; entries are aged down by tickMessageTimers. */
-struct MapEvent mapEvents[4];
 uint8 g_joyRawX = 0; /* keyboard virtual-stick raw pitch axis (int9Handler) */
 uint8 g_joyRawY = 0; /* keyboard virtual-stick raw roll axis (int9Handler) */
 /* g_rollGeeTable: g-load lookup indexed by (abs(roll) >> 8) & 0x7f. Lowest near
@@ -1659,33 +1637,14 @@ int16 g_yawMatrix[9] = {0, 0, 0, 0, 0x7FFF, 0, 0, 0, 0};
 int16 g_pitchMatrix[9] = {0x7FFF, 0, 0, 0, 0, 0, 0, 0, 0};
 int16 g_rollMatrix[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0x7FFF};
 
-/* bulletTracks: 3D projectile table (player rounds + threat shots), HUD-projected. */
-struct BulletTrack bulletTracks[20];
-
 /* 3x3 rotation matrix scratch buffers (9 words): written by
  * multiplyMatrix3x3Far/buildRotationMatrixFar, read as [axis]/[3+axis]/[6+axis]. */
 int16 g_matrixScratch[9];
-/* 16-bit word-degree angles: arithmetic must wrap at 16 bits (e.g. 0x10000 - roll,
-   -head). Keep these int16 so assignments wrap on store as the DOS build did.
-   g_ourPitch matters too: valueToAngle() returns 0xc000 (=-90deg) when vertical;
-   as int that reads +49152 and breaks abs()/signed compares (eject, high-gee). */
-int16 g_ourPitch = 0;
-int16 g_ourRoll = 0;
-/* player orientation/altitude view state, shared with the HUD projection. */
-int16 g_ourHead = 0;
-
-/* g_playerViewAlt: g_altitude compressed: 1:1 up to 0x2000, half scale up
-   to 0x4000, quarter scale above. */
-int16 g_playerViewAlt;
-
-/* g_altitude: the player's true altitude, clamped to g_groundAltitude..60000. */
-unsigned int g_altitude = 0;
 int16 g_rotationCounter = 0;
 char g_rollWasNonzero = 0;
 /* g_orientationDirty: orientation-dirty flag. Set when heading/pitch/roll change so the
    next frame rebuilds the rotation matrix; cleared by rebuildOrientation(). */
 char g_orientationDirty = 0;
-int16 g_joyCalibTimer = 0;
 
 /* blitSprite() sprite descriptor. */
 struct SpriteParams blitSpriteParams = {
@@ -1711,10 +1670,8 @@ int16 g_hudBottomY = 108;
 extern const int16 g_rearViewShape[21] = {
     7, 0x53, 0x15, 0x49, 0x5E, 0x53, 0x5E, 0x53, 0x15, -1,
     8, 0xF1, 0x15, 0xFB, 0x5E, 0xF1, 0x5E, 0xF1, 0x15, -1, -1};
-ViewMode g_lastViewKey = VIEW_COCKPIT;
-int16 g_lastSpawnTick = 0;
 
-/* g_setThrust: player thrust setting. g_joyCalibTimer: a frame timer. */
+/* g_setThrust: player thrust setting. */
 int16 g_setThrust = 0;
 
 /* ammoNumX[3]: screen x-coordinate of the ammo-count readout for each
@@ -1798,13 +1755,10 @@ struct SpriteParams gaugeSpriteParams = {
     {0x01, 0x01, 0x00} /* pad19 */
 };
 
-/* g_radarScopeRange: radar range. g_mapCenterX/590: standalone int16 scalars.
- * g_hudMsgTimer/g_dirMsgTimer: tacmap blink/dwell countdown timers. */
+/* g_radarScopeRange: radar range. g_mapCenterX/590: standalone int16 scalars. */
 int16 g_radarScopeRange = 1;
 int16 g_mapCenterX = 0;
 int16 g_mapCenterY = 0;
-int16 g_hudMsgTimer = 0;
-int16 g_dirMsgTimer = 0;
 int16 g_unusedHudFlag = 0;
 uint8 g_extraScaleShift = 0;
 
@@ -1818,8 +1772,7 @@ int16 g_fireCooldown = 0;
  * The key handler reuses slots [0]/[1]/[2] as scratch state (egkeys.c). */
 int16 g_axisInputAccum[4] = {0, 0, 0, 0};
 
-/* g_eventLogCount, g_objLocalX..672: standalone int16 flags. */
-int16 g_eventLogCount = 0;
+/* g_objLocalX..672: standalone int16 flags. */
 int16 g_objLocalX = 0;
 int16 g_objLocalY = 0;
 int16 g_objLocalZ = 0;
@@ -1831,14 +1784,12 @@ int16 g_mapOriginY = 0;
 int16 g_modelEvenOddBit = 0;
 int16 g_mapLodIndex = 0;
 int16 g_threatSpec = 0;
-int16 g_activeThreatCount = 0;
 int16 g_acqRange = 0;
 int16 g_acqAimY = 0;
 int16 g_lockToneFlag = 0;
 int16 g_targetRange = 0;
 int16 g_offscreenProjX = 0;
 int16 g_targetBearing = 0;
-int16 g_prevKillMarker = 0;
 int16 g_aamLeadDist = 0;
 int16 g_axisInput1 = 0;
 
@@ -1857,7 +1808,6 @@ int16 g_rngSeed = 0;
 /* g_unusedFrameVal: frame-init scalar seeded in initFrameRandom from the target-slot
    counts ((p & 0xF) << 8); written but never read (dead). */
 int16 g_unusedFrameVal;
-int g_scopeArcColor;
 /* strBuf: scratch buffer for building status/event message strings (assembled
    with strcpy/strcat/itoa, then drawn or queued). 24 labelled bytes plus the
    slack run up to g_sphereTiltZ give it 78 bytes of capacity. */
@@ -1872,26 +1822,17 @@ int16 g_extViewPitch;
    drawn by the HUD string-blit. */
 char g_geeStringBuf[12];
 int g_detailLevel;
-int16 g_autoCrashDive;
-int16 g_missionTick;
-int16 g_gunFiredFlag;
-int16 g_damageTakenFlag;
 int16 g_threatRefHead;
 int16 g_friendlyBaseDistance;
 
 /* gameData: far pointer to the shared Game struct, set at startup. */
 int16 g_finalThreatScore;
-int16 g_tileEntryCount;
 int16 g_threatSiteCount;
 int16 g_attackRangeX;
 uint8 buf4_3dg[0x200];
 uint8 buf_3dt[4000];
-int16 g_playerPlaneFlags;
 int16 g_attackRangeY;
 uint8 buf3_3dg[0x200];
-int16 g_targetVisibleNow;
-int16 g_lockedTargetKilled;
-int g_hitEffectTimer;
 uint8 buf2_3dg[0x200];
 /* g_nearestTileObj: nearest-tile-object pointer; result of findNearestTileObject(),
    pointing at the nearestTile scratch record below. */
@@ -1899,19 +1840,13 @@ struct TileObject *g_nearestTileObj;
 
 /* buf1_3dg: 16x16 grid, indexed col+(row<<4) (0..255). */
 uint8 buf1_3dg[0x100];
-char g_savedPosVisible;
-int16 g_threatDisplayTtl;
 int16 g_stallSpeed;
 
 /* g_topLodGrid: 8x8 theater terrain grid, read as [col+(row<<3)] (0..63);
  * [66] = 64 grid bytes + 2 pad. */
 uint8 g_topLodGrid[66];
-int16 g_lastMissileSlot;
 int g_velocity;
-int16 g_enemyAircraftCount;
 int16 g_camRotMatrix[9];
-struct ViewSnapshot g_viewSnapshotRing[16];
-int16 g_knots;
 struct TargetSlot g_targetSlots[2];
 /* g_mapTargets: ground sites, bases and ships; [0] is an ad-hoc map point. */
 struct MapTarget g_mapTargets[75];
@@ -1929,21 +1864,14 @@ uint8 buf3d3_3[0x96];
 int32 g_camEyeX;
 struct SimObject g_simObjects[20];
 
-int16 g_aamLockCooldown;
 int32 g_camEyeY;
 int16 g_threatRefX;
 int16 g_liftForce;
-int16 g_wreckFallVel;
 int16 g_camEyeZ;
 int16 g_threatRefY;
 int16 g_viewRoll;
-/* Model/shape LOD cache (754 reserved bytes = 94 8-byte records). eg3dmap
- * appends entries with memcpy (g_tileEntryCount is the live count) and scans
- * backwards for a key match. */
-struct DynTileOverride g_dynTileEntries[DYN_TILE_ENTRY_MAX];
 int16 g_threatRefZ;
 int32 g_playerWorldX;
-int16 g_savedSamTtl;
 /* nearestTile: scratch record filled by findNearestTileObject()/
    drawNearestTileObject() and walked by addTileEntry(). */
 struct TileObject nearestTile;
@@ -1954,30 +1882,22 @@ char egPrimaryTarget[] = "Primary Target";
 /* g_replayLog: tactical-replay event log (events[0..0x600]) + 3D model vertex-X
    table (vertexX[] at +0x600). One 0x640-byte buffer. */
 struct ReplayLog g_replayLog;
-int16 g_ejectPending;
-int16 g_ejectState;
 uint8 g_modelVertY[0x40];
-int16 g_scopeArcRange;
 uint8 g_modelVertZ[0x10];
-ViewMode g_viewMode;
 int16 g_waypointBearing;
 int16 g_viewPitch;
-int16 g_threatLabelTarget;
 
 int16 g_skyColorIndex;
 
 int16 g_sphereRingRadii[16];
 int16 g_hitMapX;
-int16 g_groundAltitude;
 int16 g_playerMapX;
-int16 g_wreckX;
 
 /* Single-byte values (only [0] is used); the extra bytes are trailing pad
  * up to the next symbol. */
 uint8 g_waterTargetId[4];
 int16 g_hitMapY;
 int16 sign3d3;
-int16 g_initPhase;
 int16 g_hitAlt;
 int16 g_playerMapY;
 int16 g_mapTargetCount;
@@ -1985,18 +1905,12 @@ int16 g_mapTargetCount;
    head captures an event flag (0xff in asm) and shifts down each frame, but no stage is
    ever read — dead in the original. */
 int16 g_unusedEventHist0;
-int16 g_wreckY;
 uint8 g_tileKillTally[0x64];
-char tempString[80];
-int16 g_scopeArcStart;
-int16 g_scopeArcEnd;
 int16 g_gunHits;
 int16 g_thrust;
 int16 g_unusedEventHist1;
-int16 g_wreckAlt;
 uint8 g_unitSideTable[UNIT_STATE_COUNT];
 int16 g_flightPathMarkerY;
-int16 g_aamLockActive;
 int16 g_unusedSavedWord;
 int g_rollInput;
 uint16 keyScancode;
@@ -2007,12 +1921,10 @@ float g_hudProjYf = 0.0f;
 int16 g_scopeClipLeft;
 int16 g_scopeClipTop;
 int32 g_viewTargetX;
-int16 g_loftTargetIdx;
 int32 g_viewTargetY;
 int16 g_crashCamX;
 uint8 g_landTargetId[2];
 int16 g_viewTargetAlt;
-int16 g_viewTargetObj;
 /* g_itoaScratch: itoa scratch buffer for assembling HUD/MFD numeric strings. */
 char g_itoaScratch[12];
 char string_3C04A[80];
@@ -2024,9 +1936,6 @@ int16 g_enemyAirRemaining;
 int16 g_mapPlaneCount;
 int16 g_enemyGroundRemaining;
 int16 g_mapMode;
-int16 g_enemyAlertFlag;
-int16 g_activePanelMode;
-int16 g_deckLandingAngle;
 char *g_targetNameTable[100];
 int16 g_landingBaseIndex;
 int16 g_curLod;
@@ -2046,13 +1955,9 @@ int16 *g_overlayCenterX;
 int16 g_firstBaseIndex;
 uint8 g_highGeeFlag[1];
 int16 *g_overlayCenterY;
-int16 g_aamSeekerX;
 
 /* commData: far pointer to the shared inter-process game-state record. */
-int16 g_threatRadarFlag;
-int16 g_aamSeekerY;
 int g_jiffiesPerFrame;
-uint8 g_missionEndedFlag[2];
 
 /* g_proj3d: projectObjects() world-space projection origin (three longs). */
 struct Proj3d g_proj3d;
