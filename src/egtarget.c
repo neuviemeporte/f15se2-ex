@@ -69,7 +69,7 @@ void selectGroundTarget(void) {
         g_groundTargetLock = -1;
     }
 
-    range = 100 << (6 - (uint8)g_nightMode);
+    range = (int16)(100 << (6 - (uint8)g_nightMode));
 
     if (g_groundTargetLock != -1) {
         idx = g_groundTargetLock - 0x80;
@@ -124,7 +124,7 @@ void selectGroundTarget(void) {
 void selectAirTarget(void) {
     int16 range, idx, best, lockedRange, airSelect;
 
-    range = 0x4b << (6 - (uint8)g_nightMode);
+    range = (int16)(0x4b << (6 - (uint8)g_nightMode));
 
     /* Air-target select. The 0x80 bit means "(re)acquire": either no current
        lock (-1) or the T key just requested the next target. With an A2A missile
@@ -242,7 +242,7 @@ void updateTargetLock(void) {
         if (g_projDepth >= 0)
             goto next2;
 
-        g_projDepth >>= depthShift;
+        g_projDepth = (int16)(g_projDepth >> depthShift);
 
         if (g_projDepth > planeModelDepth) {
             if (g_simObjects[idx].alt < 999 && g_nightMode == 0) {
@@ -258,7 +258,7 @@ void updateTargetLock(void) {
                                     g_simObjects[idx].worldX, g_simObjects[idx].worldY,
                                     marker, g_simObjects[idx].heading.w,
                                     g_simObjects[idx].pitch, g_simObjects[idx].bank.w,
-                                    -(signOf(depthShift) - 2));
+                                    (int16)(-(signOf(depthShift) - 2)));
                 }
             }
 
@@ -451,7 +451,7 @@ static int hitAircraft(int idx, int objIdx) {
     g_hitEffectTimer = 1;
 
     if (d2 * 4 < r2) {
-        destroyAircraft(objIdx);
+        destroyAircraft((int16)objIdx);
         msgAdd(" destroyed by gunfire");
         hudMessage(strBuf);
         g_hitEffectTimer = 8;
@@ -485,7 +485,7 @@ static void hitGround(void) {
         if (rangeApprox(g_hitMapX - pointX, g_hitMapY - pointY) <
                 groundHitRadiusMap(g_mapTargets[wpEntry].nameIndex) &&
             (g_mapTargets[wpEntry].nameIndex & 0x7f) != *(uint8 *)g_landTargetId) {
-            destroyGroundTarget(wpEntry);
+            destroyGroundTarget((int16)wpEntry);
             msgAdd(" destroyed by gunfire");
             hudMessage(strBuf);
             g_hitEffectTimer = 8;
@@ -500,7 +500,7 @@ void checkBulletHits(void) {
     int hitFlag, idx, objIdx, dist, gunRadius;
     int16 bx, by;
 
-    gunRadius = 0x200 / isqrt(g_frameRateScaling * 4 + 8);
+    gunRadius = 0x200 / isqrt((int16)(g_frameRateScaling * 4 + 8));
 
     for (idx = 0; idx < g_bulletTrackCount + 4; idx++) {
         if (bulletTracks[idx].posX == 0) continue;
@@ -552,7 +552,7 @@ void checkBulletHits(void) {
  * start a new burst, so a burst of 1 is still drawn until the next step. */
 void tickHitEffect(void) {
     if (g_hitEffectTimer != 0) {
-        g_hitEffectTimer -= signOf(g_hitEffectTimer);
+        g_hitEffectTimer -= signOf((int16)g_hitEffectTimer);
     }
     if (g_hitEffectTimer == 0) {
         g_lockedTargetKilled = 0;
@@ -580,9 +580,9 @@ void drawWorldEffects(void) {
         ey = (ay + (bulletTracks[idx].velY >> 1)) & BULLET_FINE_MASK;
         ez = az + (bulletTracks[idx].velZ >> 1);
 
-        projectWorldToHudFine(ax, ay, (int)az);
+        projectWorldToHudFine((int32)ax, (int32)ay, (int)az);
         prevX = vtxScratch.vproj.x.lo;
-        projectWorldToHudFine(ex, ey, (int)ez);
+        projectWorldToHudFine((int32)ex, (int32)ey, (int)ez);
         if (vtxScratch.vproj.x.lo == -1 || prevX == -1) continue;
 
         /* The projectWorldToHudFine pair above gates on-screen visibility (as the
@@ -617,8 +617,8 @@ void drawWorldEffects(void) {
                     /* ground burst: fan horizontally and plume upward */
                     tmp = randomRange(0x8000) - 0x4000;
                     dist = randomRange(radius);
-                    ex = hx + sinMul(tmp, dist);
-                    ey = hy - cosMul(tmp, dist);
+                    ex = hx + sinMul((int16)tmp, (int16)dist);
+                    ey = hy - cosMul((int16)tmp, (int16)dist);
                     ez = g_hitAlt + randomRange(radius);
                 }
                 drawWorldLine(hx, hy, g_hitAlt, ex, ey, (int)ez, color);
@@ -683,12 +683,12 @@ static void drawTrackedGroundTarget(void) {
 
     /* Ground targets only carry coarse map coords; scale to the fine
      * (mapX<<5) space drawTargetView now differences against g_playerWorldX. */
-    drawTargetView(getTargetSymbol(wpIdx),
+    drawTargetView(getTargetSymbol((int16)wpIdx),
                    (int32)g_mapTargets[wpIdx].mapX << 5,
                    (int32)g_mapTargets[wpIdx].mapY << 5,
                    0, 0, 0, 0, 1, -1);
     drawMissileLock();
-    buildRangeString(computeMapTargetRange(wpIdx));
+    buildRangeString(computeMapTargetRange((int16)wpIdx));
     drawStringActivePage(strBuf, 244, 170, 0x0f);
 
     msgSet(g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]);
@@ -770,8 +770,8 @@ static void drawTrackedAircraft(void) {
                    g_simObjects[wpIdx].bank.w,
                    1, 1);
     drawMissileLock();
-    buildRangeString(rangeApprox(g_playerMapX - g_simObjects[wpIdx].posX,
-                                 g_playerMapY - g_simObjects[wpIdx].posY));
+    buildRangeString((int16)rangeApprox(g_playerMapX - g_simObjects[wpIdx].posX,
+                                        g_playerMapY - g_simObjects[wpIdx].posY));
     drawStringActivePage(strBuf, 244, 170, 0x0f);
 
     idx = g_simObjects[wpIdx].spec;
@@ -787,7 +787,7 @@ static void drawTrackedAircraft(void) {
         g_aamLeadDist = (int16)(((uint32)(uint16)(0x8000 - g_simObjects[wpIdx].pitch) *
                                  (int32)g_simObjects[wpIdx].speed) >>
                                 15);
-        g_aamLeadDist -= abs(sinMul(g_simObjects[wpIdx].bank.w, g_aamLeadDist)) >> 1;
+        g_aamLeadDist = (int16)(g_aamLeadDist - (abs(sinMul(g_simObjects[wpIdx].bank.w, g_aamLeadDist)) >> 1));
     }
 }
 
@@ -796,9 +796,9 @@ static void predictBombImpact(int *pointX, int *pointY) {
     int loftAngle, loftDist;
 
     loftAngle = computeLoftAngle();
-    loftDist = cosMul(loftAngle, g_altitude) / (sinMul(-loftAngle, 0x20) + 1);
-    *pointX = sinMul(g_ourHead, loftDist) + g_playerMapX;
-    *pointY = g_playerMapY - cosMul(g_ourHead, loftDist);
+    loftDist = cosMul((int16)loftAngle, (int16)g_altitude) / (sinMul((int16)(-loftAngle), 0x20) + 1);
+    *pointX = sinMul(g_ourHead, (int16)loftDist) + g_playerMapX;
+    *pointY = g_playerMapY - cosMul(g_ourHead, (int16)loftDist);
 }
 
 /* Bomb sight: the impact point, and range bars that close in on the locked target.
@@ -814,9 +814,9 @@ void drawBombSight(void) {
     }
 
     if (missileSpecD == SAM_IDX_FFBOMB && abs((int16)g_ourRoll) < 0x2000) {
-        projectWorldToHud(pointX, pointY, 0);
+        projectWorldToHud((int16)pointX, (int16)pointY, 0);
         if (vtxScratch.vproj.x.lo == -1) {
-            vtxScratch.vproj.x.lo = (sinMul(g_ourRoll, 96 - g_flightPathMarkerY) << 2) / 3 + 160;
+            vtxScratch.vproj.x.lo = (int16)((sinMul(g_ourRoll, 96 - g_flightPathMarkerY) << 2) / 3 + 160);
             vtxScratch.vproj.y.lo = 96;
         } else {
             setDrawColor(COLOR_LIGHTRED);
@@ -827,16 +827,16 @@ void drawBombSight(void) {
     }
 
     if ((missileSpecD == SAM_IDX_FFBOMB || missileSpecD == SAM_IDX_RTBOMB) && g_groundTargetLock >= 0) {
-        projectWorldToHud(g_mapTargets[g_groundTargetLock].mapX + sinMul(g_ourHead, 0x80),
-                          g_mapTargets[g_groundTargetLock].mapY - cosMul(g_ourHead, 0x80),
+        projectWorldToHud((int16)(g_mapTargets[g_groundTargetLock].mapX + sinMul(g_ourHead, 0x80)),
+                          (int16)(g_mapTargets[g_groundTargetLock].mapY - cosMul(g_ourHead, 0x80)),
                           g_playerViewAlt);
 
         if (vtxScratch.vproj.x.lo != -1) {
             if (missileSpecD == SAM_IDX_FFBOMB) {
                 g_projDepth = clampRange(
-                    rangeApprox(pointX - g_mapTargets[g_groundTargetLock].mapX,
-                                pointY - g_mapTargets[g_groundTargetLock].mapY) >>
-                        3,
+                    (int16)(rangeApprox(pointX - g_mapTargets[g_groundTargetLock].mapX,
+                                        pointY - g_mapTargets[g_groundTargetLock].mapY) >>
+                            3),
                     0x0000, 0x0040);
             } else {
                 g_projDepth = clampRange(computeMapTargetRange(g_groundTargetLock) >> 3, 0x0000, 0x0040);
@@ -888,7 +888,7 @@ void drawHudWorldOverlay(void) {
     if (g_scopeSweepTimer > 0 && g_threatLabelTarget >= 0) {
         projectWorldToHudFine((int32)g_mapTargets[g_threatLabelTarget].mapX << 5,
                               (int32)g_mapTargets[g_threatLabelTarget].mapY << 5, 0);
-        drawTargetLabel(g_targetNameTable[g_mapTargets[g_threatLabelTarget].placeIndex], g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
+        drawTargetLabel(g_targetNameTable[g_mapTargets[g_threatLabelTarget].placeIndex], (int16)g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
     g_playerPlaneFlags &= ~0x200;
@@ -917,7 +917,7 @@ void drawHudWorldOverlay(void) {
                               g_simObjects[idx].worldY,
                               g_simObjects[idx].alt);
         drawTargetLabel(aircraftTypes[g_simObjects[idx].spec].name,
-                        g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
+                        (int16)g_scopeArcColor, g_frameRateScaling - g_scopeSweepTimer);
     }
 
     if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && g_viewMode == VIEW_COCKPIT) {
@@ -979,7 +979,7 @@ void drawTargetBoxF(float centerX, float centerY, int size, int mode) {
         return;
     }
     if (!r2d_vectorActive()) {
-        drawTargetBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, size, mode);
+        drawTargetBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, (int16)size, (int16)mode);
         return;
     }
     sz = size;
@@ -987,10 +987,10 @@ void drawTargetBoxF(float centerX, float centerY, int size, int mode) {
         sz >>= 1;
     }
     halfHeight = sz - (sz >> 2);
-    right = centerX + sz;
-    left = centerX - sz;
-    bottom = centerY + halfHeight;
-    top = centerY - halfHeight;
+    right = centerX + (float)sz;
+    left = centerX - (float)sz;
+    bottom = centerY + (float)halfHeight;
+    top = centerY - (float)halfHeight;
     if (mode == 0) {
         drawHudViewLineF(left, top, left, bottom);
         drawHudViewLineF(left, bottom, right, bottom);

@@ -136,8 +136,8 @@ void r2d_computeMapping(int virtW, int virtH, int winW, int winH,
     out->winH = winH;
     out->scaleX = s;
     out->scaleY = s * parY;
-    out->offX = (int)((winW - virtW * out->scaleX) * 0.5f);
-    out->offY = (int)((winH - virtH * out->scaleY) * 0.5f);
+    out->offX = (int)(((float)winW - (float)virtW * out->scaleX) * 0.5f);
+    out->offY = (int)(((float)winH - (float)virtH * out->scaleY) * 0.5f);
 }
 
 /* ---- Native 2D overlay layer --------------------------------------------- */
@@ -270,10 +270,10 @@ static int csClip(int *px1, int *py1, int *px2, int *py2,
         if ((c1 | c2) == 0) break;
         if ((c1 & c2) != 0) return 0;
         oc = c1 ? c1 : c2;
-        if (oc & 8)      { cx = ax + (long)(bx - ax) * (y1 - ay) / (by - ay); cy = y1; }
-        else if (oc & 4) { cx = ax + (long)(bx - ax) * (y0 - ay) / (by - ay); cy = y0; }
-        else if (oc & 2) { cy = ay + (long)(by - ay) * (x1 - ax) / (bx - ax); cx = x1; }
-        else             { cy = ay + (long)(by - ay) * (x0 - ax) / (bx - ax); cx = x0; }
+        if (oc & 8)      { cx = (int)(ax + (long)(bx - ax) * (y1 - ay) / (by - ay)); cy = y1; }
+        else if (oc & 4) { cx = (int)(ax + (long)(bx - ax) * (y0 - ay) / (by - ay)); cy = y0; }
+        else if (oc & 2) { cy = (int)(ay + (long)(by - ay) * (x1 - ax) / (bx - ax)); cx = x1; }
+        else             { cy = (int)(ay + (long)(by - ay) * (x0 - ax) / (bx - ax)); cx = x0; }
         if (oc == c1) { ax = cx; ay = cy; c1 = csOutcode(ax, ay, x0, y0, x1, y1); }
         else          { bx = cx; by = cy; c2 = csOutcode(bx, by, x0, y0, x1, y1); }
     }

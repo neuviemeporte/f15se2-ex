@@ -52,7 +52,7 @@ int __far fillSpanRectImmediate(const int16 *pageDesc, int left, int top, int ri
         r2d_submitRect(left, top, right, bottom, (uint8)pageDesc[2]);
         return 0;
     }
-    return fillSpanRect(pageDesc, left, top, right, bottom);
+    return fillSpanRect(pageDesc, (int16)left, (int16)top, (int16)right, (int16)bottom);
 }
 
 /* helpers: little-endian word view of a byte buffer, and low-byte lvalue. */
@@ -115,8 +115,8 @@ static void drawPitchLabelRot(const uint8 *str, float vx, float vy,
 static void submitPitchRungF(float x1, float y1, float x2, float y2) {
     int vx = (uint16)g_pitchBlitOfs % 320;
     int vy = (uint16)g_pitchBlitOfs / 320;
-    r2d_submitScopeLine(x1 + g_pitchDrawX + vx, y1 + g_pitchDrawY + vy,
-                        x2 + g_pitchDrawX + vx, y2 + g_pitchDrawY + vy, 7,
+    r2d_submitScopeLine(x1 + g_pitchDrawX + (float)vx, y1 + g_pitchDrawY + (float)vy,
+                        x2 + g_pitchDrawX + (float)vx, y2 + g_pitchDrawY + (float)vy, 7,
                         vx, vy, g_pitchClipMaxX + vx + 1, g_pitchClipMaxY + vy + 1, 1.0f);
 }
 
@@ -137,8 +137,8 @@ void FAR setupInstrumentLayoutFar(void) {
         g_compassWrapLimit = 175;
         g_headingModulus = 4;
         g_headingWrapOffset = 2;
-        g_pitchVtxX0 = 0xffe9;
-        g_pitchVtxX1 = 0xfff8;
+        g_pitchVtxX0 = (int16)0xffe9;
+        g_pitchVtxX1 = (int16)0xfff8;
         g_pitchVtxX2 = 9;
         g_pitchVtxX3 = 23;
         g_pitchRungVStep = 26;
@@ -147,7 +147,7 @@ void FAR setupInstrumentLayoutFar(void) {
         g_pitchDrawY = 13;
         g_pitchLabelY = 80;
         g_pitchLabelX = 159;
-        g_pitchBlitOfs = gfx_getPresetOffset1();
+        g_pitchBlitOfs = (int16)gfx_getPresetOffset1();
         g_pitchClipMaxX = 66;
         g_pitchClipMaxY = 37;
         g_geeReadoutX = 108;
@@ -185,8 +185,8 @@ void FAR setupInstrumentLayoutFar(void) {
         g_compassWrapLimit = 248;
         g_headingModulus = 10;
         g_headingWrapOffset = 5;
-        g_pitchVtxX0 = 0xffc4;
-        g_pitchVtxX1 = 0xfff1;
+        g_pitchVtxX0 = (int16)0xffc4;
+        g_pitchVtxX1 = (int16)0xfff1;
         g_pitchVtxX2 = 16;
         g_pitchVtxX3 = 60;
         g_pitchRungVStep = 52;
@@ -195,7 +195,7 @@ void FAR setupInstrumentLayoutFar(void) {
         g_pitchDrawY = 36;
         g_pitchLabelY = 56;
         g_pitchLabelX = 159;
-        g_pitchBlitOfs = gfx_getPresetOffset2();
+        g_pitchBlitOfs = (int16)gfx_getPresetOffset2();
         g_pitchClipMaxX = 160;
         g_pitchClipMaxY = 76;
         g_geeReadoutX = 60;
@@ -271,7 +271,7 @@ static void drawSpeedTape(void) {
 static void drawAltitudeTape(void) {
     int16 di;
     int8 dl;
-    uint16 alt = g_altitude;
+    uint16 alt = (uint16)g_altitude;
     int16 thousands = (int16)(alt / 1000) - 1;
     uint16 rem = (uint16)(alt % 1000);
     uint16 hundredsPix;
@@ -310,7 +310,7 @@ static void drawAltitudeTape(void) {
         }
     } else {
         /* altitude >= 1000 ft */
-        g_tapeText0[5] = hundredsPix + g_tapeOriginX;
+        g_tapeText0[5] = (int16)(hundredsPix + g_tapeOriginX);
         g_tapeRenderMode = 2;
         LOB(g_tapeRenderX) = (uint8)((hundredsPix + g_tapeOriginX) - g_tapeCursorBackShift);
     }
@@ -623,10 +623,10 @@ static void drawPitchLabels(int vectorLadder) {
                                   exX, exY, eyX, eyY, -1, lcx0, lcy0, lcx1, lcy1);
             } else {
                 ax = W16(g_compassTapeBuf + 0xec + vi);
-                ax += (idx4 >= 0x2c) ? g_tapeRollOfsB0 : g_tapeRollOfsB2;
+                ax = (int16)(ax + ((idx4 >= 0x2c) ? g_tapeRollOfsB0 : g_tapeRollOfsB2));
                 g_tapeText2[4] = ax + g_pitchLabelX;
                 ax = W16(g_compassTapeBuf + 0x15c + vi);
-                ax += (vi >= 0x2c) ? g_tapeRollOfsB1 : g_tapeRollOfsB3;
+                ax = (int16)(ax + ((vi >= 0x2c) ? g_tapeRollOfsB1 : g_tapeRollOfsB3));
                 g_tapeText2[5] = ax + g_pitchLabelY;
                 drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
             }
@@ -646,10 +646,10 @@ static void drawPitchLabels(int vectorLadder) {
                                   exX, exY, eyX, eyY, 1, lcx0, lcy0, lcx1, lcy1);
             } else {
                 ax = W16(g_compassTapeBuf + 0xec + vi);
-                ax += (idx4 >= 0x2c) ? g_tapeRollOfsA0 : g_tapeRollOfsA2;
+                ax = (int16)(ax + ((idx4 >= 0x2c) ? g_tapeRollOfsA0 : g_tapeRollOfsA2));
                 g_tapeText2[4] = ax + g_pitchLabelX;
                 ax = W16(g_compassTapeBuf + 0x15c + vi);
-                ax += (vi >= 0x2c) ? g_tapeRollOfsA1 : g_tapeRollOfsA3;
+                ax = (int16)(ax + ((vi >= 0x2c) ? g_tapeRollOfsA1 : g_tapeRollOfsA3));
                 g_tapeText2[5] = ax + g_pitchLabelY;
                 drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
             }

@@ -43,7 +43,7 @@ void renderHudFrame(void) {
     // probably x,y
     deltaX = waypoints[waypointIndex].mapX - g_playerMapX;
     deltaY = waypoints[waypointIndex].mapY - g_playerMapY;
-    g_waypointBearing = computeBearing(deltaX, -deltaY);
+    g_waypointBearing = computeBearing((int16)deltaX, (int16)(-deltaY));
     if (g_hudVisible != 0) {
         if (g_damageTakenFlag != 0) {
             g_damageTakenFlag = 0;
@@ -77,7 +77,7 @@ void renderHudFrame(void) {
                 drawViewportLine(160, 86, 160, 92);
             }
             setDrawColor(g_nightMode != 0 ? COLOR_RED : COLOR_BLACK);
-            speedBarLen = clampRange((((g_cornerSpeed - g_knots) * 2) / 5) + 29, 0, 61);
+            speedBarLen = clampRange((int16)((((g_cornerSpeed - g_knots) * 2) / 5) + 29), 0, 61);
             if (speedBarLen) drawViewportLine(72, 85 - speedBarLen, 72, 85);
             drawViewportLine(247, 56, 247, clampRange(-((g_climbRate >> 4) - 56), 20, 85));
             if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) == 0 && (frameTick & 1) != 0 && gameData->flightRealism != 0 && g_climbRate < 0) {
@@ -102,7 +102,7 @@ void renderHudFrame(void) {
                 }
             }
             if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR) {
-                seekerShift = g_halfScaleRender + 4;
+                seekerShift = (char)(g_halfScaleRender + 4);
                 markerX = (g_aamSeekerX >> seekerShift) + 159;
                 markerY = (g_aamSeekerY >> seekerShift) + 56;
                 if (markerX > 10 && markerX < 309 && markerY > 8 && markerY < 91) {
@@ -122,8 +122,8 @@ void renderHudFrame(void) {
                         /* X radius 42 (not the original 40) so the A2A ring reads as
                          * a true circle on the non-square-pixel display: 84 wide x 70
                          * tall x the 1.2 present aspect = round. */
-                        circleX = sinMul(angleFixed, 42) + 159;
-                        circleY = -(cosMul(angleFixed, 35) - 56);
+                        circleX = sinMul((int16)angleFixed, 42) + 159;
+                        circleY = -(cosMul((int16)angleFixed, 35) - 56);
                         if (angle != 0) drawViewportLine(circleX, circleY, prevX, prevY);
                         prevX = circleX;
                         prevY = circleY;
@@ -193,7 +193,7 @@ void setActivePanel(int panelId) {
         drawPanelText(2, strBuf, 3);
         break;
     }
-    g_activePanelMode = panelId;
+    g_activePanelMode = (int16)panelId;
 }
 
 void refreshActivePanel(int panelId) {
@@ -220,13 +220,13 @@ static void renderTacMapContent(int centerX, int centerY) {
     int16 screenX, screenY, idx;
 
     drawPanelText(1, "Map", 0);
-    idx = 72 << (9 - g_mapZoomLevel);
-    g_mapCenterX = clampRange(sinMul(g_ourHead, 0x4000 >> g_mapZoomLevel) + centerX, idx, 0x7fff - idx);
-    idx = (56 << (9 - g_mapZoomLevel)) / 3 * 4;
-    g_mapCenterY = clampRange(centerY - cosMul(g_ourHead, 0x4000 >> g_mapZoomLevel), idx, 0x7fff - idx);
+    idx = (int16)(72 << (9 - g_mapZoomLevel));
+    g_mapCenterX = clampRange((int16)(sinMul(g_ourHead, 0x4000 >> g_mapZoomLevel) + centerX), idx, 0x7fff - idx);
+    idx = (int16)((56 << (9 - g_mapZoomLevel)) / 3 * 4);
+    g_mapCenterY = clampRange((int16)(centerY - cosMul(g_ourHead, 0x4000 >> g_mapZoomLevel)), idx, 0x7fff - idx);
     loadColorPalette(0);
     gfx_setFadeSteps(19);
-    renderMapTerrain(g_mapTerrainMode, g_mapCenterX / 2, -(g_mapCenterY / 2 - 0x4000), 9 - g_mapZoomLevel);
+    renderMapTerrain(g_mapTerrainMode, g_mapCenterX / 2, (int16)(-(g_mapCenterY / 2 - 0x4000)), 9 - g_mapZoomLevel);
     if (gameData->theater < THEATER_VIETNAM) {
         gfx_setFadeSteps(12);
     } else {
@@ -341,8 +341,8 @@ int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScreenY) {
     if (g_hudVisible == 0) {
         return 0;
     }
-    *outScreenX = mapXToScreen(mapX);
-    *outScreenY = mapYToScreen(mapY);
+    *outScreenX = (int16)mapXToScreen(mapX);
+    *outScreenY = (int16)mapYToScreen(mapY);
     if (g_scopeClipLeft < *outScreenX && g_scopeClipRight - 1 > *outScreenX &&
         g_scopeClipTop < *outScreenY && g_scopeClipBottom - 1 > *outScreenY) {
         return 1;
@@ -358,8 +358,8 @@ int readMapPixelColor(int mapX, int mapY) {
     if (g_mapMode != MAPMODE_MAP) return 0;
     screenX = mapXToScreen(mapX);
     screenY = mapYToScreen(mapY);
-    screenX = clampRange(screenX, g_scopeClipLeft, g_scopeClipRight);
-    screenY = clampRange(screenY, g_scopeClipTop, g_scopeClipBottom);
+    screenX = clampRange((int16)screenX, g_scopeClipLeft, g_scopeClipRight);
+    screenY = clampRange((int16)screenY, g_scopeClipTop, g_scopeClipBottom);
     color = -1;
     if (screenX > g_scopeClipLeft && screenX < g_scopeClipRight && screenY > g_scopeClipTop && screenY < g_scopeClipBottom) {
         color = readScreenPixel(screenX, screenY);
@@ -371,9 +371,9 @@ void drawMapRangeArc(int centerX, int centerY, int radius, int color, int connec
     int angleFixed;
     int x;
     int angle;
-    int prevX;
+    int prevX = 0;
     int y;
-    int prevY;
+    int prevY = 0;
 
     if (endAngle < startAngle) {
         startAngle += 0x100;
@@ -381,8 +381,8 @@ void drawMapRangeArc(int centerX, int centerY, int radius, int color, int connec
     setDrawColor(color);
     for (angle = startAngle; angle <= endAngle; angle += 0x10) {
         angleFixed = *(unsigned char *)&angle << 8;
-        x = sinMul(angleFixed, radius) + centerX;
-        y = centerY - cosMul(angleFixed, radius);
+        x = sinMul((int16)angleFixed, (int16)radius) + centerX;
+        y = centerY - cosMul((int16)angleFixed, (int16)radius);
         if ((unsigned)x > 0xC000u) {
             x = 0;
         }
@@ -413,13 +413,13 @@ void drawViewportLine(int x1, int y1, int x2, int y2) {
     width = g_pageFront[10] - g_pageFront[9] + 1;
     height = g_pageFront[8] - g_pageFront[7] + 1;
     gfx_setBlitOffset(gfx_calcRowAddr(g_pageFront[9], g_pageFront[7]));
-    g_clipMaxX = width - 1;
-    g_clipMaxY = height - 1;
+    g_clipMaxX = (int16)(width - 1);
+    g_clipMaxY = (int16)(height - 1);
     gfx_setColor(g_pageFront[2]);
-    g_lineX1 = x1;
-    g_lineY1 = y1;
-    g_lineX2 = x2;
-    g_lineY2 = y2;
+    g_lineX1 = (int16)x1;
+    g_lineY1 = (int16)y1;
+    g_lineX2 = (int16)x2;
+    g_lineY2 = (int16)y2;
     drawClipLineGlobal();
     gfx_nop23();
 }
@@ -430,13 +430,13 @@ void drawClippedLineRegion(int x1, int y1, int x2, int y2, int clipLeft, int cli
     width = clipRight - clipLeft + 1;
     height = clipBottom - clipTop + 1;
     gfx_setBlitOffset(gfx_calcRowAddr(clipLeft, clipTop));
-    g_clipMaxX = width - 1;
-    g_clipMaxY = height - 1;
+    g_clipMaxX = (int16)(width - 1);
+    g_clipMaxY = (int16)(height - 1);
     gfx_setColor(g_pageFront[2]);
-    g_lineX1 = x1 - clipLeft;
-    g_lineY1 = y1 - clipTop;
-    g_lineX2 = x2 - clipLeft;
-    g_lineY2 = y2 - clipTop;
+    g_lineX1 = (int16)(x1 - clipLeft);
+    g_lineY1 = (int16)(y1 - clipTop);
+    g_lineX2 = (int16)(x2 - clipLeft);
+    g_lineY2 = (int16)(y2 - clipTop);
     drawClipLineGlobal();
     gfx_nop23();
     (void)drawBothPages; /* single back buffer, so there is no second page */
@@ -494,11 +494,11 @@ void drawHudViewLineF(float x1, float y1, float x2, float y2) {
 }
 
 void setDrawColor(int color) {
-    g_pageFront[2] = color;
+    g_pageFront[2] = (int16)color;
 }
 
 void fillRectBoth(int x1, int y1, int x2, int y2) {
-    fillSpanRect(g_pageFront, x1, y1, x2, y2);
+    fillSpanRect(g_pageFront, (int16)x1, (int16)y1, (int16)x2, (int16)y2);
 }
 
 void drawColorPoint(int screenX, int screenY, int color) {
@@ -510,7 +510,7 @@ void switchIndicatorColor(int indicatorIdx, int color) {
     if (g_hudVisible == 0) goto done;
     if (*(g_tacmapIndicators + indicatorIdx * 5 + 7) != color) {
         gfx_switchColor(g_pageFront, *(g_tacmapIndicators + indicatorIdx * 5 + 3), *(g_tacmapIndicators + indicatorIdx * 5 + 4), *(g_tacmapIndicators + indicatorIdx * 5 + 5), *(g_tacmapIndicators + indicatorIdx * 5 + 6), *(g_tacmapIndicators + indicatorIdx * 5 + 7), color);
-        *(g_tacmapIndicators + indicatorIdx * 5 + 7) = color;
+        *(g_tacmapIndicators + indicatorIdx * 5 + 7) = (int16)color;
     }
 done:;
 }
@@ -544,9 +544,9 @@ void drawStringActivePage(const char *text, int screenX, int screenY, int color)
 void egDrawStringCentered(int16 *strStruct, const char *text, int screenX, int screenY, int color) {
     char buf[256];
     strStruct[6] = 0;
-    strStruct[4] = screenX;
-    strStruct[5] = screenY;
-    strStruct[2] = color;
+    strStruct[4] = (int16)screenX;
+    strStruct[5] = (int16)screenY;
+    strStruct[2] = (int16)color;
     strncpy(buf, text, sizeof(buf) - 1);
     buf[sizeof(buf) - 1] = '\0';
     gfx_drawString(strStruct, strupr(buf));

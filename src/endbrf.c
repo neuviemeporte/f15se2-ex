@@ -19,10 +19,10 @@ void recordMissionResult(int32 score) {
     gameData->hallOfFameEligible = 0;
 
     if (commData->trainingFlag == 0) {
-        gameData->hallOfFameEligible = score;
+        gameData->hallOfFameEligible = (int16)score;
 
         if (score > (int32)gameData->lastScore) {
-            gameData->lastScore = score;
+            gameData->lastScore = (uint16)score;
         }
 
         gameData->totalScore += score;
@@ -65,7 +65,7 @@ open_theater:
     gfx_setFadeSteps(9);
     spriteBufSeg = gfx_allocSpriteBuf();
     loadPic(theaterSprFiles[gameData->theater], spriteBufSeg);
-    a = spriteBufSeg;
+    a = (int16)spriteBufSeg;
 
     goto open_dbicons;
 
@@ -135,7 +135,7 @@ open_dbicons:
     do {
         debriefMenuItems[g].state = 2;
         processMenuItems(debriefMenuItems, 2, 250, g * 10 + 151, debriefPage2);
-        g = selectMenuItem(debriefMenuItems, 2, cursorBoundsPtr, debriefPage2);
+        g = (int16)selectMenuItem(debriefMenuItems, 2, cursorBoundsPtr, debriefPage2);
 
         switch (g) {
         case 0:
@@ -159,7 +159,7 @@ open_dbicons:
 
     restoreTimerIrqHandler();
     gfx_waitRetrace();
-    missionScore = calcMissionScore(totalFlightRecords);
+    missionScore = (int32)calcMissionScore(totalFlightRecords);
     recordMissionResult(missionScore);
 
     gfx_freeSpriteBuf(spriteBufSeg);

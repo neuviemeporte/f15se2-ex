@@ -139,8 +139,8 @@ static int sdiv32by16(long num, int den) {
 
 /* Combine a lo/hi int16 pair into a signed 32-bit value. */
 #define JOIN32(lo, hi) (((long)(int16)(hi) << 16) | (unsigned)(uint16)(lo))
-/* High word of a 32-bit lvalue, read directly. */
-#define HI16(lv) (((int16 *)&(lv))[1])
+/* High word of a 32-bit value. */
+#define HI16(v) ((int16)((v) >> 16))
 /* The carry the original horizon math folds into the high word when it doubles
  * only the low word (`SHL AX,1; ADC DX,..`): bit 15 of the 32-bit value's low
  * word. Combined with HI16(p<<1) this reproduces fixedMulQ14's Q15 rounding. */
@@ -166,7 +166,7 @@ static int16 hsine(int angle) {
     int v0 = g_angleLut[idx];
     int v1 = g_angleLut[idx + 1];
     long step = imul16(v1 - v0, frac);
-    return v0 + (int)lshr_s(step + 0x80, 8);
+    return (int16)(v0 + (int)lshr_s(step + 0x80, 8));
 }
 static int16 hcosine(int angle) { return hsine(angle + 0x4000); }
 
@@ -224,7 +224,7 @@ static void buildRotationMatrix(int16 *m, int angleX, int angleY, int angleZ) {
     m[2] = q15hi(SY, D);
     m[3] = q15hi(P, D);
     m[4] = q15hi(Ro, D);
-    m[5] = -R;
+    m[5] = (int16)(-R);
     m[6] = q15sum(mSI, CY, SY, Ro, 1);
     m[7] = q15sum(mBP, CY, SY, P, 0);
     m[8] = q15hi(CY, D);
@@ -305,7 +305,7 @@ static int32 g_vtxXform[0x400]; /* shared-vertex transform cache (dword_34C2C)  
  * its high word (the perspective divisor), .num its low word. Compose/decompose
  * explicitly rather than aliasing the slot through a union. */
 static int32 getVtxDepth(int vtx) {
-    return JOIN32(vtxScratch.vproj.in[vtx].num, vtxScratch.vproj.in[vtx].div);
+    return (int32)JOIN32(vtxScratch.vproj.in[vtx].num, vtxScratch.vproj.in[vtx].div);
 }
 static void setVtxDepth(int vtx, int32 depth) {
     vtxScratch.vproj.in[vtx].num = (int16)depth;
@@ -331,13 +331,13 @@ static void projectVertexToScreen(int vtx) /* BX = vtx*4 in the asm */
     }
     /* The asm divides camX>>8 by the depth before the IDIV. */
     camX = g_vtxCamX[vtx];
-    vtxScratch.vproj.x.v[vtx] = sdivFull(lshr_s(camX, 8), cx) + g_viewCenterX;
+    vtxScratch.vproj.x.v[vtx] = (int32)(sdivFull(lshr_s(camX, 8), cx) + g_viewCenterX);
     /* camera Y: (camY>>8) scaled by 3/4 (the (v>>2 - v) aspect term) then /depth */
     camY = g_vtxCamY[vtx];
     {
         long n = lshr_s(camY, 8);
         long scaled = lshr_s(n, 2) - n; /* = -(n*3/4) */
-        vtxScratch.vproj.y.v[vtx] = sdivFull(scaled, cx) + g_viewCenterY;
+        vtxScratch.vproj.y.v[vtx] = (int32)(sdivFull(scaled, cx) + g_viewCenterY);
     }
 }
 
@@ -366,13 +366,13 @@ static void clipEdgeNearPlane(struct EdgeRec *rec, int behind, int front) {
     delta = fc - bc;
     prod = imul16(HI16(delta) + LOCARRY(delta), cx) << 1;
     t = fc - prod;
-    g_vtxCamX[120] = t;
+    g_vtxCamX[120] = (int32)t;
     fc = g_vtxCamY[front];
     bc = g_vtxCamY[behind];
     delta = fc - bc;
     prod = imul16(HI16(delta) + LOCARRY(delta), cx) << 1;
     t = fc - prod;
-    g_vtxCamY[120] = t;
+    g_vtxCamY[120] = (int32)t;
     vtxScratch.vproj.in[120].num = 0; /* word_34864 */
     vtxScratch.vproj.in[120].div = 1; /* word_34866 */
     projectVertexToScreen(120);       /* BX = 0x1E0 */
@@ -530,10 +530,10 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
     }
     bp = 32;
     for (;;) {
-        g_clipSavedxLo = bx;
-        g_clipSavedxHi = cx;
-        g_clipSavedyLo = si;
-        g_clipSavedyHi = dx;
+        g_clipSavedxLo = (int16)bx;
+        g_clipSavedxHi = (int16)cx;
+        g_clipSavedyLo = (int16)si;
+        g_clipSavedyHi = (int16)dx;
         for (;;) {
             long nx = JOIN32(bx, cx) + JOIN32(g_clipMidxLo, g_clipMidxHi);
             long ny = JOIN32(si, dx) + JOIN32(g_clipMidyLo, g_clipMidyHi);
@@ -560,10 +560,10 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
             }
             al = clipComputeOutcode(JOIN32(bx, cx), JOIN32(si, dx));
             if (al != 0) break; /* re-save and continue */
-            g_clipMidxLo = bx;
-            g_clipMidxHi = cx;
-            g_clipMidyLo = si;
-            g_clipMidyHi = dx;
+            g_clipMidxLo = (int16)bx;
+            g_clipMidxHi = (int16)cx;
+            g_clipMidyLo = (int16)si;
+            g_clipMidyHi = (int16)dx;
             bx = g_clipSavedxLo;
             cx = g_clipSavedxHi;
             si = g_clipSavedyLo;
@@ -620,10 +620,10 @@ static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
     }
     bp = 32;
     for (;;) {
-        g_clipSavedxLo = bx;
-        g_clipSavedxHi = cx;
-        g_clipSavedyLo = si;
-        g_clipSavedyHi = dx;
+        g_clipSavedxLo = (int16)bx;
+        g_clipSavedxHi = (int16)cx;
+        g_clipSavedyLo = (int16)si;
+        g_clipSavedyHi = (int16)dx;
         for (;;) {
             long nx = JOIN32(bx, cx) + JOIN32(g_clipMidxLo, g_clipMidxHi);
             long ny = JOIN32(si, dx) + JOIN32(g_clipMidyLo, g_clipMidyHi);
@@ -656,10 +656,10 @@ static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
                 *dxp = dx;
                 return al;
             }
-            g_clipMidxLo = bx;
-            g_clipMidxHi = cx;
-            g_clipMidyLo = si;
-            g_clipMidyHi = dx;
+            g_clipMidxLo = (int16)bx;
+            g_clipMidxHi = (int16)cx;
+            g_clipMidyLo = (int16)si;
+            g_clipMidyHi = (int16)dx;
             bx = g_clipSavedxLo;
             cx = g_clipSavedxHi;
             si = g_clipSavedyLo;
@@ -671,34 +671,34 @@ static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
 /* writeClippedStart: emit the clipped P1 into the record. */
 static void writeClippedStart(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
     int rx, rcx, rsi, rdx;
-    g_clipMidxLo = bx;
-    g_clipMidxHi = cx;
-    g_clipMidyLo = si;
-    g_clipMidyHi = dx;
+    g_clipMidxLo = (int16)bx;
+    g_clipMidxHi = (int16)cx;
+    g_clipMidyLo = (int16)si;
+    g_clipMidyHi = (int16)dx;
     rx = g_clipP1xLo;
     rcx = g_clipP1xHi;
     rsi = g_clipP1yLo;
     rdx = g_clipP1yHi;
     clipMidpointSubdivide(&rx, &rcx, &rsi, &rdx);
-    rec->x1 = rx;
-    rec->y1 = rsi;
+    rec->x1 = (int16)rx;
+    rec->y1 = (int16)rsi;
     if (rec->y1 != rec->y1h) rec->flags |= 0x20;
 }
 
 /* writeClippedEnd: emit the clipped P2 into the record. */
 static void writeClippedEnd(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
     int rx, rcx, rsi, rdx;
-    g_clipMidxLo = bx;
-    g_clipMidxHi = cx;
-    g_clipMidyLo = si;
-    g_clipMidyHi = dx;
+    g_clipMidxLo = (int16)bx;
+    g_clipMidxHi = (int16)cx;
+    g_clipMidyLo = (int16)si;
+    g_clipMidyHi = (int16)dx;
     rx = g_clipP2xLo;
     rcx = g_clipP2xHi;
     rsi = g_clipP2yLo;
     rdx = g_clipP2yHi;
     clipMidpointSubdivide(&rx, &rcx, &rsi, &rdx);
-    rec->x2 = rx;
-    rec->y2 = rsi;
+    rec->x2 = (int16)rx;
+    rec->y2 = (int16)rsi;
     if (rec->y2 != rec->y2h) rec->flags |= 0x10;
 }
 
@@ -710,7 +710,7 @@ static void rejectClippedLine(struct EdgeRec *rec, int al) {
     if (al & 9) {
         int dx = 0;
         if (!(al & 8)) dx = g_clipMaxX;
-        rec->x1 = dx;
+        rec->x1 = (int16)dx;
         if (rec->y1 != rec->y1h) cl |= 0x20;
     }
     rec->flags = (uint8)cl;
@@ -730,10 +730,10 @@ static void clipLineSubdivP1Outside(struct EdgeRec *rec) {
         rejectClippedLine(rec, al); /* AL = the outcode clipLineMidpoint returned */
         return;
     }
-    g_clipSaved2xLo = bx;
-    g_clipSaved2xHi = cx;
-    g_clipSaved2yLo = si;
-    g_clipSaved2yHi = dx;
+    g_clipSaved2xLo = (int16)bx;
+    g_clipSaved2xHi = (int16)cx;
+    g_clipSaved2yLo = (int16)si;
+    g_clipSaved2yHi = (int16)dx;
     writeClippedStart(rec, bx, cx, si, dx);
     bx = g_clipSaved2xLo;
     cx = g_clipSaved2xHi;
@@ -764,8 +764,8 @@ static void clipLineSegment(struct EdgeRec *rec) {
     g_clipOutcode1 = (uint8)clipComputeOutcode(x1, y1);
     if (g_clipOutcode1) {
         int oy;
-        rec->x1h = clampToClipEdge(g_clipOutcode1, x1, y1, &oy);
-        rec->y1h = oy;
+        rec->x1h = (int16)clampToClipEdge(g_clipOutcode1, x1, y1, &oy);
+        rec->y1h = (int16)oy;
     }
     g_clipP2xLo = rec->x2;
     g_clipP2xHi = rec->x2h;
@@ -774,8 +774,8 @@ static void clipLineSegment(struct EdgeRec *rec) {
     g_clipOutcode2 = (uint8)clipComputeOutcode(x2, y2);
     if (g_clipOutcode2) {
         int oy;
-        rec->x2h = clampToClipEdge(g_clipOutcode2, x2, y2, &oy);
-        rec->y2h = oy;
+        rec->x2h = (int16)clampToClipEdge(g_clipOutcode2, x2, y2, &oy);
+        rec->y2h = (int16)oy;
     }
 
     al = g_clipOutcode2;
@@ -845,11 +845,11 @@ static void clampScanlineSpan(int x, int yA, int yB) {
     }
     if (dx < 0) dx = 0;
     if (cx > g_clipMaxY) cx = g_clipMaxY;
-    if (cx > g_dirtyRectMaxY) g_dirtyRectMaxY = cx;
-    if ((uint16)dx < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = dx;
+    if (cx > g_dirtyRectMaxY) g_dirtyRectMaxY = (int16)cx;
+    if ((uint16)dx < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = (int16)dx;
     {
         int i;
-        for (i = dx; i <= cx; i++) buf[i] = x;
+        for (i = dx; i <= cx; i++) buf[i] = (int16)x;
     }
 }
 
@@ -885,8 +885,8 @@ static void rasterizeEdgeSpan(void) {
         top = y2;
         bottom = y1;
     }
-    if (bottom > g_dirtyRectMaxY) g_dirtyRectMaxY = bottom;
-    if ((uint16)top < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = top;
+    if (bottom > g_dirtyRectMaxY) g_dirtyRectMaxY = (int16)bottom;
+    if ((uint16)top < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = (int16)top;
 
     minX = (uint16 *)g_spanBuf.minX + y1;
     maxX = (uint16 *)g_spanBuf.maxX + y1;
@@ -1365,8 +1365,8 @@ static int clipToWindow(int fillSides) {
         cutX = keepX;
         cutY = keepY;
         cutOut = keepOut;
-        g_lineX1 = keepX = g_lineX2;
-        g_lineY1 = keepY = g_lineY2;
+        keepX = g_lineX1 = g_lineX2;
+        keepY = g_lineY1 = g_lineY2;
         keepOut = 0;
     }
     if (keepOut & cutOut) {
@@ -1401,13 +1401,13 @@ static int clipToWindow(int fillSides) {
         if (fillSides) clampScanlineSpan(x, y, cutY);
 
         if (keepOut == 0) {
-            g_lineX2 = x;
-            g_lineY2 = y;
+            g_lineX2 = (int16)x;
+            g_lineY2 = (int16)y;
             return 1;
         }
         /* now the other end */
-        g_lineX1 = x;
-        g_lineY1 = y;
+        g_lineX1 = (int16)x;
+        g_lineY1 = (int16)y;
         swap = keepX;
         keepX = cutX;
         cutX = swap;
@@ -1453,7 +1453,7 @@ static void renderHorizonSky(void) {
     int scale, negPitch, roll, centerX, centerY, cx2, h, h2;
     long dividend, t1, t2, d, s, u1, u2, w, z;
 
-    g_horizonNegPitch = -g_spherePitch;
+    g_horizonNegPitch = (int16)(-g_spherePitch);
     negPitch = g_horizonNegPitch;
 
     /* scale = (radius<<8)/distZ, with a fixed fallback and a detail-2 bias */
@@ -1515,13 +1515,13 @@ static void renderHorizonSky(void) {
              * the two are equivalent) but its out-of-range-Y guard dropped the
              * whole edge once tilted, so the sky/ground fill vanished at angles. */
             clipAndRasterizeEdge(); /* clips + may swap the globals */
-            g_lineX1 = sx1;
-            g_lineY1 = sy1;
-            g_lineX2 = sx2;
-            g_lineY2 = sy2;
+            g_lineX1 = (int16)sx1;
+            g_lineY1 = (int16)sy1;
+            g_lineX2 = (int16)sx2;
+            g_lineY2 = (int16)sy2;
 
             edgeX = ((g_horizonSideFlag ^ negPitch) < 0) ? g_clipMaxX : 0;
-            g_horizonEdgeX = edgeX;
+            g_horizonEdgeX = (int16)edgeX;
             near_ = 0;
             far_ = g_clipMaxY;
             if ((g_horizonSideFlag ^ roll) < 0) {
@@ -1585,9 +1585,9 @@ int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
     gfx_setColor(edgeColor);
     resetScanlineSpansImpl();
     firstX = *pt++;
-    g_lineX1 = firstX;
+    g_lineX1 = (int16)firstX;
     firstY = *pt++;
-    g_lineY1 = firstY;
+    g_lineY1 = (int16)firstY;
     while (n--) {
         /* The next edge must start from the ORIGINAL vertex, not the clipped
          * endpoint. The original saves lineX2/lineY2 before the call and restores
@@ -1599,14 +1599,14 @@ int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
          * stopped filling (striped/unfilled sky bands). */
         int nx = *pt++;
         int ny = *pt++;
-        g_lineX2 = nx;
-        g_lineY2 = ny;
+        g_lineX2 = (int16)nx;
+        g_lineY2 = (int16)ny;
         clipAndRasterizeEdge();
-        g_lineX1 = nx;
-        g_lineY1 = ny;
+        g_lineX1 = (int16)nx;
+        g_lineY1 = (int16)ny;
     }
-    g_lineX2 = firstX;
-    g_lineY2 = firstY;
+    g_lineX2 = (int16)firstX;
+    g_lineY2 = (int16)firstY;
     clipAndRasterizeEdge();
     gfx_dirtyRect(g_spanBuf.minX,
                   g_dirtyRectMinY, g_dirtyRectMaxY);
@@ -1704,13 +1704,13 @@ static void buildInverseRotationMatrix(int16 *m, int angleX, int angleY, int ang
     mSI = q15hi(R, P);
     mBP = q15hi(R, Ro);
     m[0] = q15sum(CY, Ro, mSI, SY, 1);
-    m[1] = -q15hi(P, D);
+    m[1] = (int16)(-q15hi(P, D));
     m[2] = q15sum(mSI, CY, SY, Ro, 0);
     m[3] = q15sum(mBP, SY, CY, P, 0);
     m[4] = q15hi(Ro, D);
     m[5] = q15sum(SY, P, mBP, CY, 1);
-    m[6] = -q15hi(SY, D);
-    m[7] = R;
+    m[6] = (int16)(-q15hi(SY, D));
+    m[7] = (int16)R;
     m[8] = q15hi(CY, D);
 }
 
@@ -1791,7 +1791,7 @@ static int transformAndCullObject(int relY, int relZ, int relX) {
     g_camTransXHi = HI16(camX);
     g_camTransYLo = (int16)camY;
     g_camTransYHi = HI16(camY);
-    g_objDistance = (distance >> 2) + absDepth;
+    g_objDistance = (int16)((distance >> 2) + absDepth);
     return g_objDistance > COLW(0x20);
 }
 
@@ -1806,20 +1806,20 @@ static void rotatePoint3d(int relZ, int relY, int relX, unsigned char far **pp) 
     relY = -relY;
     relZ = -relZ;
     if (g_objHasRotation == 0) {
-        g_objDirX = relX;
-        g_objDirY = relZ;
-        g_objDirZ = relY;
+        g_objDirX = (int16)relX;
+        g_objDirY = (int16)relZ;
+        g_objDirZ = (int16)relY;
     } else {
         int16 *m = g_objOrientMatrix;
-        g_rotInputX = relY;
+        g_rotInputX = (int16)relY;
         transposeOrientationMatrix();
-        g_objDirX = dirRound(imul16(g_rotInputX, m[6]) + imul16(relZ, m[3]) + imul16(relX, m[0]));
-        g_objDirY = dirRound(imul16(g_rotInputX, m[7]) + imul16(relZ, m[4]) + imul16(relX, m[1]));
-        g_objDirZ = dirRound(imul16(g_rotInputX, m[8]) + imul16(relZ, m[5]) + imul16(relX, m[2]));
+        g_objDirX = (int16)dirRound(imul16(g_rotInputX, m[6]) + imul16(relZ, m[3]) + imul16(relX, m[0]));
+        g_objDirY = (int16)dirRound(imul16(g_rotInputX, m[7]) + imul16(relZ, m[4]) + imul16(relX, m[1]));
+        g_objDirZ = (int16)dirRound(imul16(g_rotInputX, m[8]) + imul16(relZ, m[5]) + imul16(relX, m[2]));
         transposeOrientationMatrix();
     }
     cnt = (*p++) & 0x1f;
-    g_modelEdgeCount = cnt;
+    g_modelEdgeCount = (int16)cnt;
     g_modelWideVtxFlag = (cnt > 0x10) ? 1 : 0;
     g_vtxSignMask.Lo = -1;
     g_vtxSignMask.Hi = -1;
@@ -1857,9 +1857,9 @@ static void emitModelVertex(int bx, int vx, int vy, int vz) {
     long sx = (imul16(cm[0], vx) + imul16(cm[3], vz) + imul16(cm[6], vy)) << 1;
     long sy = (imul16(cm[1], vx) + imul16(cm[4], vz) + imul16(cm[7], vy)) << 1;
     long sz = (imul16(cm[2], vx) + imul16(cm[5], vz) + imul16(cm[8], vy)) << 1;
-    VCAMX(bx) = sx + g_camBaseX;
-    VCAMY(bx) = sy + JOIN32(g_camTransXLo, g_camTransXHi);
-    setVtxDepth(bx >> 2, sz + JOIN32(g_camTransYLo, g_camTransYHi));
+    VCAMX(bx) = (int32)(sx + g_camBaseX);
+    VCAMY(bx) = (int32)(sy + JOIN32(g_camTransXLo, g_camTransXHi));
+    setVtxDepth(bx >> 2, (int32)(sz + JOIN32(g_camTransYLo, g_camTransYHi)));
     projectVertexToScreen(bx >> 2);
 }
 
@@ -1880,9 +1880,9 @@ static void transformVertexList(unsigned char far **pp) {
                 int vis = testVisibilityMask(&p);
                 int ref = (*p++) * 4;
                 if (!vis) continue;
-                VCAMX(bx) = g_camBaseX + DW(4 + ref);
-                VCAMY(bx) = JOIN32(g_camTransXLo, g_camTransXHi) + DW(0x25c + ref);
-                setVtxDepth(bx >> 2, JOIN32(g_camTransYLo, g_camTransYHi) + DW(0x4b4 + ref));
+                VCAMX(bx) = (int32)(g_camBaseX + DW(4 + ref));
+                VCAMY(bx) = (int32)(JOIN32(g_camTransXLo, g_camTransXHi) + DW(0x25c + ref));
+                setVtxDepth(bx >> 2, (int32)(JOIN32(g_camTransYLo, g_camTransYHi) + DW(0x4b4 + ref)));
                 projectVertexToScreen(bx >> 2);
             }
         } else {
@@ -1923,21 +1923,21 @@ int far transformModelVerticesFar(void) {
     if (size3d3_3 == 0) return 0;
     for (i = (int)size3d3_4 - 1; i >= 0; i--) {
         int c = g_replayLog.vertexX[i];
-        DW(0x70c + i * 4) = imul16(m[0], c) << 1;
-        DW(0x78c + i * 4) = imul16(m[1], c) << 1;
-        DW(0x80c + i * 4) = imul16(m[2], c) << 1;
+        DW(0x70c + i * 4) = (int32)(imul16(m[0], c) << 1);
+        DW(0x78c + i * 4) = (int32)(imul16(m[1], c) << 1);
+        DW(0x80c + i * 4) = (int32)(imul16(m[2], c) << 1);
     }
     for (i = (int)size3d3_6 - 1; i >= 0; i--) {
         int c = ((int16 *)g_modelVertZ)[i];
-        DW(0x88c + i * 4) = imul16(m[3], c) << 1;
-        DW(0x8ac + i * 4) = imul16(m[4], c) << 1;
-        DW(0x8cc + i * 4) = imul16(m[5], c) << 1;
+        DW(0x88c + i * 4) = (int32)(imul16(m[3], c) << 1);
+        DW(0x8ac + i * 4) = (int32)(imul16(m[4], c) << 1);
+        DW(0x8cc + i * 4) = (int32)(imul16(m[5], c) << 1);
     }
     for (i = (int)size3d3_5 - 1; i >= 0; i--) {
         int c = ((int16 *)g_modelVertY)[i];
-        DW(0x8ec + i * 4) = imul16(m[6], c) << 1;
-        DW(0x96c + i * 4) = imul16(m[7], c) << 1;
-        DW(0x9ec + i * 4) = imul16(m[8], c) << 1;
+        DW(0x8ec + i * 4) = (int32)(imul16(m[6], c) << 1);
+        DW(0x96c + i * 4) = (int32)(imul16(m[7], c) << 1);
+        DW(0x9ec + i * 4) = (int32)(imul16(m[8], c) << 1);
     }
     for (i = (int)size3d3_3 - 1; i >= 0; i--) {
         int bx = (buf3d3_1[i] & 0xff) * 4;
@@ -1954,9 +1954,9 @@ int far transformModelVerticesFar(void) {
  * single shaded point. */
 static void sceneObjPoint(unsigned char far *p) {
     if (g_camTransYHi < 1) return;
-    setVtxDepth(0, JOIN32(g_camTransYLo, g_camTransYHi));
-    VCAMX(0) = g_camBaseX;
-    VCAMY(0) = JOIN32(g_camTransXLo, g_camTransXHi);
+    setVtxDepth(0, (int32)JOIN32(g_camTransYLo, g_camTransYHi));
+    VCAMX(0) = (int32)g_camBaseX;
+    VCAMY(0) = (int32)JOIN32(g_camTransXLo, g_camTransXHi);
     p++; /* skip opcode */
     gfx_setColor((unsigned char)(colorLut[*p++] + g_objShade));
     projectVertexToScreen(0);
@@ -2001,10 +2001,10 @@ static void sceneObjEdgeRun(unsigned char far *p) {
             int ref = (*p++) * 4;
             long depthV = DW(0x4b4 + ref) + JOIN32(g_camTransYLo, g_camTransYHi);
             int dHi = HI16(depthV);
-            setVtxDepth(0, depthV);
+            setVtxDepth(0, (int32)depthV);
             if (dHi >= 1) {
-                VCAMX(0) = DW(0x004 + ref) + g_camBaseX;
-                VCAMY(0) = DW(0x25c + ref) + JOIN32(g_camTransXLo, g_camTransXHi);
+                VCAMX(0) = (int32)(DW(0x004 + ref) + g_camBaseX);
+                VCAMY(0) = (int32)(DW(0x25c + ref) + JOIN32(g_camTransXLo, g_camTransXHi));
                 gfx_setColor((unsigned char)edgeRunColor(dHi));
                 projectVertexToScreen(0);
                 g_lineX1 = g_lineX2 = (int16)vtxScratch.vproj.x.v[0];
@@ -2090,8 +2090,8 @@ static void insertSortedObject(unsigned char far *p) {
     if (g_curLod == 2 && g_objRenderMode == 5) dHi += 0x20;
 
     r = &g_sortRecs[slot];
-    r->depthLo = dLo;
-    r->depthHi = dHi;
+    r->depthLo = (int16)dLo;
+    r->depthHi = (int16)dHi;
     r->model = g_modelStreamPtr;
     r->relX = g_objRelX;
     r->relY = g_objRelY;
@@ -2133,21 +2133,21 @@ void far projectSceneObject(char far *model, int yaw, int pitch, int roll,
     unsigned char far *p;
     int opcode, cl;
 
-    g_objTransform[1] = yaw;
-    g_objTransform[2] = pitch;
-    g_objTransform[3] = roll;
+    g_objTransform[1] = (int16)yaw;
+    g_objTransform[2] = (int16)pitch;
+    g_objTransform[3] = (int16)roll;
     g_modelStreamPtr = model;
     p = (unsigned char far *)model;
     g_objRenderMode = *p++; /* render-mode byte */
-    g_objRelY = posY - g_viewPosY;
-    g_objTransform[0] = posZ - g_viewPosZ;
-    g_objRelX = posX - g_viewPosX;
+    g_objRelY = (int16)(posY - g_viewPosY);
+    g_objTransform[0] = (int16)(posZ - g_viewPosZ);
+    g_objRelX = (int16)(posX - g_viewPosX);
 
     if (transformAndCullObject(g_objRelY, g_objTransform[0], g_objRelX)) return;
 
     skipDisplayListByLod(&p);
     opcode = *p;
-    if (*(unsigned *)&p == 1 && g_detailLevel != DETAIL_HIGH) return;
+    /* The original draws the region's first model only at DETAIL_HIGH; here it is always drawn. */
     cl = opcode;
     if ((opcode & MODEL_STORE_TRANSFORM_MASK) == MODEL_STORE_TRANSFORM_MASK) {
         int idx = (*p) & MODEL_TRANSFORM_SLOT_MASK;
@@ -2189,12 +2189,12 @@ int far r3d_objTransformFar(char far *model, int yaw, int pitch, int roll,
     int i;
     unsigned char far *p;
     g_objRenderMode = *(unsigned char far *)model;
-    g_objTransform[1] = yaw;
-    g_objTransform[2] = pitch;
-    g_objTransform[3] = roll;
-    g_objRelY = posY - g_viewPosY;
-    g_objTransform[0] = posZ - g_viewPosZ;
-    g_objRelX = posX - g_viewPosX;
+    g_objTransform[1] = (int16)yaw;
+    g_objTransform[2] = (int16)pitch;
+    g_objTransform[3] = (int16)roll;
+    g_objRelY = (int16)(posY - g_viewPosY);
+    g_objTransform[0] = (int16)(posZ - g_viewPosZ);
+    g_objRelX = (int16)(posX - g_viewPosX);
 
     if (transformAndCullObject(g_objRelY, g_objTransform[0], g_objRelX)) return 1;
 
@@ -2316,12 +2316,12 @@ static void drawSortedLine(struct LineRec *ln) {
     /* Index the vertex arrays directly — VCAMX/VCAMY take the asm's BYTE offset
      * (vtx*4), so VCAMX(1) would alias vertex 0 and leave vertex 1 holding the
      * previous model's stale numerators. */
-    g_vtxCamX[0] = ln->baseXA;
-    g_vtxCamY[0] = ln->camXA;
-    setVtxDepth(0, ln->camYA);
-    g_vtxCamX[1] = ln->baseXB;
-    g_vtxCamY[1] = ln->camXB;
-    setVtxDepth(1, ln->camYB);
+    g_vtxCamX[0] = (int32)ln->baseXA;
+    g_vtxCamY[0] = (int32)ln->camXA;
+    setVtxDepth(0, (int32)ln->camYA);
+    g_vtxCamX[1] = (int32)ln->baseXB;
+    g_vtxCamY[1] = (int32)ln->camXB;
+    setVtxDepth(1, (int32)ln->camYB);
     dA = vtxScratch.vproj.in[0].div;
     dB = vtxScratch.vproj.in[1].div;
     if (dA < 1 && dB < 1) return; /* whole segment behind the near plane */

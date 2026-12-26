@@ -475,57 +475,12 @@ if(
         $<$<CXX_COMPILER_ID:AppleClang>:-ferror-limit=1000>
         $<$<CXX_COMPILER_ID:GNU>:-fmax-errors=1000>
     )
-    # Tables with 16-bit angles and offsets written as unsigned values.
-    set_source_files_properties(${SRC_DIR}/egdata.c PROPERTIES COMPILE_OPTIONS "-Wno-narrowing")
-    # Files that are clean of implicit integer truncation; add more as they are converted.
+    # No implicit integer truncation in our own sources (the OPL emulator is third-party).
     set_source_files_properties(
-        ${SRC_DIR}/asound/asopl.c
-        ${SRC_DIR}/asound/asound_model.c
-        ${SRC_DIR}/asound/asound_sdl.c
+        ${F15SE2_SOURCES}
         ${SRC_DIR}/asound/nsound.c
-        ${SRC_DIR}/dosfunc.c
-        ${SRC_DIR}/eg3dcam.c
-        ${SRC_DIR}/eg3dgrid.c
-        ${SRC_DIR}/eg3dmath.c
-        ${SRC_DIR}/eg3dview.c
-        ${SRC_DIR}/egfarbuf.c
-        ${SRC_DIR}/eghudm.c
-        ${SRC_DIR}/eginput.c
-        ${SRC_DIR}/egmain.c
-        ${SRC_DIR}/egmath.c
-        ${SRC_DIR}/egpic.c
-        ${SRC_DIR}/egstubs.c
-        ${SRC_DIR}/egsys.c
-        ${SRC_DIR}/egtick.c
-        ${SRC_DIR}/enaward.c
-        ${SRC_DIR}/endata.c
-        ${SRC_DIR}/enfile.c
-        ${SRC_DIR}/eninput.c
-        ${SRC_DIR}/enmain.c
-        ${SRC_DIR}/enmisc.c
-        ${SRC_DIR}/enrand.c
-        ${SRC_DIR}/entext.c
-        ${SRC_DIR}/f15.c
-        ${SRC_DIR}/joystick.c
-        ${SRC_DIR}/log.c
-        ${SRC_DIR}/r3d.c
-        ${SRC_DIR}/r3dmesh.c
-        ${SRC_DIR}/shared/cleanup.c
-        ${SRC_DIR}/shared/drawstr.c
-        ${SRC_DIR}/shared/file_io.c
-        ${SRC_DIR}/shared/filepic.c
-        ${SRC_DIR}/shared/miscimpl.c
-        ${SRC_DIR}/shared/ovlimpl.c
-        ${SRC_DIR}/shared/timer.c
-        ${SRC_DIR}/stalloc.c
-        ${SRC_DIR}/stdata.c
-        ${SRC_DIR}/stinit.c
-        ${SRC_DIR}/stmain.c
-        ${SRC_DIR}/stparse.c
-        ${SRC_DIR}/strand.c
-        ${SRC_DIR}/stsprit.c
+        ${SRC_DIR}/r3d_gl.c
         ${SRC_DIR}/vgapal.c
-        ${SRC_DIR}/worldxfer.c
         ${SRC_DIR}/xr.c
         PROPERTIES COMPILE_OPTIONS "-Wconversion;-Wno-sign-conversion"
     )

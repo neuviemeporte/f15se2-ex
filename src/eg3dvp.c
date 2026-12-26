@@ -6,10 +6,10 @@
 void setupViewport(const int16 *rect) {
     int16 height, width;
     /* The clip-rect fields are 16-bit words (descriptor indices 7..10). */
-    width = rect[10] - rect[9] + 1;
-    height = rect[8] - rect[7] + 1;
-    g_viewCenterX = ((width + 1) >> 1) - 1;
-    g_viewCenterY = ((height + 1) >> 1) - 1;
+    width = (int16)(rect[10] - rect[9] + 1);
+    height = (int16)(rect[8] - rect[7] + 1);
+    g_viewCenterX = (int16)(((width + 1) >> 1) - 1);
+    g_viewCenterY = (int16)(((height + 1) >> 1) - 1);
     if (rect[7] == 0) {
         g_viewCenterY = rect[8] == 199 ? 100 : 56;
     }

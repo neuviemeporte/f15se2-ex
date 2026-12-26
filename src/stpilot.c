@@ -111,18 +111,18 @@ void printPilot(int pilotIdx) {
     pilot = &hallfameBuf[pilotIdx];
     xPos = (pilotIdx < PILOTS_PER_COLUMN) ? PILOT_COL_LEFT : PILOT_COL_RIGHT;
     yPos = ((pilotIdx & (PILOTS_PER_COLUMN - 1)) * PILOT_ROW_HEIGHT) + PILOT_TOP_MARGIN;
-    clearRect(screenBuf, xPos, yPos - 1, xPos + PILOT_ENTRY_WIDTH, yPos + 32);
+    clearRect(screenBuf, (int16)xPos, (int16)(yPos - 1), (int16)(xPos + PILOT_ENTRY_WIDTH), (int16)(yPos + 32));
     screenDesc.color = (pilotIdx == selectedPilotIdx) ? COLOR_WHITE : COLOR_LIGHTGRAY;
     mystrcpy(todayMissStrBuf, ranks[pilot->rank & 0xf]);
     mystrcat(todayMissStrBuf, pilot->name);
-    drawStringCentered(screenBuf, todayMissStrBuf, xPos, yPos, 144);
+    drawStringCentered(screenBuf, todayMissStrBuf, (int16)xPos, (int16)yPos, 144);
     screenDesc.color = COLOR_LIGHTRED;
     screenDesc.font = 4;
     my_ltoa(pilot->total_score, todayMissStrBuf);
     mystrcat(todayMissStrBuf, " (");
     my_itoa(pilot->last_score, &todayMissStrBuf[mystrlen(todayMissStrBuf)]);
     mystrcat(todayMissStrBuf, ")");
-    drawStringCentered(screenBuf, todayMissStrBuf, xPos, yPos + 9, 144);
+    drawStringCentered(screenBuf, todayMissStrBuf, (int16)xPos, (int16)(yPos + 9), 144);
     screenDesc.font = 1;
     for (medalIdx = 0, totalMedalWidth = 0; medalIdx < 7; medalIdx++) {
         if ((pilot->medals & (1 << medalIdx)) == 0) continue;
@@ -134,7 +134,7 @@ void printPilot(int pilotIdx) {
     // display medals
     do {
         if ((pilot->medals & (1 << medalIdx)) == 0) continue;
-        showSprite(screenBuf[0], xPos, yPos, medalSpriteX[medalIdx], medalSpriteY[medalIdx], medalWidth[medalIdx], 16);
+        showSprite(screenBuf[0], (int16)xPos, (int16)yPos, medalSpriteX[medalIdx], medalSpriteY[medalIdx], medalWidth[medalIdx], 16);
         xPos += medalWidth[medalIdx] + 4;
     } while (++medalIdx < 7);
 }
@@ -157,7 +157,12 @@ void processPilotInput() {
             putch(CHAR_BELL);
             continue;
         case KEYCODE_ESC:
-            hallfameBuf[selectedPilotIdx].theater = hallfameBuf[selectedPilotIdx].difficulty = hallfameBuf[selectedPilotIdx].total_score = hallfameBuf[selectedPilotIdx].last_score = hallfameBuf[selectedPilotIdx].medals = hallfameBuf[selectedPilotIdx].rank = 0;
+            hallfameBuf[selectedPilotIdx].rank = 0;
+            hallfameBuf[selectedPilotIdx].medals = 0;
+            hallfameBuf[selectedPilotIdx].last_score = 0;
+            hallfameBuf[selectedPilotIdx].total_score = 0;
+            hallfameBuf[selectedPilotIdx].difficulty = 0;
+            hallfameBuf[selectedPilotIdx].theater = 0;
             pilotNameInput(screenBuf, MAX_PILOT_NAME_LEN, PILOT_NAME_HEIGHT, PILOT_NAME_HEIGHT, &hallfameBuf[selectedPilotIdx]);
             pilotToGameData((uint8 *)&hallfameBuf[selectedPilotIdx]);
             shiftIdx = selectedPilotIdx;
@@ -200,7 +205,7 @@ void blinkPilot() {
     if (pilotSelectFlag == 0) return;
     waitMdaCgaStatus(6);
     xPos = selectedPilotIdx < PILOTS_PER_COLUMN ? PILOT_COL_LEFT : PILOT_COL_RIGHT;
-    yPos = ((selectedPilotIdx & (PILOTS_PER_COLUMN - 1)) * PILOT_ROW_HEIGHT) + PILOT_TOP_MARGIN;
+    yPos = (int16)(((selectedPilotIdx & (PILOTS_PER_COLUMN - 1)) * PILOT_ROW_HEIGHT) + PILOT_TOP_MARGIN);
     gfx_switchColor(screenBuf, xPos, yPos, xPos + PILOT_ENTRY_WIDTH, yPos + PILOT_NAME_HEIGHT, blinkColors[blinkColorIdx], blinkColors[blinkColorIdx ^ 1]);
     blinkColorIdx ^= 1;
     gfx_commitPage();
@@ -213,10 +218,10 @@ void gameDataToPilot(struct Pilot *pilot) {
     }
     pilot->total_score = gameData->totalScore;
     pilot->last_score = gameData->lastScore;
-    pilot->theater = gameData->theater;
-    pilot->difficulty = gameData->difficulty;
-    pilot->rank = (gameData->rankHigh * 64) + gameData->rank;
-    pilot->medals = (uint8)((gameData->campaignProgress == 2) ? 0x20 : 0) + (uint8)((gameData->campaignProgress == 1) ? 0x40 : 0) + gameData->medals;
+    pilot->theater = (int8)gameData->theater;
+    pilot->difficulty = (int8)gameData->difficulty;
+    pilot->rank = (int8)((gameData->rankHigh * 64) + gameData->rank);
+    pilot->medals = (uint8)((uint8)((gameData->campaignProgress == 2) ? 0x20 : 0) + (uint8)((gameData->campaignProgress == 1) ? 0x40 : 0) + gameData->medals);
 }
 
 // TODO: change argument to struct Pilot
@@ -233,7 +238,7 @@ void pilotToGameData(const uint8 *pilotData) {
     gameData->medals = *(pilotData + ROSTER_UNK2) & 0x1f;
     gameData->rankHigh = *(pilotData + ROSTER_UNK1) >> 6;
     gameData->campaignProgress = 0;
-    gameData->pilotIdx = selectedPilotIdx;
+    gameData->pilotIdx = (uint16)selectedPilotIdx;
 }
 
 void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
@@ -245,8 +250,8 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
     blinkToggle = 0;
     xPos = (selectedPilotIdx < PILOTS_PER_COLUMN) ? PILOT_COL_LEFT : PILOT_COL_RIGHT;
     yPos = ((selectedPilotIdx & (PILOTS_PER_COLUMN - 1)) * PILOT_ROW_HEIGHT) + PILOT_TOP_MARGIN;
-    clearRect(page, xPos, yPos, xPos + PILOT_ENTRY_WIDTH, yPos + 35);
-    drawStringAt(page, ranks[0], xPos, yPos);
+    clearRect(page, (int16)xPos, (int16)yPos, (int16)(xPos + PILOT_ENTRY_WIDTH), (int16)(yPos + 35));
+    drawStringAt(page, ranks[0], (int16)xPos, (int16)yPos);
     xPos += (rankWidth = stringWidth(page, ranks[0]));
     rankWidth = PILOT_ENTRY_WIDTH - rankWidth;
     screenBuf[3] = 0;
@@ -259,24 +264,24 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
         case KEYCODE_CTRLX:
             nameLen = 0;
             pilot->name[0] = '\0';
-            clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
-            drawStringAt(page, pilot->name, xPos, yPos);
+            clearRect(page, (int16)xPos, (int16)yPos, (int16)(xPos + rankWidth), (int16)(yPos + c));
+            drawStringAt(page, pilot->name, (int16)xPos, (int16)yPos);
             break;
         case 8: // backspace
             if (nameLen > 0) {
                 nameLen--;
                 pilot->name[nameLen] = '\0';
                 // 2403 - duplicate code block coalesced with above
-                clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
-                drawStringAt(page, pilot->name, xPos, yPos);
+                clearRect(page, (int16)xPos, (int16)yPos, (int16)(xPos + rankWidth), (int16)(yPos + c));
+                drawStringAt(page, pilot->name, (int16)xPos, (int16)yPos);
             }
             break;
         default:
             if (keyCode >= 0x20 && keyCode <= 0x7f && nameLen < a && stringWidth(page, pilot->name) <= 144) {
-                pilot->name[nameLen++] = keyCode;
+                pilot->name[nameLen++] = (char)keyCode;
                 pilot->name[nameLen] = '\0';
-                clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
-                drawStringAt(page, pilot->name, xPos, yPos);
+                clearRect(page, (int16)xPos, (int16)yPos, (int16)(xPos + rankWidth), (int16)(yPos + c));
+                drawStringAt(page, pilot->name, (int16)xPos, (int16)yPos);
             }
             break;
         }
@@ -289,7 +294,7 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
             page[3] = pilotNameInputColors[blinkToggle];
             gfx_commitPage();
         }
-        keyCode = readInputKey();
+        keyCode = (uint16)readInputKey();
         if ((keyCode & 0xff) != 0) {
             keyCode &= 0xff;
         }

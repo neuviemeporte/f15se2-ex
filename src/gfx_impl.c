@@ -1038,7 +1038,7 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
                 uint8 bits = glyph[row];
                 for (col = 0; col < 8; col++) {
                     if (bits & 0x80) {
-                        float gx = penX + col, gy = (float)row;
+                        float gx = penX + (float)col, gy = (float)row;
                         float q[8];
                         q[0] = ax + gx * exX + gy * eyX;
                         q[1] = ay + gx * exY + gy * eyY;
@@ -1050,7 +1050,7 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
                         q[7] = ay + gx * exY + (gy + 1) * eyY;
                         r2d_submitQuadF(q, color, cx0, cy0, cx1, cy1);
                     }
-                    bits <<= 1;
+                    bits = (uint8)(bits << 1);
                 }
             }
         }
@@ -1203,8 +1203,8 @@ void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
     pitch = surf->pitch;
     if (x1 < 0) x1 = 0;
     if (y1 < 0) y1 = 0;
-    if (x2 >= surf->w) x2 = surf->w - 1;
-    if (y2 >= surf->h) y2 = surf->h - 1;
+    if (x2 >= surf->w) x2 = (int16)(surf->w - 1);
+    if (y2 >= surf->h) y2 = (int16)(surf->h - 1);
     if (x1 > x2) return;
     for (row = y1; row <= y2; row++) {
         memset(base + (size_t)row * pitch + x1, color, (size_t)(x2 - x1 + 1));
@@ -1408,16 +1408,16 @@ void FAR CDECL gfx_drawLine(uint16 ux1, uint16 uy1, uint16 ux2, uint16 uy2) {
             int outcode = code1 ? code1 : code2;
             int clipX = 0, clipY = 0;
             if (outcode & 8) {
-                clipX = x1 + (long)(x2 - x1) * (199 - y1) / (y2 - y1);
+                clipX = (int)(x1 + (long)(x2 - x1) * (199 - y1) / (y2 - y1));
                 clipY = 199;
             } else if (outcode & 4) {
-                clipX = x1 + (long)(x2 - x1) * (0 - y1) / (y2 - y1);
+                clipX = (int)(x1 + (long)(x2 - x1) * (0 - y1) / (y2 - y1));
                 clipY = 0;
             } else if (outcode & 2) {
-                clipY = y1 + (long)(y2 - y1) * (319 - x1) / (x2 - x1);
+                clipY = (int)(y1 + (long)(y2 - y1) * (319 - x1) / (x2 - x1));
                 clipX = 319;
             } else {
-                clipY = y1 + (long)(y2 - y1) * (0 - x1) / (x2 - x1);
+                clipY = (int)(y1 + (long)(y2 - y1) * (0 - x1) / (x2 - x1));
                 clipX = 0;
             }
             if (outcode == code1) {

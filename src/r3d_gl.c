@@ -435,13 +435,13 @@ static void gl_releaseMesh(R3DMesh mesh) { (void)mesh; }
  * viewport of Wv x Wh (320-space) with principal point (cx, cy) and a far depth
  * gate. The submitted vertex is camera-space (camX, camY, depth/65536). */
 static void buildProjection(int Wv, int Hv, int cx, int cy, float fGate) {
-    float ax = 1.0f / (128.0f * Wv);
-    float az = 2.0f * (float)cx / Wv - 1.0f;
+    float ax = 1.0f / (128.0f * (float)Wv);
+    float az = 2.0f * (float)cx / (float)Wv - 1.0f;
     /* Y focal boosted from the original 3/(512 Hv) to 5/(768 Hv): the original baked
      * a 3/4 grid Y-aspect (a DOS cost-saving) that left 3D ~10% wide even after the
      * 1.2 aspect-corrected present. 5/6 grid x 1.2 present = geometrically round. */
-    float by = 5.0f / (768.0f * Hv);
-    float bz = 1.0f - 2.0f * (float)cy / Hv;
+    float by = 5.0f / (768.0f * (float)Hv);
+    float bz = 1.0f - 2.0f * (float)cy / (float)Hv;
     /* Depth: NDC_z = -1 at dNear, +1 at fGate (w = depth, ~= world forward
      * distance). Keep dNear as large as the closest geometry allows: with a tiny
      * dNear nearly the whole depth range is wasted on the empty 0..dNear gap and
@@ -512,7 +512,7 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
 
     for (ringIx = 0; ringIx < 16; ringIx++)
         g_sphereRingRadii[ringIx] = g_sphereRingTable[ringIx];
-    g_sphereTiltZ = -g_spherePitch;
+    g_sphereTiltZ = (int16)(-g_spherePitch);
     /* Kept in float (the software path truncates to int): radiusScale ~= 0 when
      * the horizon sits at screen centre, so its integer step there is the whole
      * horizon displacement — a one-pixel pop as the view crosses the horizon. */
@@ -543,7 +543,7 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
 
     g_sphereRingRadii[0] = g_viewPosZ / 0x200;
     for (ringIx = 1; ringIx < 16; ringIx++)
-        g_sphereRingRadii[ringIx] = g_viewPosZ / ((16 - ringIx) * 0x20) - g_sphereRingRadii[0];
+        g_sphereRingRadii[ringIx] = (int16)(g_viewPosZ / ((16 - ringIx) * 0x20) - g_sphereRingRadii[0]);
     g_sphereRingRadii[0] = 0;
     for (ringIx = 0; ringIx < 17; ringIx++) {
         ringRad = (ringIx < 16) ? radiusScale - (float)g_sphereRingRadii[ringIx] : (float)-0x5848;
@@ -626,8 +626,8 @@ static void gl_beginSubScene(const R3DScene *s) {
     float scaleX, scaleY, fGate;
 
     r3d_setObjCullWiden(1, 1, 1, 1); /* the MFD is inside the pillarboxed 4:3 UI box */
-    setup3DTransform(s->viewport, s->angleX, s->angleY, s->angleZ,
-                     s->posX, s->posY, s->posZ, 0);
+    setup3DTransform(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
+                     (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 
     vpTop = s->viewport[7];
     vpBot = s->viewport[8];
@@ -662,10 +662,10 @@ static void gl_beginSubScene(const R3DScene *s) {
         lby = m.offY;
     }
     s_pixelScale = scaleX;
-    gx = lbx + (int)(vpLeft * scaleX);
-    gw = (int)(Wv * scaleX);
-    gh = (int)(Hv * scaleY);
-    gy = win_h - (lby + (int)(vpTop * scaleY)) - gh;
+    gx = lbx + (int)((float)vpLeft * scaleX);
+    gw = (int)((float)Wv * scaleX);
+    gh = (int)((float)Hv * scaleY);
+    gy = win_h - (lby + (int)((float)vpTop * scaleY)) - gh;
 
     glViewport(gx, gy, gw, gh);
     glScissor(gx, gy, gw, gh);
@@ -726,8 +726,8 @@ static void gl_beginScene(const R3DScene *s) {
      * (renderScene = 0 here): view matrix + position + viewport + spin advance +
      * sort reset. The GL submit reads g_viewRotMatrix / g_viewPos* indirectly via
      * r3d_objTransformFar. */
-    setup3DTransform(s->viewport, s->angleX, s->angleY, s->angleZ,
-                     s->posX, s->posY, s->posZ, 0);
+    setup3DTransform(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
+                     (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 #ifdef F15_VR
     if (s_vrEyes) applyHeadRotation();
 #endif
@@ -770,10 +770,10 @@ static void gl_beginScene(const R3DScene *s) {
      * uniform letterbox scale keeps the same proportions as 640x400 at any size.
      * gx/gw/gy/gh is the centred 4:3 sub-rect the letterboxed UI quad occupies. */
     {
-        int gx = lbx + (int)(vpLeft * scaleX);
-        int gw = (int)(Wv * scaleX);
-        int gh = (int)(Hv * scaleY);
-        int gy = win_h - (lby + (int)(vpTop * scaleY)) - gh;
+        int gx = lbx + (int)((float)vpLeft * scaleX);
+        int gw = (int)((float)Wv * scaleX);
+        int gh = (int)((float)Hv * scaleY);
+        int gy = win_h - (lby + (int)((float)vpTop * scaleY)) - gh;
         if (s_wide && !s_vrEyes) {
             /* Render the 3D across the WHOLE window and remap the projection so the
              * central 320-space region still lands on exactly the gx/gw/gy/gh pixels
@@ -783,12 +783,12 @@ static void gl_beginScene(const R3DScene *s) {
              * present — reveal more world. At 4:3 (gw==win_w, gh==win_h) the remap
              * is the identity, so nothing changes. */
             float ax = s_proj[0], az = s_proj[8], by = s_proj[5], bz = s_proj[9];
-            float C0 = (float)gx + 0.5f * gw * (1.0f + az);
-            float D0 = (float)gy + 0.5f * gh * (1.0f + bz);
-            s_proj[0] = ax * gw / win_w;
-            s_proj[8] = 2.0f * C0 / win_w - 1.0f;
-            s_proj[5] = by * gh / win_h;
-            s_proj[9] = 2.0f * D0 / win_h - 1.0f;
+            float C0 = (float)gx + 0.5f * (float)gw * (1.0f + az);
+            float D0 = (float)gy + 0.5f * (float)gh * (1.0f + bz);
+            s_proj[0] = ax * (float)gw / (float)win_w;
+            s_proj[8] = 2.0f * C0 / (float)win_w - 1.0f;
+            s_proj[5] = by * (float)gh / (float)win_h;
+            s_proj[9] = 2.0f * D0 / (float)win_h - 1.0f;
             glViewport(0, 0, win_w, win_h);
             glScissor(0, 0, win_w, win_h);
             s_vpW = (float)win_w;
@@ -813,12 +813,12 @@ static void gl_beginScene(const R3DScene *s) {
             if (s_vrEyes) {
                 /* Size the cockpit quad so a window pixel subtends the same angle as
                  * the flat projection, with the principal point straight ahead. */
-                float px = gx + 0.5f * gw * (1.0f + s_proj[8]);
-                float py = gy + 0.5f * gh * (1.0f + s_proj[9]);
-                float mppX = VR_COCKPIT_DIST / (0.5f * gw * s_proj[0] * 65536.0f);
-                float mppY = VR_COCKPIT_DIST / (0.5f * gh * s_proj[5] * 65536.0f);
-                xr_setScreen((0.5f * win_w - px) * mppX, (0.5f * win_h - py) * mppY,
-                             VR_COCKPIT_DIST, win_w * mppX, win_h * mppY);
+                float px = (float)gx + 0.5f * (float)gw * (1.0f + s_proj[8]);
+                float py = (float)gy + 0.5f * (float)gh * (1.0f + s_proj[9]);
+                float mppX = VR_COCKPIT_DIST / (0.5f * (float)gw * s_proj[0] * 65536.0f);
+                float mppY = VR_COCKPIT_DIST / (0.5f * (float)gh * s_proj[5] * 65536.0f);
+                xr_setScreen((0.5f * (float)win_w - px) * mppX, (0.5f * (float)win_h - py) * mppY,
+                             VR_COCKPIT_DIST, (float)win_w * mppX, (float)win_h * mppY);
                 r3d_setObjCullWiden(VR_CULL_WIDEN, 1, VR_CULL_WIDEN, 1);
             }
 #endif
@@ -1123,9 +1123,9 @@ static void drawSub(const GlSub *r) {
             X = pools.coordX[ix];
             Y = pools.coordY[iy];
             Z = pools.coordZ[iz];
-            camX = 2.0f * (cm[0] * X + cm[3] * Z + cm[6] * Y) + (float)r->camBase;
-            camY = 2.0f * (cm[1] * X + cm[4] * Z + cm[7] * Y) + (float)r->camX;
-            depth = 2.0f * (cm[2] * X + cm[5] * Z + cm[8] * Y) + (float)r->camY;
+            camX = 2.0f * (cm[0] * (float)X + cm[3] * (float)Z + cm[6] * (float)Y) + (float)r->camBase;
+            camY = 2.0f * (cm[1] * (float)X + cm[4] * (float)Z + cm[7] * (float)Y) + (float)r->camX;
+            depth = 2.0f * (cm[2] * (float)X + cm[5] * (float)Z + cm[8] * (float)Y) + (float)r->camY;
             depthRaw = (long)depth;
             if ((int)(depthRaw >> 16) < 1) continue; /* dHi >= 1 */
             drawDepthPoint(camX, camY, depthRaw, glEdgeRunColor((int)(depthRaw >> 16)));
@@ -1167,9 +1167,9 @@ static void drawSub(const GlSub *r) {
             float maxDd = 0.0f, rs;
             for (i = 0; i < l->nVerts; i++) {
                 int X = l->verts[i].x, Y = l->verts[i].y, Z = l->verts[i].z;
-                float cX = (2.0f * (cm[0] * X + cm[3] * Z + cm[6] * Y) + (float)r->camBase) / scaleDiv;
-                float cY = (2.0f * (cm[1] * X + cm[4] * Z + cm[7] * Y) + (float)r->camX) / scaleDiv;
-                float dp = (2.0f * (cm[2] * X + cm[5] * Z + cm[8] * Y) + (float)r->camY) / scaleDiv;
+                float cX = (2.0f * (cm[0] * (float)X + cm[3] * (float)Z + cm[6] * (float)Y) + (float)r->camBase) / scaleDiv;
+                float cY = (2.0f * (cm[1] * (float)X + cm[4] * (float)Z + cm[7] * (float)Y) + (float)r->camX) / scaleDiv;
+                float dp = (2.0f * (cm[2] * (float)X + cm[5] * (float)Z + cm[8] * (float)Y) + (float)r->camY) / scaleDiv;
                 float dd = (cX - sox) * snx + (cY - soy) * sny + (dp - soz) * snz;
                 if (dd < 0.0f) dd = -dd;
                 if (dd > maxDd) maxDd = dd;
@@ -1191,9 +1191,9 @@ static void drawSub(const GlSub *r) {
         int nProj = 0;
         for (i = 0; i < l->nVerts; i++) {
             int X = l->verts[i].x, Y = l->verts[i].y, Z = l->verts[i].z;
-            float camX = (2.0f * (cm[0] * X + cm[3] * Z + cm[6] * Y) + (float)r->camBase) / scaleDiv;
-            float camY = (2.0f * (cm[1] * X + cm[4] * Z + cm[7] * Y) + (float)r->camX) / scaleDiv;
-            float depth = (2.0f * (cm[2] * X + cm[5] * Z + cm[8] * Y) + (float)r->camY) / scaleDiv;
+            float camX = (2.0f * (cm[0] * (float)X + cm[3] * (float)Z + cm[6] * (float)Y) + (float)r->camBase) / scaleDiv;
+            float camY = (2.0f * (cm[1] * (float)X + cm[4] * (float)Z + cm[7] * (float)Y) + (float)r->camX) / scaleDiv;
+            float depth = (2.0f * (cm[2] * (float)X + cm[5] * (float)Z + cm[8] * (float)Y) + (float)r->camY) / scaleDiv;
             if (r->shadow) {
                 /* Drop the vertex onto the ground plane along world-up, then lift the
                  * whole plane toward the camera so it clears the ground (no z-fight). */
@@ -1342,7 +1342,7 @@ static void drawSub(const GlSub *r) {
              * (|posZ| small). The object's world altitude is the clean signal — a
              * road tile sits at ~0, a flying plane carries its altitude — so a level
              * antenna up in the air keeps the camera-facing ribbon. */
-            if (vert < WIRE_FLAT_VERT && r->posZ < 1.0f) {
+            if (vert < WIRE_FLAT_VERT && (float)r->posZ < 1.0f) {
                 /* GROUND: one horizontal offset for both ends = normalize(cross(up,
                  * lineDir)) * hw — a flat parallelogram lying on the ground. */
                 float gx = uy * dz - uz * dy;
@@ -1572,7 +1572,7 @@ static void drawVrDome(float farGl) {
     for (k = 0; k < 16; k++) {
         sky[k] = SDL_atanf((float)g_sphereRingTable[k] / 256.0f);
         gnd[k] = k == 0 ? 0.0f
-                        : SDL_atanf(((float)s_vrViewPosZ / ((16 - k) * 0x20) -
+                        : SDL_atanf(((float)s_vrViewPosZ / (float)((16 - k) * 0x20) -
                                      (float)s_vrViewPosZ / 0x200) / 256.0f);
     }
     sky[16] = gnd[16] = SDL_PI_F * 0.5f;
@@ -2378,8 +2378,8 @@ static void composePageBackdrop(SDL_Surface *page, int shakeOffset) {
         r2d_computeMapping(w, h, win_w, win_h, 0, &m);
         scaleX = m.scaleX;
         scaleY = m.scaleY;
-        qw = (int)(w * scaleX);
-        qh = (int)(h * scaleY);
+        qw = (int)((float)w * scaleX);
+        qh = (int)((float)h * scaleY);
         lbx = m.offX;
         lby = m.offY;
     }
@@ -2412,10 +2412,10 @@ static void composePageBackdrop(SDL_Surface *page, int shakeOffset) {
     glEnable(GL_BLEND);
     overlayBlend();
 
-    shake = shakeOffset * scaleX;
+    shake = (float)shakeOffset * scaleX;
     {
-        float x0 = lbx - shake, y0 = (float)lby;
-        float x1 = lbx + qw - shake, y1 = (float)(lby + qh);
+        float x0 = (float)lbx - shake, y0 = (float)lby;
+        float x1 = (float)(lbx + qw) - shake, y1 = (float)(lby + qh);
         glBegin(GL_QUADS);
         glTexCoord2f(0, 0); glVertex2f(x0, y0);
         glTexCoord2f(1, 0); glVertex2f(x1, y0);

@@ -28,10 +28,10 @@ void drawProjectionSphere(int16 skyColor) {
     }
     for (ringIx = 0; ringIx < 16; ringIx++)
         g_sphereRingRadii[ringIx] = g_sphereRingTable[ringIx];
-    g_sphereTiltZ = -g_spherePitch;
+    g_sphereTiltZ = (int16)(-g_spherePitch);
     radiusScale = (int16)(((int32)g_sphereRadius << 8) / (int32)(g_sphereDistZ < 0x200 ? 0x200 : g_sphereDistZ));
     if (g_extraScaleShift != 0) {
-        radiusScale <<= g_extraScaleShift;
+        radiusScale = (int16)(radiusScale << g_extraScaleShift);
     }
     if (g_halfScaleRender != 0) {
         radiusScale >>= 1;
@@ -45,14 +45,14 @@ void drawProjectionSphere(int16 skyColor) {
             } else {
                 ringRad = 0x5848;
             }
-            i = fixedMulQ14(-0x5848, g_sphereRoll);
-            j = fixedMulQ14(ringRad, g_sphereTiltZ);
-            rearX[ringIx] = (g_viewCenterX + i) - j;
-            foreX[ringIx] = -i + g_viewCenterX - j;
-            i = fixedMulQ14(ringRad, g_sphereRoll);
-            j = fixedMulQ14(-0x5848, g_sphereTiltZ);
-            rearY[ringIx] = -(-(((i + j) >> 2) - i) + j) + g_viewCenterY;
-            foreY[ringIx] = (((i - j) >> 2) + g_viewCenterY) - i + j;
+            i = (int16)fixedMulQ14(-0x5848, g_sphereRoll);
+            j = (int16)fixedMulQ14(ringRad, g_sphereTiltZ);
+            rearX[ringIx] = (int16)((g_viewCenterX + i) - j);
+            foreX[ringIx] = (int16)(-i + g_viewCenterX - j);
+            i = (int16)fixedMulQ14(ringRad, g_sphereRoll);
+            j = (int16)fixedMulQ14(-0x5848, g_sphereTiltZ);
+            rearY[ringIx] = (int16)(-(-(((i + j) >> 2) - i) + j) + g_viewCenterY);
+            foreY[ringIx] = (int16)((((i - j) >> 2) + g_viewCenterY) - i + j);
         }
     }
     ringIx = 0;
@@ -71,7 +71,7 @@ void drawProjectionSphere(int16 skyColor) {
     g_sphereRingRadii[0] = g_viewPosZ / 0x200;
     ringIx = 1;
     do {
-        g_sphereRingRadii[ringIx] = g_viewPosZ / ((16 - ringIx) * 0x20) - g_sphereRingRadii[0];
+        g_sphereRingRadii[ringIx] = (int16)(g_viewPosZ / ((16 - ringIx) * 0x20) - g_sphereRingRadii[0]);
         ringIx++;
     } while (ringIx < 16);
     g_sphereRingRadii[0] = 0;
@@ -84,14 +84,14 @@ void drawProjectionSphere(int16 skyColor) {
             } else {
                 ringRad = -0x5848;
             }
-            i = fixedMulQ14(-0x5848, g_sphereRoll);
-            j = fixedMulQ14(ringRad, g_sphereTiltZ);
-            rearX[ringIx] = (g_viewCenterX + i) - j;
-            foreX[ringIx] = -i + g_viewCenterX - j;
-            i = fixedMulQ14(ringRad, g_sphereRoll);
-            j = fixedMulQ14(-0x5848, g_sphereTiltZ);
-            rearY[ringIx] = -(-(((i + j) >> 2) - i) + j) + g_viewCenterY;
-            foreY[ringIx] = (((i - j) >> 2) + g_viewCenterY) - i + j;
+            i = (int16)fixedMulQ14(-0x5848, g_sphereRoll);
+            j = (int16)fixedMulQ14(ringRad, g_sphereTiltZ);
+            rearX[ringIx] = (int16)((g_viewCenterX + i) - j);
+            foreX[ringIx] = (int16)(-i + g_viewCenterX - j);
+            i = (int16)fixedMulQ14(ringRad, g_sphereRoll);
+            j = (int16)fixedMulQ14(-0x5848, g_sphereTiltZ);
+            rearY[ringIx] = (int16)(-(-(((i + j) >> 2) - i) + j) + g_viewCenterY);
+            foreY[ringIx] = (int16)((((i - j) >> 2) + g_viewCenterY) - i + j);
         }
     }
     ringIx = 0;

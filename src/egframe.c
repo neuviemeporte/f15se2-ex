@@ -58,11 +58,11 @@ static void placeStartingAircraft(void) {
                     g_simObjects[i].flags.b[0] |= AIRCRAFTF_PRESENT;
                     g_simObjects[i].alt = 2200;
                     g_simObjects[i].speed = 300;
-                    g_simObjects[i].posX = i * 12 + g_playerMapX - 36;
-                    g_simObjects[i].posY = g_playerMapY - (i * 0x20 + 150) * g_takeoffNorthDir;
+                    g_simObjects[i].posX = (uint16)(i * 12 + g_playerMapX - 36);
+                    g_simObjects[i].posY = (uint16)(g_playerMapY - (i * 0x20 + 150) * g_takeoffNorthDir);
                     g_simObjects[i].worldX = (int32)g_simObjects[i].posX * 32;
                     g_simObjects[i].worldY = (int32)g_simObjects[i].posY * 32;
-                    g_simObjects[i].heading.w = g_ourHead + 0x8000;
+                    g_simObjects[i].heading.w = (int16)(g_ourHead + 0x8000);
                 }
             }
         }
@@ -72,7 +72,7 @@ static void placeStartingAircraft(void) {
         g_simObjects[1].alt = 2100;
         g_simObjects[1].speed = 700;
         g_simObjects[1].posX = g_playerMapX;
-        g_simObjects[1].posY = 80 * g_takeoffNorthDir + g_playerMapY;
+        g_simObjects[1].posY = (uint16)(80 * g_takeoffNorthDir + g_playerMapY);
         g_simObjects[1].worldX = (int32)g_simObjects[1].posX * 32;
         g_simObjects[1].worldY = (int32)g_simObjects[1].posY * 32;
         g_simObjects[1].heading.w = g_ourHead;
@@ -190,7 +190,7 @@ static void findLandingBase(void) {
         if ((g_mapTargets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) != 0 &&
             (g_mapTargets[i].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY)) != 0 &&
             (g_mapTargets[i].flags & TARGETF_AIRSTRIP) == 0) {
-            tmp = rangeApprox(g_playerMapX - g_mapTargets[i].mapX, g_playerMapY - g_mapTargets[i].mapY);
+            tmp = (int16)rangeApprox(g_playerMapX - g_mapTargets[i].mapX, g_playerMapY - g_mapTargets[i].mapY);
             if (tmp < g_friendlyBaseDistance) {
                 g_friendlyBaseDistance = tmp;
                 g_landingBaseIndex = i;
@@ -222,17 +222,17 @@ static void parkBaseAircraft(void) {
         g_simObjects[objIdx].posX = g_mapTargets[g_landingBaseIndex].mapX;
         g_simObjects[objIdx].posY = g_mapTargets[g_landingBaseIndex].mapY;
         if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER) != 0) {
-            g_simObjects[objIdx].posX += g_takeoffNorthDir * 5;
-            g_simObjects[objIdx].posY += (i & 1) * g_takeoffNorthDir * 0x10;
+            g_simObjects[objIdx].posX = (uint16)(g_simObjects[objIdx].posX + (g_takeoffNorthDir * 5));
+            g_simObjects[objIdx].posY = (uint16)(g_simObjects[objIdx].posY + ((i & 1) * g_takeoffNorthDir * 0x10));
             g_simObjects[objIdx].alt = 132;
         } else {
             g_simObjects[objIdx].posX += 10;
-            g_simObjects[objIdx].posY += ((i + g_landingBaseIndex) & 3) * 0x10;
+            g_simObjects[objIdx].posY = (uint16)(g_simObjects[objIdx].posY + (((i + g_landingBaseIndex) & 3) * 0x10));
             g_simObjects[objIdx].alt = 4;
         }
         g_simObjects[objIdx].worldX = (int32)g_simObjects[objIdx].posX << 5;
         g_simObjects[objIdx].worldY = (int32)g_simObjects[objIdx].posY << 5;
-        g_simObjects[objIdx].heading.w = -randomRange(0x4000);
+        g_simObjects[objIdx].heading.w = (int16)(-randomRange(0x4000));
         g_simObjects[objIdx].spec = g_mapTargets[g_landingBaseIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
         if (g_mapTargets[g_landingBaseIndex].flags & TARGETF_NEUTRAL) {
             g_simObjects[objIdx].spec = 9;
@@ -303,7 +303,9 @@ static void flyAutomaticLanding(void) {
     int16 i;
 
     if (abs(g_playerMapX - g_mapTargets[g_landingBaseIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) < 0x10) {
-        g_setThrust = g_velocity = g_altitude = 0;
+        g_altitude = 0;
+        g_velocity = 0;
+        g_setThrust = 0;
         g_playerWorldX = (int32)g_mapTargets[g_landingBaseIndex].mapX << 5;
         g_playerWorldY = (int32)(0x8000 - g_mapTargets[g_landingBaseIndex].mapY) << 5;
     } else {
@@ -417,7 +419,7 @@ static void updateEnemyAlert(void) {
 
 void updateFrame(void) {
     g_playerMapX = (int16)((g_playerWorldX + 0x10L) >> 5);
-    g_playerMapY = -((int16)((g_playerWorldY + 0x10L) >> 5) - 0x8000);
+    g_playerMapY = (int16)(-((int16)((g_playerWorldY + 0x10L) >> 5) - 0x8000));
 
     if (g_initPhase == 1) {
         initMissionState();
@@ -473,7 +475,7 @@ void updateFrame(void) {
     checkGroundCrash();
     checkObjectCollision();
 
-    g_deckLandingAngle = (g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER && g_friendlyBaseDistance < 0x500) ? (((g_takeoffNorthDir << 8) / g_frameRateScaling) + g_deckLandingAngle) & 0xfff : 0;
+    g_deckLandingAngle = (int16)((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER && g_friendlyBaseDistance < 0x500) ? (((g_takeoffNorthDir << 8) / g_frameRateScaling) + g_deckLandingAngle) & 0xfff : 0);
 
     frameTick++;
     if (frameTick % g_frameRateScaling == 0) {
@@ -511,7 +513,7 @@ void dispatchKeyScancode(void) {
 }
 
 void countermeasures(int16 eventType) {
-    const char *name;
+    const char *name = "";
     int16 i, slot;
 
     slot = -1;
@@ -528,7 +530,7 @@ void countermeasures(int16 eventType) {
             mapEvents[slot].mapY = g_playerMapY;
             mapEvents[slot].type = eventType;
             mapEvents[slot].ttl =
-                -(g_difficulty * 3 - 15) * g_frameRateScaling;
+                (int16)(-(g_difficulty * 3 - 15) * g_frameRateScaling);
             switch (eventType) {
             case DECOY_FLARE:
                 name = "Flare";
@@ -574,18 +576,18 @@ void updateBulletsAndFire(void) {
     if (!(frameTick & 1)) {
         return;
     }
-    slot = (frameTick >> 1) % g_bulletTrackCount;
+    slot = (int16)((frameTick >> 1) % g_bulletTrackCount);
     firing = readAxisInput(0);
     if (!firing) goto no_fire;
     if (g_gunAmmo <= 0) goto no_fire;
     if (g_ejectState != 0) goto no_fire;
-    g_gunAmmo = clampRange(g_gunAmmo - 40 / g_frameRateScaling, 0, 1000);
+    g_gunAmmo = clampRange((int16)(g_gunAmmo - 40 / g_frameRateScaling), 0, 1000);
     makeSound(SOUND_GUN, 2);
     /* Round leaves the barrel along the airframe axis plus the M61's dispersion
      * cone; magnitude in fine units per step (the original 186 coarse/s). */
     yaw = (int16)g_ourHead + gunSpreadAngle();
     pitch = (int16)g_ourPitch + gunSpreadAngle();
-    mag = (186 << 5) / g_frameRateScaling;
+    mag = (int16)((186 << 5) / g_frameRateScaling);
     bulletTracks[slot].velZ = sinMul(pitch, mag);
     mag = cosMul(pitch, mag);
     bulletTracks[slot].velX = sinMul(yaw, mag);
@@ -612,7 +614,7 @@ void updateTracerParticles() {
     if (g_smokeSourceIdx != -1) {
         for (i = 0; i < 8; i++) {
             g_particles[i].alt += 10;
-            g_particles[i].posY += g_particles[i].alt >> 9;
+            g_particles[i].posY = (int16)(g_particles[i].posY + (g_particles[i].alt >> 9));
             *(((char *)&g_particles[i].spin) + 1) += 6;
         }
         if (!((char)frameTick & 0x0f)) {
@@ -620,7 +622,7 @@ void updateTracerParticles() {
             g_particles[slot].posX = g_mapTargets[g_smokeSourceIdx].mapX;
             g_particles[slot].posY = g_mapTargets[g_smokeSourceIdx].mapY;
             g_particles[slot].alt = 0x80;
-            g_particles[slot].spin = randomRange(0x100) << 8;
+            g_particles[slot].spin = (int16)(randomRange(0x100) << 8);
             g_smokeParticleSlot = slot;
         }
     }
@@ -646,7 +648,7 @@ void initFrameRandom(void) {
     if (g_nightMode && g_dacSupported) {
         setupDac();
     }
-    g_unusedFrameVal = (seedSum & 0xF) << 8;
+    g_unusedFrameVal = (int16)((seedSum & 0xF) << 8);
     g_missionTick = 0;
 }
 
@@ -703,7 +705,7 @@ void finalizeMission(int outcome) {
         return;
     }
     g_missionEndedFlag[0] = 1;
-    commData->bailoutSurvived = outcome;
+    commData->bailoutSurvived = (int16)outcome;
     /* Landing type the debrief reads (1=crashed, 2=ejected, 3=landed). START
      * defaults it to 3, so crash/eject must be set or the debrief reports a landing. */
     if (g_ejectState != 0) {
@@ -734,7 +736,7 @@ void scheduleTimedEvent(ViewMode viewMode, int16 delay) {
         return;
     }
     g_viewMode = viewMode;
-    g_directorEventDeadline = delay * g_frameRateScaling + frameTick;
+    g_directorEventDeadline = (int16)(delay * g_frameRateScaling + frameTick);
 }
 
 void generateRandomRadioMessage(void) {
@@ -747,7 +749,7 @@ void generateRandomRadioMessage(void) {
     g_directorMode = 2;
     switch (randomRange(3)) {
     case 0:
-        idx = randomRange(g_mapTargetCount - 3) + 3;
+        idx = (int16)(randomRange(g_mapTargetCount - 3) + 3);
         g_viewTargetObj = idx + VIEWOBJ_TARGET;
         g_viewMode = VIEW_MISSILE;
         placeString(idx);
@@ -755,7 +757,7 @@ void generateRandomRadioMessage(void) {
         break;
     case 1:
         do {
-            idx = randomRange(g_mapPlaneCount);
+            idx = (int16)randomRange(g_mapPlaneCount);
         } while (g_simObjects[idx].speed == 0);
         g_viewTargetObj = idx + VIEWOBJ_AIRCRAFT;
         g_viewMode = VIEW_MISSILE;
@@ -775,10 +777,10 @@ void appendMapEvent(int16 eventType, int16 eventArg) {
         return;
     }
     g_replayLog.events[g_eventLogCount].coord = g_missionTick;
-    g_replayLog.events[g_eventLogCount].screenX = (uint16)g_playerMapX >> 7;
-    g_replayLog.events[g_eventLogCount].screenY = (uint16)g_playerMapY >> 7;
-    g_replayLog.events[g_eventLogCount].type = eventType;
-    g_replayLog.events[g_eventLogCount].arg = eventArg;
+    g_replayLog.events[g_eventLogCount].screenX = (uint8)((uint16)g_playerMapX >> 7);
+    g_replayLog.events[g_eventLogCount].screenY = (uint8)((uint16)g_playerMapY >> 7);
+    g_replayLog.events[g_eventLogCount].type = (uint8)eventType;
+    g_replayLog.events[g_eventLogCount].arg = (uint8)eventArg;
     g_eventLogCount++;
     g_replayLog.events[g_eventLogCount].type = 0;
 }
@@ -815,19 +817,19 @@ void initMissionStrings() {
         g_playerWorldX = ((int32)waypoints[0].mapX << 5) + 2;
         g_playerWorldY = (0x8000 - (int32)waypoints[0].mapY) << 5;
     }
-    g_playerMapX = (g_playerWorldX + 0x10) >> 5;
-    g_playerMapY = 0x8000 - ((g_playerWorldY + 0x10) >> 5);
+    g_playerMapX = (int16)((g_playerWorldX + 0x10) >> 5);
+    g_playerMapY = (int16)(0x8000 - ((g_playerWorldY + 0x10) >> 5));
 }
 
 void findWaypointFeatures() {
     int16 nameIdx, slot;
 
-    nameIdx = size3d3;
+    nameIdx = (int16)size3d3;
     for (slot = 0; slot < 2; slot++) {
         if (g_targetSlots[slot].flags >> 8 != 0) {
             g_nearestTileObj = findNearestTileObject(
                 (uint32)(uint16)g_mapTargets[g_targetSlots[slot].targetIndex].mapX << 5,
-                (0x8000L - (uint32)(uint16)g_mapTargets[g_targetSlots[slot].targetIndex].mapY) << 5);
+                (uint32)((0x8000L - (uint32)(uint16)g_mapTargets[g_targetSlots[slot].targetIndex].mapY) << 5));
             if (g_nearestTileObj != 0) {
                 g_unitSideTable[nameIdx] = g_unitSideTable[g_nearestTileObj->id];
                 /* The pool has no room to spare; cut the name off at its end. */
@@ -838,7 +840,7 @@ void findWaypointFeatures() {
                 memmove(name, g_targetNameTable[g_nearestTileObj->id], length);
                 name[length] = 0;
                 g_targetNameTable[nameIdx + 1] = name + length < lastByte ? name + length + 1 : lastByte;
-                addTileEntry(g_nearestTileObj, shapeDataOffset(nameIdx + 0x100), nameIdx + 0x100);
+                addTileEntry(g_nearestTileObj, (int16)shapeDataOffset(nameIdx + 0x100), (char)(nameIdx + 0x100));
             }
             g_mapTargets[g_targetSlots[slot].targetIndex].nameIndex = nameIdx + 0x100;
             nameIdx++;

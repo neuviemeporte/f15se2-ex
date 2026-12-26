@@ -26,8 +26,8 @@ static R3DMesh sw_registerMesh(R3DMesh raw) { return raw; }
 static void sw_releaseMesh(R3DMesh mesh) { (void)mesh; }
 
 static void sw_beginScene(const R3DScene *s) {
-    setup3DTransform(s->viewport, s->angleX, s->angleY, s->angleZ,
-                     s->posX, s->posY, s->posZ, s->renderScene);
+    setup3DTransform(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
+                     (int16)s->posX, (int16)s->posY, (int16)s->posZ, (int16)s->renderScene);
 }
 
 static void sw_submit(const R3DSubmit *o) {

@@ -52,7 +52,7 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
 
     relX = g_playerMapX - worldX;
     relY = worldY - g_playerMapY;
-    relZ = (worldZ - g_playerViewAlt) >> 5;
+    relZ = (int16)((worldZ - g_playerViewAlt) >> 5);
 
     if (g_viewMode & VIEWF_EXTERNAL) {
         relX -= (int16)((g_playerWorldX - g_camEyeX) >> 5);
@@ -81,8 +81,8 @@ void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
 
     vtxScratch.vproj.x.lo = (int16)((camX << 8) / camDepth) + 160;
     vtxScratch.vproj.y.lo = (int16)((camY << 8) / camDepth);
-    vtxScratch.vproj.y.lo -= vtxScratch.vproj.y.lo >> 1 >> 1;
-    vtxScratch.vproj.y.lo += (g_pageFront[8] == 199) ? 100 : 56;
+    vtxScratch.vproj.y.lo = (int16)(vtxScratch.vproj.y.lo - (vtxScratch.vproj.y.lo >> 1 >> 1));
+    vtxScratch.vproj.y.lo = (int16)(vtxScratch.vproj.y.lo + ((g_pageFront[8] == 199) ? 100 : 56));
 
     g_projDepth = (int16)(camDepth >> 3);
 
@@ -128,9 +128,9 @@ void projectWorldToHudFine(int32 fineX, int32 fineY, int fineZ) {
     ry = (int)(relY >> sh);
     rz = (int)(relZ >> sh);
 
-    camX = rotateVectorComponent(0, rx, ry, rz);
-    camY = rotateVectorComponent(1, rx, ry, rz);
-    camDepth = rotateVectorComponent(2, rx, ry, rz);
+    camX = rotateVectorComponent(0, (int16)rx, (int16)ry, (int16)rz);
+    camY = rotateVectorComponent(1, (int16)rx, (int16)ry, (int16)rz);
+    camDepth = rotateVectorComponent(2, (int16)rx, (int16)ry, (int16)rz);
 
     if (camDepth >= 0) {
         vtxScratch.vproj.x.lo = -1;
@@ -147,10 +147,10 @@ void projectWorldToHudFine(int32 fineX, int32 fineY, int fineZ) {
         return;
     }
 
-    vtxScratch.vproj.x.lo = (int)((camX << 8) / camDepth) + 160;
-    vtxScratch.vproj.y.lo = (int)((camY << 8) / camDepth);
-    vtxScratch.vproj.y.lo -= vtxScratch.vproj.y.lo >> 1 >> 1;
-    vtxScratch.vproj.y.lo += (g_pageFront[8] == 199) ? 100 : 56;
+    vtxScratch.vproj.x.lo = (int16)((int)((camX << 8) / camDepth) + 160);
+    vtxScratch.vproj.y.lo = (int16)((camY << 8) / camDepth);
+    vtxScratch.vproj.y.lo = (int16)(vtxScratch.vproj.y.lo - (vtxScratch.vproj.y.lo >> 1 >> 1));
+    vtxScratch.vproj.y.lo = (int16)(vtxScratch.vproj.y.lo + ((g_pageFront[8] == 199) ? 100 : 56));
 
     /* Same perspective divide in float: the box draws from these on the GL overlay
      * so its centre isn't quantized to the 320x200 grid (worst up close). The GL 3D
@@ -163,7 +163,7 @@ void projectWorldToHudFine(int32 fineX, int32 fineY, int fineZ) {
 
     /* camDepth is in 2^sh-fine units; the coarse depth is camDepth * 2^(sh-5) and
      * g_projDepth is that >> 3, i.e. camDepth >> (8 - sh). */
-    g_projDepth = (sh <= 8) ? (int)(camDepth >> (8 - sh)) : (int)(camDepth << (sh - 8));
+    g_projDepth = (int16)((sh <= 8) ? (int)(camDepth >> (8 - sh)) : (int)(camDepth << (sh - 8)));
 
     if (vtxScratch.vproj.x.lo < 0 || vtxScratch.vproj.x.lo > 319) {
         g_offscreenProjX = vtxScratch.vproj.x.lo;
@@ -187,9 +187,9 @@ int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ) {
 int16 findWaypointEntry(int16 mapX, int16 mapY) {
     int16 idx;
 
-    if ((g_nearestTileObj = findNearestTileObject((int32)mapX << 5, (0x8000L - (int32)mapY) << 5))) {
-        mapX = g_nearestTileObj->x >> 5;
-        mapY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
+    if ((g_nearestTileObj = findNearestTileObject((int32)mapX << 5, (uint32)((0x8000L - (int32)mapY) << 5)))) {
+        mapX = (int16)(g_nearestTileObj->x >> 5);
+        mapY = (int16)(-((int16)(g_nearestTileObj->y >> 5) - 0x8000));
         for (idx = 1; idx < g_mapTargetCount; idx++) {
             if (g_mapTargets[idx].mapX == mapX && g_mapTargets[idx].mapY == mapY) {
                 return idx;
@@ -220,9 +220,9 @@ int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
     dx = g_playerMapX - targetX;
     dy = g_playerMapY - targetY;
     if (wantBearing != 0) {
-        g_targetBearing = computeBearing(-dx, dy);
+        g_targetBearing = computeBearing((int16)(-dx), dy);
     }
-    g_targetRange = rangeApprox(dx, dy);
+    g_targetRange = (int16)rangeApprox(dx, dy);
     return g_targetRange;
 }
 

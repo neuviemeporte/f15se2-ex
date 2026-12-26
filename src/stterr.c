@@ -25,34 +25,34 @@ struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
     for (level = 1; level <= 2; level++) {
         for (i = 0; i < 9; i++) {
             fx = scaleCoordByLevel(level, worldX);
-            gridX = fx >> 0xc;
+            gridX = (int16)(fx >> 0xc);
             x1 = (int16)fx & 0xfff;
             fx = scaleCoordByLevel(level, worldY);
-            y1 = fx >> 0xc;
+            y1 = (int16)(fx >> 0xc);
             dy = (int16)fx & 0xfff;
-            dx = dirDeltaX[i];
-            rowOff = dirDeltaY[i];
+            dx = (int16)dirDeltaX[i];
+            rowOff = (int16)dirDeltaY[i];
             /* Neighbour cell pixel offset. The original indexed a table about its
                base by the cell delta (dx/rowOff in {-1,0,1}); in the DOS binary the
                negative indices aliased the tail of dirDeltaY to form the symmetric
                table {-0x2000,-0x1000,0,+0x1000,+0x2000}. The native equivalent of
                that for a one-cell delta is simply delta * 0x1000. */
-            sy = dx * 0x1000 - x1 + 0x800;
-            tmp = rowOff * 0x1000 - dy + 0x800;
+            sy = (int16)(dx * 0x1000 - x1 + 0x800);
+            tmp = (int16)(rowOff * 0x1000 - dy + 0x800);
             y1 += rowOff;
             cell = lookupGridCell(level, gridX += dx, y1);
             if (cell != -1) {
                 tileDataPtr = terrainTilePtrs[level].entries[cell];
                 for (cellIdx = 0; terrainTileCounts[level].entries[cell] > cellIdx; cellIdx++) {
                     if (objectTypeTable[tileDataPtr->idx] != 0) {
-                        ty = tileDataPtr->buf3 + sy;
+                        ty = (int16)(tileDataPtr->buf3 + sy);
                         offsetY = tileDataPtr->buf4 + tmp;
-                        dist = abs(ty) + abs(offsetY);
+                        dist = (int16)(abs(ty) + abs(offsetY));
                         if (level == 1) {
                             dist >>= 2;
                         } else {
-                            ty <<= 2;
-                            offsetY <<= 2;
+                            ty = (int16)(ty << 2);
+                            offsetY = (int16)(offsetY << 2);
                         }
                         if (dist < nearestTerrain.dist) {
                             nearestTerrain.level = (int8)level;

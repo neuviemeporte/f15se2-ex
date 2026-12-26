@@ -42,9 +42,9 @@ void updateThreatSites() {
             g_mapTargets[siteIdx].threatTimer -= 1;
             if (g_mapTargets[siteIdx].threatTimer <= 0) {
                 g_mapTargets[siteIdx].threatTimer =
-                    ((int16)(char)g_frameRateScaling << 8) /
-                        ((g_mapTargets[siteIdx].alertLevel >> 3) + 0x20) +
-                    siteIdx / 2;
+                    (int16)(((int16)(char)g_frameRateScaling << 8) /
+                                ((g_mapTargets[siteIdx].alertLevel >> 3) + 0x20) +
+                            siteIdx / 2);
             }
             if (g_mapTargets[siteIdx].threatTimer == 4 && g_scopeSweepTimer < 0) {
                 fireGroundThreat(siteIdx);
@@ -58,9 +58,9 @@ void updateThreatSites() {
     if (g_mapMode == MAPMODE_MAP && g_scopeSweepTimer > 0 && g_hudVisible != 0 && g_scopeArcRange > 1) {
         if (g_detailLevel != DETAIL_LOW) {
             captureScopePanel();
-            arcRadius = (int16)((int32)clampRange(g_frameRateScaling - g_scopeSweepTimer, 1, g_frameRateScaling) * (int32)g_scopeArcRange / (int32)g_frameRateScaling) << 6;
+            arcRadius = (int16)((int16)((int32)clampRange(g_frameRateScaling - g_scopeSweepTimer, 1, g_frameRateScaling) * (int32)g_scopeArcRange / (int32)g_frameRateScaling) << 6);
         } else {
-            arcRadius = g_scopeArcRange << 6;
+            arcRadius = (int16)(g_scopeArcRange << 6);
             g_scopeArcRange = 0;
         }
         if (g_threatLabelTarget >= 0) {
@@ -109,7 +109,7 @@ void fireGroundThreat(int16 targetIdx) {
         }
     }
     if ((unsigned)score > range[0]) {
-        g_mapTargets[targetIdx].alertLevel += (g_difficultyTier + g_difficulty) * 32 + 32;
+        g_mapTargets[targetIdx].alertLevel = (int16)(g_mapTargets[targetIdx].alertLevel + ((g_difficultyTier + g_difficulty) * 32 + 32));
         if (g_mapTargets[targetIdx].alertLevel > 255) {
             g_mapTargets[targetIdx].alertLevel = 255;
         }
@@ -124,7 +124,7 @@ void fireGroundThreat(int16 targetIdx) {
                         if ((uint16) - (g_difficulty * 3 - 20) < range[0]) {
                             g_enemyAlertFlag++;
                             if (g_mapTargets[targetIdx].alertLevel >= 250) {
-                                slot = (g_difficulty != 0) ? targetIdx % g_difficulty : 0;
+                                slot = (int16)((g_difficulty != 0) ? targetIdx % g_difficulty : 0);
                                 if (g_projectiles[slot].ttl == 0) {
                                     if (sams[threatType].lockRange > (uint16)range[0]) {
                                         g_projectiles[slot].mapX = g_mapTargets[targetIdx].mapX + 8;
@@ -176,8 +176,9 @@ int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, i
     deltaX = g_playerMapX - threatX;
     deltaY = g_playerMapY - threatY;
     range = (uint16)rangeApprox(deltaX, deltaY) >> 6;
-    bearing = computeBearing(deltaX, -deltaY);
-    score = (score = (g_threatTypes[threatType].dangerTier + g_difficulty * 2 + 3) * g_threatTypes[threatType].lethality / 16) * (((uint16)g_playerViewAlt >> 6) + 0x40) >> 7;
+    bearing = computeBearing(deltaX, (int16)(-deltaY));
+    score = (uint16)((g_threatTypes[threatType].dangerTier + g_difficulty * 2 + 3) * g_threatTypes[threatType].lethality / 16);
+    score = (uint16)(score * (((uint16)g_playerViewAlt >> 6) + 0x40) >> 7);
     *outBearing = bearing;
     *outRange = range;
     return score;
@@ -198,7 +199,7 @@ void updateThreatAlert(void) {
     g_unusedEventHist0 = 0xFF;
     for (planeIdx = 0; planeIdx < g_firstBaseIndex; planeIdx++) {
         if (g_mapTargets[planeIdx].active != 0) {
-            g_mapTargets[planeIdx].alertLevel = clampRange(g_mapTargets[planeIdx].alertLevel, ((g_difficulty + g_difficultyTier) << 4) - 16, 0xFF);
+            g_mapTargets[planeIdx].alertLevel = clampRange(g_mapTargets[planeIdx].alertLevel, (int16)(((g_difficulty + g_difficultyTier) << 4) - 16), 0xFF);
         }
     }
 }
@@ -210,7 +211,7 @@ int16 computeThreatScore(void) {
     for (idx = 0; idx < g_threatSiteCount; idx++) {
         threatType = g_mapTargets[idx].active;
         if (threatType != 0) {
-            score += g_threatTypes[threatType].lethality * g_threatTypes[threatType].dangerTier * (g_difficulty + 2) / 64;
+            score = (int16)(score + (g_threatTypes[threatType].lethality * g_threatTypes[threatType].dangerTier * (g_difficulty + 2) / 64));
         }
     }
     score /= 100;
@@ -222,15 +223,15 @@ static void pickPatrolTarget(int16 objIdx) {
     int16 best, viewBearing, candBearing, scanIdx, tgtIdx;
 
     best = 0x7fff;
-    viewBearing = computeBearing(g_playerMapX - g_simObjects[objIdx].posX,
-                                 g_simObjects[objIdx].posY - g_playerMapY);
+    viewBearing = computeBearing((int16)(g_playerMapX - g_simObjects[objIdx].posX),
+                                 (int16)(g_simObjects[objIdx].posY - g_playerMapY));
     for (scanIdx = 0; scanIdx < 8; scanIdx++) {
-        tgtIdx = randomRange(g_mapTargetCount) + 1;
+        tgtIdx = (int16)(randomRange(g_mapTargetCount) + 1);
         if (!(g_mapTargets[tgtIdx].flags & TARGETF_FRIENDLY)) {
-            candBearing = computeBearing(g_mapTargets[tgtIdx].mapX - g_simObjects[objIdx].posX,
-                                         g_simObjects[objIdx].posY - g_mapTargets[tgtIdx].mapY);
+            candBearing = computeBearing((int16)(g_mapTargets[tgtIdx].mapX - g_simObjects[objIdx].posX),
+                                         (int16)(g_simObjects[objIdx].posY - g_mapTargets[tgtIdx].mapY));
             if (abs((int16)(viewBearing - candBearing)) < best) {
-                best = abs((int16)(viewBearing - candBearing));
+                best = (int16)abs((int16)(viewBearing - candBearing));
                 g_simObjects[objIdx].objType = tgtIdx;
                 if (-(g_difficulty * 0x1000 - 0x4000) > best) break;
             }
@@ -263,17 +264,17 @@ static enum ObjectGoal chooseDestination(int16 objIdx, struct Destination *dest)
         tgtIdx = g_simObjects[objIdx].objType;
         dest->x = g_mapTargets[tgtIdx].mapX;
         if ((g_simObjects[objIdx].flags.w) & AIRCRAFTF_APPROACH) {
-            offsetX = g_simObjects[objIdx].posX - dest->x;
+            offsetX = (int16)(g_simObjects[objIdx].posX - dest->x);
             dest->y = g_mapTargets[tgtIdx].mapY;
-            dest->x = dest->x - offsetX * 2;
+            dest->x = (int16)(dest->x - offsetX * 2);
             dest->z = ((g_mapTargets[tgtIdx].flags + abs(offsetX)) & TARGETF_CARRIER)
                           ? 140
                           : 12;
         } else {
-            dest->y = g_mapTargets[tgtIdx].mapY + g_takeoffNorthDir * 0x500;
-            dest->z = rangeApprox(g_simObjects[objIdx].posX - dest->x,
-                                  g_simObjects[objIdx].posY - dest->y) +
-                      2000;
+            dest->y = (int16)(g_mapTargets[tgtIdx].mapY + g_takeoffNorthDir * 0x500);
+            dest->z = (int16)(rangeApprox(g_simObjects[objIdx].posX - dest->x,
+                                          g_simObjects[objIdx].posY - dest->y) +
+                              2000);
         }
         return GOAL_BASE;
     }
@@ -292,12 +293,12 @@ static enum ObjectGoal chooseDestination(int16 objIdx, struct Destination *dest)
     }
 
     if (((g_simObjects[objIdx].flags.w) & AIRCRAFTF_ESCORT) && g_padlockAircraft != -1) {
-        stationAngle = (objIdx & 7) * 0x800 + g_simObjects[g_padlockAircraft].heading.w - 0x1800;
-        dest->x = sinMul(stationAngle, g_simObjects[g_padlockAircraft].speed) +
-                  g_simObjects[g_padlockAircraft].posX;
-        dest->y = g_simObjects[g_padlockAircraft].posY -
-                  cosMul(stationAngle, g_simObjects[g_padlockAircraft].speed);
-        dest->z = g_simObjects[g_padlockAircraft].alt + (objIdx & 7) * 0x40;
+        stationAngle = (int16)((objIdx & 7) * 0x800 + g_simObjects[g_padlockAircraft].heading.w - 0x1800);
+        dest->x = (int16)(sinMul(stationAngle, g_simObjects[g_padlockAircraft].speed) +
+                          g_simObjects[g_padlockAircraft].posX);
+        dest->y = (int16)(g_simObjects[g_padlockAircraft].posY -
+                          cosMul(stationAngle, g_simObjects[g_padlockAircraft].speed));
+        dest->z = (int16)(g_simObjects[g_padlockAircraft].alt + (objIdx & 7) * 0x40);
     } else {
         if (!(((uint8)objIdx * 8 + (uint8)g_missionTick) & 0xbf) &&
             !(g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_AWACS)) {
@@ -322,8 +323,8 @@ static void fireObjectGun(int16 objIdx) {
     trackSlot = ((frameTick >> 2) & 3) + g_bulletTrackCount;
     /* Fine units per step + dispersion cone, like the player's
      * gun (the original 312 coarse/s). */
-    vel = (312 << 5) / g_frameRateScaling;
-    bulletTracks[trackSlot].velZ = sinMul(-g_simObjects[objIdx].pitch + gunSpreadAngle(), vel);
+    vel = (int16)((312 << 5) / g_frameRateScaling);
+    bulletTracks[trackSlot].velZ = sinMul((int16)(-g_simObjects[objIdx].pitch + gunSpreadAngle()), vel);
     vel = cosMul(g_simObjects[objIdx].pitch, vel);
     hdg = g_simObjects[objIdx].heading.w + gunSpreadAngle();
     bulletTracks[trackSlot].velX = sinMul(hdg, vel);
@@ -342,23 +343,23 @@ static void chooseManoeuvre(int16 objIdx, int16 bearing, int16 *pitchCmd, int16 
     if (objIdx == 0) aggrIdx = 1;
     hdg = g_simObjects[objIdx].heading.w;
     if (abs(g_simObjects[objIdx].bank.w) < 0x4000) {
-        hdg += g_simObjects[objIdx].bank.w >> 2;
+        hdg = (int16)(hdg + (g_simObjects[objIdx].bank.w >> 2));
     }
     relBearing = (int16)(bearing - hdg) >> 13 & 7;
     hdg = g_ourHead;
     if (abs((int16)g_ourRoll) < 0x4000) {
-        hdg += (int16)g_ourRoll >> 1;
+        hdg = (int16)(hdg + ((int16)g_ourRoll >> 1));
     }
     aspect = (((g_simObjects[objIdx].heading.w - hdg) >> 13) + 4) & 7;
     maneuver = g_maneuverTable[aggrIdx][relBearing][aspect];
-    *rollCmd = (maneuver & 0xf) << 12;
+    *rollCmd = (int16)((maneuver & 0xf) << 12);
     if (maneuver == 0x100) {
         *pitchCmd = 0x6000;
-        *rollCmd = ((frameTick >> 8) & 8) * 0x1000 - 0x4000;
+        *rollCmd = (int16)(((frameTick >> 8) & 8) * 0x1000 - 0x4000);
     }
     if (maneuver == 0x200) {
         *pitchCmd = (int16)0xa000;
-        *rollCmd = (((frameTick >> 8) & 8) - 4) * -0x1000;
+        *rollCmd = (int16)((((frameTick >> 8) & 8) - 4) * -0x1000);
     }
     if (*pitchCmd == (int16)0xa000) {
         if (-((g_simObjects[objIdx].pitch >> 3) - 3000) > g_simObjects[objIdx].alt) {
@@ -377,7 +378,7 @@ static void trailSmoke(int16 objIdx) {
     g_particles[smokeSlot].posX = g_simObjects[objIdx].posX;
     g_particles[smokeSlot].posY = g_simObjects[objIdx].posY;
     g_particles[smokeSlot].alt = g_simObjects[objIdx].alt;
-    g_particles[smokeSlot].spin = randomRange(32) << 11;
+    g_particles[smokeSlot].spin = (int16)(randomRange(32) << 11);
     g_smokeParticleSlot = smokeSlot;
 }
 
@@ -385,10 +386,10 @@ static void trailSmoke(int16 objIdx) {
 static void steerObject(int16 objIdx, int16 pitchCmd, int16 rollCmd) {
     int16 pitchDelta;
 
-    rollCmd = clampRange(rollCmd, -aircraftTypes[g_threatSpec].maneuverability * 0x1000,
+    rollCmd = clampRange(rollCmd, (int16)(-aircraftTypes[g_threatSpec].maneuverability * 0x1000),
                          aircraftTypes[g_threatSpec].maneuverability * 0x1000);
     rollCmd = clampRange(rollCmd - g_simObjects[objIdx].bank.w,
-                         -aircraftTypes[g_threatSpec].maneuverability * 256,
+                         (int16)(-aircraftTypes[g_threatSpec].maneuverability * 256),
                          aircraftTypes[g_threatSpec].maneuverability * 256);
 
     if ((g_simObjects[objIdx].flags.w) & AIRCRAFTF_TAKEOFF) {
@@ -399,7 +400,7 @@ static void steerObject(int16 objIdx, int16 pitchCmd, int16 rollCmd) {
         }
         rollCmd = 0;
         if (g_simObjects[objIdx].speed < aircraftTypes[g_threatSpec].maxSpeed) {
-            g_simObjects[objIdx].speed += 60 / g_frameRateScaling;
+            g_simObjects[objIdx].speed = (int16)(g_simObjects[objIdx].speed + (60 / g_frameRateScaling));
         } else if (g_simObjects[objIdx].alt > 300) {
             g_simObjects[objIdx].flags.b[1] &= ~(AIRCRAFTF_TAKEOFF >> 8);
         }
@@ -428,8 +429,8 @@ static void steerObject(int16 objIdx, int16 pitchCmd, int16 rollCmd) {
         rollCmd >>= 2;
     }
 
-    g_simObjects[objIdx].bank.w += (rollCmd * (g_difficulty + 2)) / g_frameRateScaling;
-    g_simObjects[objIdx].heading.w += (g_simObjects[objIdx].bank.w >> 3) / g_frameRateScaling;
+    g_simObjects[objIdx].bank.w = (int16)(g_simObjects[objIdx].bank.w + ((rollCmd * (g_difficulty + 2)) / g_frameRateScaling));
+    g_simObjects[objIdx].heading.w = (int16)(g_simObjects[objIdx].heading.w + ((g_simObjects[objIdx].bank.w >> 3) / g_frameRateScaling));
 
     pitchDelta = pitchCmd - g_simObjects[objIdx].pitch;
     if (g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_SHOT_DOWN) {
@@ -446,7 +447,7 @@ static void steerObject(int16 objIdx, int16 pitchCmd, int16 rollCmd) {
     }
 
     pitchDelta = clampRange(pitchDelta, -0x400, 0x400);
-    g_simObjects[objIdx].pitch += (pitchDelta << 2) / g_frameRateScaling;
+    g_simObjects[objIdx].pitch = (int16)(g_simObjects[objIdx].pitch + ((pitchDelta << 2) / g_frameRateScaling));
     if (abs(g_simObjects[objIdx].pitch) > 0x4000) {
         g_simObjects[objIdx].heading.b[1] += (char)0x80;
         g_simObjects[objIdx].bank.b[1] += (char)0x80;
@@ -460,8 +461,8 @@ static void moveObject(int16 objIdx) {
     int16 moveAmt, horizMove;
 
     moveAmt = (int16)((uint32)(uint16)(-(g_simObjects[objIdx].pitch / 2 + (int16)0x8000)) * (int32)g_simObjects[objIdx].speed >> 14);
-    moveAmt -= abs(sinMul(g_simObjects[objIdx].bank.w, moveAmt)) >> 1;
-    moveAmt = moveAmt * 4 / g_frameRateScaling;
+    moveAmt = (int16)(moveAmt - (abs(sinMul(g_simObjects[objIdx].bank.w, moveAmt)) >> 1));
+    moveAmt = (int16)(moveAmt * 4 / g_frameRateScaling);
     moveAmt >>= 2;
 
     horizMove = cosMul(g_simObjects[objIdx].pitch, moveAmt);
@@ -497,7 +498,7 @@ static void rollOutObject(int16 objIdx) {
     g_simObjects[objIdx].heading.w = (g_takeoffNorthDir == 1) ? 0 : (int16)0x8000;
     g_simObjects[objIdx].alt = (g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER) ? 140 : 12;
     if (g_simObjects[objIdx].speed > 0) {
-        g_simObjects[objIdx].speed -= 120 / g_frameRateScaling;
+        g_simObjects[objIdx].speed = (int16)(g_simObjects[objIdx].speed - (120 / g_frameRateScaling));
     } else {
         (g_simObjects[objIdx].flags.w) &= AIRCRAFTF_PERSISTENT;
         if (objIdx == 0 && g_targetSlots[0].state >= 5) {
@@ -518,8 +519,8 @@ static void returnToBase(int16 objIdx) {
     best = 0x7fff;
     for (scanIdx = 3; scanIdx < g_firstBaseIndex; scanIdx++) {
         if ((g_mapTargets[scanIdx].flags & (TARGETF_AIRFIELD | TARGETF_NEUTRAL)) == TARGETF_AIRFIELD) {
-            range = rangeApprox(g_simObjects[objIdx].posX - g_mapTargets[scanIdx].mapX,
-                                g_simObjects[objIdx].posY - g_mapTargets[scanIdx].mapY);
+            range = (int16)rangeApprox(g_simObjects[objIdx].posX - g_mapTargets[scanIdx].mapX,
+                                       g_simObjects[objIdx].posY - g_mapTargets[scanIdx].mapY);
             if (range < best) {
                 g_simObjects[objIdx].objType = scanIdx;
                 best = range;
@@ -535,11 +536,11 @@ static void updateFlyingObject(int16 objIdx) {
     uint8 flags;
 
     goal = chooseDestination(objIdx, &dest);
-    deltaX = dest.x - g_simObjects[objIdx].posX;
-    deltaY = dest.y - g_simObjects[objIdx].posY;
-    bearing = computeBearing(deltaX, -deltaY);
-    range = rangeApprox(deltaX, deltaY);
-    pitchCmd = computeBearing((dest.z - g_simObjects[objIdx].alt) >> 5, range);
+    deltaX = (int16)(dest.x - g_simObjects[objIdx].posX);
+    deltaY = (int16)(dest.y - g_simObjects[objIdx].posY);
+    bearing = computeBearing(deltaX, (int16)(-deltaY));
+    range = (int16)rangeApprox(deltaX, deltaY);
+    pitchCmd = computeBearing((int16)((dest.z - g_simObjects[objIdx].alt) >> 5), range);
     pitchCmd = clampRange(pitchCmd, -0x2000, 0x1000);
     if (goal == GOAL_ATTACK && (uint16)range < 0x600) {
         g_activeThreatCount++;
@@ -550,7 +551,7 @@ static void updateFlyingObject(int16 objIdx) {
         }
         chooseManoeuvre(objIdx, bearing, &pitchCmd, &rollCmd);
     } else {
-        rollCmd = clampRange(bearing - g_simObjects[objIdx].heading.w, -0x3000, 0x3000) << 1;
+        rollCmd = (int16)(clampRange(bearing - g_simObjects[objIdx].heading.w, -0x3000, 0x3000) << 1);
         if (goal == GOAL_ATTACK && g_difficulty + 1 <= g_enemyAircraftCount) {
             rollCmd = 0x3000;
         }
@@ -578,7 +579,7 @@ static void updateFlyingObject(int16 objIdx) {
     }
 
     flags = g_simObjects[objIdx].flags.b[0];
-    fireOffset = (((uint8)objIdx & 8) >> 3) + (objIdx & 7) * 2;
+    fireOffset = (int16)((((uint8)objIdx & 8) >> 3) + (objIdx & 7) * 2);
     if ((flags & AIRCRAFTF_PRESENT) && !(flags & AIRCRAFTF_SHOT_DOWN) &&
         frameTick % (g_frameRateScaling << 4) == fireOffset * g_frameRateScaling) {
         fireAirThreat(objIdx);
@@ -593,14 +594,14 @@ static void scrambleObject(int16 objIdx) {
     if (objIdx >= g_mapPlaneCount - 4 || objIdx == 0) return;
     if (224 / (g_difficulty + 2) >= g_missionTick - g_lastSpawnTick) return;
 
-    tgtIdx = randomRange(g_firstBaseIndex);
+    tgtIdx = (int16)randomRange(g_firstBaseIndex);
     if (g_threatActiveTimer == 0 && !(g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PATROL)) return;
     if ((g_mapTargets[tgtIdx].flags & (TARGETF_AIRFIELD | TARGETF_DESTROYED | TARGETF_NEUTRAL)) != TARGETF_AIRFIELD) return;
     if (g_simObjects[objIdx].spec != g_mapTargets[tgtIdx].alertLevel) return;
     if (g_difficulty * 2 < g_enemyAircraftCount) return;
 
-    deltaX = g_threatRefX - g_mapTargets[tgtIdx].mapX;
-    deltaY = g_threatRefY - g_mapTargets[tgtIdx].mapY;
+    deltaX = (int16)(g_threatRefX - g_mapTargets[tgtIdx].mapX);
+    deltaY = (int16)(g_threatRefY - g_mapTargets[tgtIdx].mapY);
     range = (uint16)rangeApprox(deltaX, deltaY) >> 6;
     acRange = aircraftTypes[g_threatSpec].range;
     if ((uint16)(acRange / 2) > (uint16)range) {

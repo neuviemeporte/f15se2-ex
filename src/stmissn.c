@@ -165,10 +165,10 @@ void drawLine(const int16 *pageNum, int x1, int y1, int x2, int y2, int color) {
         l->color = (int16)color;
     }
     gfx_setColor(color);
-    lineX1 = x1;
-    lineY1 = y1;
-    lineX2 = x2;
-    lineY2 = y2;
+    lineX1 = (int16)x1;
+    lineY1 = (int16)y1;
+    lineX2 = (int16)x2;
+    lineY2 = (int16)y2;
     drawLineWrapper();
     gfx_nop23();
 }
@@ -193,13 +193,13 @@ void missionSelect() {
     briefingSceneBegin(); /* start recording the board so it can be layered over the HD room */
     clearBriefing();
     nearmemset(scenarioFoundArr, 0, 5);
-    gameData->difficulty = missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameData->difficulty);
+    gameData->difficulty = (int16)missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameData->difficulty);
 selectTheater:
     if (gameData->theater > THEATER_OTHER)
         gameData->theater = THEATER_OTHER;
     checkDiskA();
     nearmemset(scenarioFoundArr, 0, 5);
-    gameData->theater = missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameData->theater);
+    gameData->theater = (uint16)missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameData->theater);
     if (gameData->theater == THEATER_OTHER) {            // other scenario selected
         for (count = 4, index = 0; index < 4; index++) { // find extra scenarios
             plh3d3Ptr[0] = *scenarioCodePtr[index];
@@ -218,7 +218,7 @@ selectTheater:
             waitJoyKey();
             goto selectTheater;
         }
-        gameData->theater = missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + THEATER_NORTH_CAPE;
+        gameData->theater = (uint16)(missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + THEATER_NORTH_CAPE);
         if (gameData->theater == THEATER_OTHER_BACK) {
             goto selectTheater;
         }
@@ -232,8 +232,8 @@ selectTheater:
             nearmemset(scenarioFoundArr, 0, 5);
 
             do {
-                if ((missionPick = missionMenuSelect(missHistorical1Names, missHistorical1Desc, missionStr, 4)) != 4) break;
-            } while ((missionPick = missionMenuSelect(missHistorical2Names, missHistorical2Desc, missionStr, 4) + 4) == 8);
+                if ((missionPick = (int16)missionMenuSelect(missHistorical1Names, missHistorical1Desc, missionStr, 4)) != 4) break;
+            } while ((missionPick = (int16)(missionMenuSelect(missHistorical2Names, missHistorical2Desc, missionStr, 4) + 4)) == 8);
         }
     }
     /* The board (and its recorder + repaint hook) stays live through the mission
@@ -250,10 +250,10 @@ int missionMenuSelect(const char **names, const char **desc, const char *title, 
     for (row = 0; row < 5; row++) {
         if (scenarioFoundArr[row] == 0) {
             page1Desc.color = COLOR_BLUE;
-            drawStringCentered(page1NumPtr, names[row], 113, yPos, 185);
+            drawStringCentered(page1NumPtr, names[row], 113, (int16)yPos, 185);
             page1Desc.font = FONT_SMALL;
             page1Desc.color = COLOR_BRIEF_DESC_NORMAL;
-            drawStringCentered(page1NumPtr, desc[row], 113, yPos + 8, 185);
+            drawStringCentered(page1NumPtr, desc[row], 113, (int16)(yPos + 8), 185);
             page1Desc.font = FONT_NORMAL;
         }
         yPos += 21;
@@ -358,7 +358,7 @@ int16 askRepeatMission() {
     timerCounter3 = 6;
     animateArm(armPosition, armPosition);
     clearBriefing();
-    keycode = misc_getKey();
+    keycode = (char)misc_getKey();
     if (keycode == 'Y' || keycode == 'y') {
         return 1;
     }
@@ -511,7 +511,7 @@ int16 pollMenuInput() {
         blinkPilot();
     }
     if (misc_checkKeyBuf() == 0) {
-        key = misc_getKey();
+        key = (uint16)misc_getKey();
     } else if (joy0 == 1) {
         key = KEYCODE_ENTER;
     } else if (joy1 == 1) {

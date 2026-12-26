@@ -221,8 +221,8 @@ void drawTacticalMap(char page) {
                 /* Full weight (1.0), not the grid's thin 0.5 — an inbound weapon
                  * must read apart from the grid lines it overlays at a glance. */
                 scopeLine(g_scopeFx, g_scopeFy,
-                          g_scopeFx - (float)sine(code) * (radius / 32768.0f),
-                          g_scopeFy + (float)cosine(code) * (radius / 32768.0f) * scopeAspectY(),
+                          g_scopeFx - (float)sine((int16)code) * ((float)radius / 32768.0f),
+                          g_scopeFy + (float)cosine((int16)code) * ((float)radius / 32768.0f) * scopeAspectY(),
                           1.0f);
             }
         }
@@ -279,11 +279,11 @@ void blitGaugeSprite(int srcCol, int srcRow, int destX, int destY) {
         return;
     }
     gaugeSpriteParams.bufPtr = gfxBufPtr;
-    gaugeSpriteParams.srcX = srcX;
-    gaugeSpriteParams.srcY = srcY;
+    gaugeSpriteParams.srcX = (int16)srcX;
+    gaugeSpriteParams.srcY = (int16)srcY;
     gaugeSpriteParams.page = 0;
-    gaugeSpriteParams.dstX = destX - 3;
-    gaugeSpriteParams.dstY = destY - 3;
+    gaugeSpriteParams.dstX = (int16)(destX - 3);
+    gaugeSpriteParams.dstY = (int16)(destY - 3);
     gaugeSpriteParams.width = 7;
     gaugeSpriteParams.height = 7;
     gfx_blitSpriteClipped((int16 *)&gaugeSpriteParams);
@@ -303,13 +303,13 @@ static int drawRotatedGaugeSprite(int srcCol, int srcRow, float cx, float cy, in
 
 void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int spriteHeight, int transparent) {
     blitSpriteParams.bufPtr = gfxBufPtr;
-    blitSpriteParams.srcX = srcX;
-    blitSpriteParams.srcY = srcY;
+    blitSpriteParams.srcX = (int16)srcX;
+    blitSpriteParams.srcY = (int16)srcY;
     blitSpriteParams.page = 0;
-    blitSpriteParams.dstX = destX;
-    blitSpriteParams.dstY = destY;
-    blitSpriteParams.width = spriteWidth;
-    blitSpriteParams.height = spriteHeight;
+    blitSpriteParams.dstX = (int16)destX;
+    blitSpriteParams.dstY = (int16)destY;
+    blitSpriteParams.width = (int16)spriteWidth;
+    blitSpriteParams.height = (int16)spriteHeight;
     blitSpriteParams.pad19[0] = (char)transparent;
     if (transparent != 0) {
         blitSpriteParams.flags = 1;

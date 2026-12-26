@@ -193,9 +193,9 @@ void keyDispatch(uint16 scanCode) {
         /* T designates the next target: air targets when an A2A missile is
            selected, ground/map targets otherwise. */
         if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR)
-            *(char *)&g_airTargetLock |= 0x80;
+            *(char *)&g_airTargetLock = (char)(g_airTargetLock | 0x80);
         else
-            *(char *)&g_groundTargetLock |= 0x80;
+            *(char *)&g_groundTargetLock = (char)(g_groundTargetLock | 0x80);
         break;
     case SCAN_BACKSPACE:
         g_axisInputAccum[0] = 1;
@@ -265,16 +265,16 @@ void keyDispatch(uint16 scanCode) {
             initWeaponLoadout();
             break;
         case SCAN_ALT_S:
-            g_playerWorldY += 0x20000L >> g_mapZoomLevel;
+            g_playerWorldY = (int32)(g_playerWorldY + (0x20000L >> g_mapZoomLevel));
             break;
         case SCAN_ALT_X:
-            g_playerWorldY -= 0x20000L >> g_mapZoomLevel;
+            g_playerWorldY = (int32)(g_playerWorldY - (0x20000L >> g_mapZoomLevel));
             break;
         case SCAN_ALT_Z:
-            g_playerWorldX -= 0x20000L >> g_mapZoomLevel;
+            g_playerWorldX = (int32)(g_playerWorldX - (0x20000L >> g_mapZoomLevel));
             break;
         case SCAN_ALT_C:
-            g_playerWorldX += 0x20000L >> g_mapZoomLevel;
+            g_playerWorldX = (int32)(g_playerWorldX + (0x20000L >> g_mapZoomLevel));
             break;
         }
     }
@@ -332,12 +332,12 @@ void updateEngineSound(void) {
 
 void recalcTimeScale(void) {
     if (g_frameRateScaling > 15) {
-        g_frameSyncWait = clampRange((-(120 / g_frameRateScaling - 9)) >> 1, 1, 4);
+        g_frameSyncWait = clampRange((int16)((-(120 / g_frameRateScaling - 9)) >> 1), 1, 4);
     } else {
         g_frameSyncWait = 0;
     }
     g_frameRateScaling = clampRange(g_frameRateScaling, 4 - g_slowMotionMode, 15);
-    g_bulletTrackCount = clampRange(g_frameRateScaling << 1, 3, 16);
+    g_bulletTrackCount = clampRange((int16)(g_frameRateScaling << 1), 3, 16);
     g_threatTimerInit = 250 * g_frameRateScaling;
     g_threatDisplayTtl = 200 * g_frameRateScaling;
 }
@@ -350,16 +350,16 @@ void setupLodDistances(void) {
     int extended = g_detailLevel >= 4;
     for (lod = 0; lod < 6; lod++) {
         ((int16 *)(colorLut + 0x10))[lod] =
-            extended ? 0x7fff : (0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel)));
+            (int16)(extended ? 0x7fff : (0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel))));
     }
     g_lodDistNear = g_lodDistScale + g_lodDistBase;
-    g_lodDistFar = clampRange(g_lodDistScale << 1, 0x1000, 9999);
+    g_lodDistFar = clampRange((int16)(g_lodDistScale << 1), 0x1000, 9999);
     /* Object-cull distance: how far an object is drawn at all (eg3drast.c
        transformAndCullObject). Level 4 lifts it together with the LOD table —
        otherwise distant planes/buildings/mountains are culled before the LOD
        pick runs, so the long-range terrain detail would have no visible effect. */
     *(int16 *)(colorLut + 0x20) =
-        extended ? 0x7fff : ((g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel) * 0xD05 + 0xD05);
+        (int16)(extended ? 0x7fff : ((g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel) * 0xD05 + 0xD05));
 }
 
 void exitSlowMotion() {

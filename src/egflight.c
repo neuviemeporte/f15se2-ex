@@ -39,23 +39,21 @@ void waitForKeyPress(void);
 
 /* Put the aircraft on the ground, engine off, facing down the runway. */
 static void initFlightState(void) {
-    // (MSC stores chained assignments right-to-left:
-    // ref store order is thrust, setThrust, velocity, altitude, playerViewAlt, roll, pitch)
-    g_ourPitch =
-        g_ourRoll =
-            g_playerViewAlt =
-                g_altitude =
-                    g_velocity =
-                        g_setThrust =
-                            g_thrust = 0;
+    g_thrust = 0;
+    g_setThrust = 0;
+    g_velocity = 0;
+    g_altitude = 0;
+    g_playerViewAlt = 0;
+    g_ourRoll = 0;
+    g_ourPitch = 0;
 
     if (gameData->difficulty == DIFFICULTY_ROOKIE) {
 
-        g_ourHead = ((g_playerMapY - (waypoints[1].mapY)) < 0x8000) ? 0 : 0x8000;
+        g_ourHead = (int16)(((g_playerMapY - (waypoints[1].mapY)) < 0x8000) ? 0 : 0x8000);
     } else {
-        g_ourHead = (gameData->theater == THEATER_DESERT_STORM)
-                        ? 0                                       // If true, the result is 0
-                        : ((gameData->theater & 1) ? 0 : 0x8000); // Else, evaluate the second condition
+        g_ourHead = (int16)((gameData->theater == THEATER_DESERT_STORM)
+                                ? 0                                       // If true, the result is 0
+                                : ((gameData->theater & 1) ? 0 : 0x8000)); // Else, evaluate the second condition
     }
 
     if (g_mapTargets[g_targetSlots[0].viewIndex].flags & TARGETF_CARRIER) {
@@ -71,9 +69,11 @@ static void initFlightState(void) {
 static void handleFlightKeys(void) {
     keyScancode = 0;
     if (kbhit()) {
-        keyScancode = egReadKey();
+        keyScancode = (uint16)egReadKey();
         if (g_autopilotEngaged == 1) {
-            g_viewMode = (ViewMode)(g_autopilotEngaged = g_directorMode = 0);
+            g_directorMode = 0;
+            g_autopilotEngaged = 0;
+            g_viewMode = (ViewMode)0;
         }
     }
 
@@ -88,7 +88,7 @@ static void handleFlightKeys(void) {
         UpdateThrottleState();
         break;
     case SCAN_EQUAL:
-        g_setThrust = clampRange(g_setThrust + ((g_setThrust < 10) ? 5 : 10), 0, 100);
+        g_setThrust = clampRange((int16)(g_setThrust + ((g_setThrust < 10) ? 5 : 10)), 0, 100);
         UpdateThrottleState();
         *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
         break;
@@ -205,23 +205,23 @@ static void flyLandingApproach(void) {
     nsSign = g_takeoffNorthDir;
     tgtIdx = g_targetSlots[1].viewIndex;
 
-    dx = g_mapTargets[tgtIdx].mapX - g_playerMapX;
-    dy = g_mapTargets[tgtIdx].mapY - g_playerMapY;
+    dx = (int16)(g_mapTargets[tgtIdx].mapX - g_playerMapX);
+    dy = (int16)(g_mapTargets[tgtIdx].mapY - g_playerMapY);
 
     if (!(g_mapTargets[tgtIdx].flags & TARGETF_CARRIER)) {
-        nsSign = -signOf(dy);
+        nsSign = (int16)(-signOf(dy));
     }
 
-    dy += ((g_mapTargets[tgtIdx].flags & TARGETF_CARRIER) ? 30 : 0x40) * nsSign;
+    dy = (int16)(dy + (((g_mapTargets[tgtIdx].flags & TARGETF_CARRIER) ? 30 : 0x40) * nsSign));
 
-    headingErr = abs((int16)g_ourHead);
+    headingErr = (int16)abs((int16)g_ourHead);
     if (nsSign == -1) {
-        dx = -dx;
-        dy = -dy;
-        headingErr = abs((int16)(g_ourHead - 0x8000));
+        dx = (int16)(-dx);
+        dy = (int16)(-dy);
+        headingErr = (int16)abs((int16)(g_ourHead - 0x8000));
     }
 
-    tmpVal = clampRange((abs(dx) + abs(dy)) * 2 + headingErr / 32, 50, 0x1000);
+    tmpVal = clampRange((int16)((abs(dx) + abs(dy)) * 2 + headingErr / 32), 50, 0x1000);
     if (tmpVal < 0x1000) {
         exitSlowMotion();
     }
@@ -234,9 +234,9 @@ static void flyLandingApproach(void) {
         tmpVal = -20;
     }
 
-    dy = g_mapTargets[tgtIdx].mapY + (((g_mapTargets[tgtIdx].flags & TARGETF_CARRIER) ? 28 : 56) * nsSign);
+    dy = (int16)(g_mapTargets[tgtIdx].mapY + (((g_mapTargets[tgtIdx].flags & TARGETF_CARRIER) ? 28 : 56) * nsSign));
 
-    dy += clampRange((abs(dx) * 4) + (headingErr / 16), 0, 0xC00) * nsSign;
+    dy = (int16)(dy + clampRange((int16)((abs(dx) * 4) + (headingErr / 16)), 0, 0xC00) * nsSign);
 
     *((uint8 *)&g_playerPlaneFlags) &= ~PLAYERF_BRAKES;
 
@@ -244,7 +244,7 @@ static void flyLandingApproach(void) {
         dx = g_mapTargets[tgtIdx].mapX;
         tmpVal = 0x1000;
     } else {
-        dx = g_mapTargets[tgtIdx].mapX + (nsSign * dx * 2);
+        dx = (int16)(g_mapTargets[tgtIdx].mapX + (nsSign * dx * 2));
         if (g_setThrust * 80 < g_knots) {
             *((uint8 *)&g_playerPlaneFlags) |= PLAYERF_BRAKES;
         }
@@ -253,7 +253,7 @@ static void flyLandingApproach(void) {
     bearing = computeBearing(dx - g_playerMapX, g_playerMapY - dy);
     knotsScale = g_knots / 16;
 
-    headingErr = egClampValue((int16)(bearing - g_ourHead), (-knotsScale) << 8, knotsScale << 8) * 2;
+    headingErr = (int16)(egClampValue((int16)(bearing - g_ourHead), (-knotsScale) << 8, knotsScale << 8) * 2);
 
     if (g_inLandingCorridor != 0) {
         headingErr = 0;
@@ -261,10 +261,10 @@ static void flyLandingApproach(void) {
 
     g_rollInput = -clampRange((int16)(headingErr - g_ourRoll) >> 6, -32, 32);
 
-    g_setThrust = clampRange((abs(headingErr) / 256) + (tmpVal / 64), 35, 80);
+    g_setThrust = clampRange((int16)((abs(headingErr) / 256) + (tmpVal / 64)), 35, 80);
     UpdateThrottleState();
 
-    tmpVal = egClampValue(((tmpVal - g_playerViewAlt) >> 3) + (g_rollPitchTrim >> 7), -24, 24);
+    tmpVal = (int16)egClampValue(((tmpVal - g_playerViewAlt) >> 3) + (g_rollPitchTrim >> 7), -24, 24);
 
     g_pitchInput = clampRange(tmpVal - (g_ourPitch >> 7), -16, 16);
 
@@ -284,16 +284,16 @@ static void flyLandingApproach(void) {
 static void flyAutopilot(void) {
     int16 headingErr, tmpVal;
 
-    headingErr = (g_autopilotEngaged != 0) ? ((g_missionTick & 0xF) << 8) - 0x800
+    headingErr = (g_autopilotEngaged != 0) ? (int16)(((g_missionTick & 0xF) << 8) - 0x800)
                                            : 0;
 
-    headingErr = egClampValue((int16)(headingErr - g_ourHead + g_waypointBearing), -5120, 0x1400) * 2;
+    headingErr = (int16)(egClampValue((int16)(headingErr - g_ourHead + g_waypointBearing), -5120, 0x1400) * 2);
 
     g_rollInput = -clampRange((int16)(headingErr - g_ourRoll) >> 6, -24, 24);
 
-    tmpVal = egClampValue(((g_autopilotAltitude - g_playerViewAlt) << 4) - g_rollPitchTrim, -5120, 0xC00);
+    tmpVal = (int16)egClampValue(((g_autopilotAltitude - g_playerViewAlt) << 4) - g_rollPitchTrim, -5120, 0xC00);
 
-    g_pitchInput = clampRange((tmpVal - g_ourPitch) >> 7, -8, 8);
+    g_pitchInput = clampRange((int16)((tmpVal - g_ourPitch) >> 7), -8, 8);
 
     if (waypointIndex == 3) {
         flyLandingApproach();
@@ -305,18 +305,18 @@ static void applyTurbulence(void) {
     int16 turbulence;
 
     if (gameData->flightRealism != 0) {
-        turbulence = ((int32)g_knots * (1000 - g_playerViewAlt)) >> 15;
+        turbulence = (int16)(((int32)g_knots * (1000 - g_playerViewAlt)) >> 15);
     } else {
         turbulence = 0;
     }
 
     if (!(g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
-        turbulence += clampRange((g_knots - 200) >> 5, 0, 32);
+        turbulence += clampRange((int16)((g_knots - 200) >> 5), 0, 32);
     }
 
     if (turbulence > 0 && ((uint16)g_groundAltitude) < ((uint16)g_playerViewAlt)) {
         g_rollInput += randomRange(turbulence) - (turbulence >> 1);
-        g_pitchInput += (randomRange(turbulence) - (turbulence >> 1)) >> 1;
+        g_pitchInput = (int16)(g_pitchInput + ((randomRange(turbulence) - (turbulence >> 1)) >> 1));
     }
 }
 
@@ -325,7 +325,7 @@ static void assistPullUp(void) {
     int16 tmpVal;
 
     if ((g_playerPlaneFlags & PLAYERF_GEAR_UP) && g_pitchInput <= 0 && ((uint16)g_stallSpeed) < ((uint16)g_velocity) && gameData->flightRealism < 2 && abs((int16)g_ourRoll) < 0x3000 && g_gunFiredFlag == 0) {
-        tmpVal = ((((g_rollPitchTrim) - (g_ourPitch)) >> 2) - g_playerViewAlt + 300) >> 2;
+        tmpVal = (int16)(((((g_rollPitchTrim) - (g_ourPitch)) >> 2) - g_playerViewAlt + 300) >> 2);
         if (tmpVal > 0) {
             g_pitchInput = clampRange(tmpVal, 0, 32);
         }
@@ -342,9 +342,9 @@ static void updateEjection(void) {
 
     // g_ejectState++;
     g_crashCamZ += clampRange(
-        -(++g_ejectState - 0x20),
-        (int16)0xFF00 / g_frameRateScaling,
-        (int16)0x80 / g_frameRateScaling);
+        (int16)(-(++g_ejectState - 0x20)),
+        (int16)((int16)0xFF00 / g_frameRateScaling),
+        (int16)(0x80 / g_frameRateScaling));
     // g_crashCamZ += stall_decay_effect;
 
     if (g_crashCamZ < 0) {
@@ -376,7 +376,7 @@ static void updateEjection(void) {
         g_particles[idx].posY = g_playerMapY;
         g_particles[idx].alt = g_playerViewAlt;
 
-        g_particles[idx].spin = randomRange(0x20) << 11;
+        g_particles[idx].spin = (int16)(randomRange(0x20) << 11);
 
         g_smokeParticleSlot = idx;
         g_hitMapX = g_playerMapX;
@@ -394,19 +394,19 @@ static void updateEjection(void) {
 static void updateEngine(void) {
     if (g_gunHits != 0) {
         if (g_setThrust > -((g_gunHits * 4) - 0x90)) {
-            g_setThrust = -((g_gunHits * 4) - 0x90);
+            g_setThrust = (int16)(-((g_gunHits * 4) - 0x90));
             if (g_setThrust < 0)
                 g_setThrust = 0;
             UpdateThrottleState();
         }
     }
 
-    g_thrust += ((g_setThrust - g_thrust) / 4) / g_frameRateScaling;
+    g_thrust = (int16)(g_thrust + (((g_setThrust - g_thrust) / 4) / g_frameRateScaling));
     if (g_setThrust > g_thrust) g_thrust++;
     if (g_setThrust < g_thrust) g_thrust = g_setThrust;
 
     if ((((uint16)frameTick) % ((uint16)(g_frameRateScaling << 1))) == 0 && g_setThrust != 0 && g_autopilotEngaged == 0) {
-        g_fuelRemaining -= ((g_setThrust * g_setThrust) / 750) + 2;
+        g_fuelRemaining = (int16)(g_fuelRemaining - (((g_setThrust * g_setThrust) / 750) + 2));
         drawFuelGauge();
     }
 
@@ -440,22 +440,22 @@ static void updateGees(void) {
 static void updateAirspeed(void) {
     int16 targetVel, speedCalc;
 
-    speedCalc = ((int32)(g_thrust - sinMul(g_ourPitch, 80)) * 800L) / 100L;
+    speedCalc = (int16)(((int32)(g_thrust - sinMul(g_ourPitch, 80)) * 800L) / 100L);
 
     g_cornerSpeed = 100;
-    speedCalc = ((((uint16)g_playerViewAlt >> 7) + 0x0400) * (int32)(speedCalc & speedCalc)) >> 10; // speedCalc & speedCalc folds to a plain load but ranks the operand "heavy", so the shift-expr is evaluated/pushed first like the ref
+    speedCalc = (int16)(((((uint16)g_playerViewAlt >> 7) + 0x0400) * (int32)(speedCalc & speedCalc)) >> 10); // speedCalc & speedCalc folds to a plain load but ranks the operand "heavy", so the shift-expr is evaluated/pushed first like the ref
 
-    g_cornerSpeed = ((int32)100 * (uint32)((g_altitude >> 6) + 0x0400)) >> 10;
+    g_cornerSpeed = (int16)(((int32)100 * (uint32)((g_altitude >> 6) + 0x0400)) >> 10);
 
-    speedCalc = ((int32)speedCalc) * ((int32)(-((g_fuelRemaining >> 9) - 100))) / (int32)90;
+    speedCalc = (int16)(((int32)speedCalc) * ((int32)(-((g_fuelRemaining >> 9) - 100))) / (int32)90);
 
-    speedCalc = (((int32)speedCalc) * ((int32)(128 - g_gees))) >> 7;
+    speedCalc = (int16)((((int32)speedCalc) * ((int32)(128 - g_gees))) >> 7);
 
-    g_cornerSpeed = ((int32)isqrt(g_gees * 4) * (int32)g_cornerSpeed) >> 3;
-    g_cornerSpeed = abs(g_cornerSpeed);
+    g_cornerSpeed = (int16)(((int32)isqrt((int16)(g_gees * 4)) * (int32)g_cornerSpeed) >> 3);
+    g_cornerSpeed = (int16)abs(g_cornerSpeed);
 
     if (!(*((uint8 *)&g_playerPlaneFlags) & PLAYERF_GEAR_UP)) {
-        speedCalc -= speedCalc >> 3;
+        speedCalc = (int16)(speedCalc - (speedCalc >> 3));
     }
 
     g_stallSpeed = g_cornerSpeed * 27;
@@ -463,7 +463,7 @@ static void updateAirspeed(void) {
 
     g_velocity += ((((int32)targetVel - g_velocity) / 16) / (int32)g_frameRateScaling);
 
-    g_liftForce = ((int32)g_stallSpeed * 3072) / (abs(g_velocity) + 1);
+    g_liftForce = (int16)(((int32)g_stallSpeed * 3072) / (abs(g_velocity) + 1));
     if ((uint16)g_liftForce > 0x2000) g_liftForce = 0x2000;
 
     g_rollPitchTrim = cosMul(g_ourRoll, g_liftForce - 0x300);
@@ -487,12 +487,12 @@ static void applyControls(void) {
     int16 yaw, yawAngle;
     int16 pitchAngle, rollAngle;
 
-    yaw = (((int32)sinMul(g_ourRoll, g_gees << 4)) << 7) / ((int32)((int16)((uint16)g_velocity >> 9) + 0x20));
+    yaw = (int16)((((int32)sinMul(g_ourRoll, (int16)(g_gees << 4))) << 7) / ((int32)((int16)((uint16)g_velocity >> 9) + 0x20)));
 
     yaw = cosMul(g_ourPitch, yaw);
 
     if (g_groundAltitude == g_playerViewAlt) {
-        yaw = (g_rollInput * -1) << 6;
+        yaw = (int16)((g_rollInput * -1) << 6);
         g_rollInput = 0;
         if (g_knots < g_cornerSpeed) {
             g_pitchInput = 0;
@@ -501,32 +501,31 @@ static void applyControls(void) {
 
     if (g_autoCrashDive != 0) {
         g_pitchInput = -0x400 - g_ourPitch;
-        // (ref stores velocity then setThrust; chains store right-to-left)
-        g_setThrust =
-            g_velocity = 0;
+        g_velocity = 0;
+        g_setThrust = 0;
     }
 
-    rollAngle = (((int32)g_rollInput) << 7) / ((int32)g_frameRateScaling);
+    rollAngle = (int16)((((int32)g_rollInput) << 7) / ((int32)g_frameRateScaling));
     if (rollAngle != 0) {
         g_rollMatrix[0] = g_rollMatrix[4] = cosine(rollAngle);
         g_rollMatrix[1] = sine(rollAngle);
-        g_rollMatrix[3] = -g_rollMatrix[1];
+        g_rollMatrix[3] = (int16)(-g_rollMatrix[1]);
         applyRotationDelta(g_orientMatrix, g_rollMatrix);
     }
 
-    pitchAngle = (int16)((int32)g_pitchInput << 7) / g_frameRateScaling;
+    pitchAngle = (int16)((int16)((int32)g_pitchInput << 7) / g_frameRateScaling);
     if (pitchAngle != 0) {
         g_pitchMatrix[4] = g_pitchMatrix[8] = cosine(pitchAngle);
         g_pitchMatrix[7] = sine(pitchAngle);
-        g_pitchMatrix[5] = -g_pitchMatrix[7];
+        g_pitchMatrix[5] = (int16)(-g_pitchMatrix[7]);
         applyRotationDelta(g_orientMatrix, g_pitchMatrix);
     }
 
-    yawAngle = yaw / g_frameRateScaling;
+    yawAngle = (int16)(yaw / g_frameRateScaling);
     if (yawAngle != 0) {
         g_yawMatrix[0] = g_yawMatrix[8] = cosine(yawAngle);
         g_yawMatrix[2] = sine(yawAngle);
-        g_yawMatrix[6] = -g_yawMatrix[2];
+        g_yawMatrix[6] = (int16)(-g_yawMatrix[2]);
         applyRotationDelta(g_yawMatrix, g_orientMatrix);
     }
 
@@ -536,7 +535,7 @@ static void applyControls(void) {
 /* Drop the nose while flying below the stall speed. */
 static void applyStall(void) {
     if ((uint16)g_stallSpeed > (uint16)g_velocity && (uint16)g_groundAltitude < (uint16)g_playerViewAlt) {
-        g_ourPitch -= ((uint16)g_stallSpeed - (uint16)g_velocity) >> ((gameData->flightRealism == 2 || g_gunHits > 8) ? 1 : 2);
+        g_ourPitch = (int16)(g_ourPitch - (((uint16)g_stallSpeed - (uint16)g_velocity) >> ((gameData->flightRealism == 2 || g_gunHits > 8) ? 1 : 2)));
         g_orientationDirty = 1;
         if (g_ourPitch < 0 || (uint16)g_playerViewAlt < 200) {
             makeSound(SOUND_STALL, 1);
@@ -562,7 +561,7 @@ static void levelOnGround(void) {
 
 /* Advance the position by one step. g_playerViewAlt is g_altitude compressed at height. */
 static void moveAircraft(int16 horizVel) {
-    g_climbRate = fixedMulQ14((((uint16)g_velocity) / 10), sine(g_ourPitch - g_rollPitchTrim));
+    g_climbRate = (int16)fixedMulQ14((((uint16)g_velocity) / 10), sine(g_ourPitch - g_rollPitchTrim));
 
     if (g_autoLandingActive == 0) {
         g_altitude += (g_climbRate / g_frameRateScaling);
@@ -578,11 +577,11 @@ static void moveAircraft(int16 horizVel) {
     if (g_altitude > 0xEA60) g_altitude = 0xEA60;
 
     if (g_altitude < 0x2000) {
-        g_playerViewAlt = g_altitude;
+        g_playerViewAlt = (int16)g_altitude;
     } else if (g_altitude < 0x4000) {
-        g_playerViewAlt = ((g_altitude - 0x2000) >> 1) + 0x2000;
+        g_playerViewAlt = (int16)(((g_altitude - 0x2000) >> 1) + 0x2000);
     } else {
-        g_playerViewAlt = ((g_altitude - 0x4000) >> 2) + 0x3000;
+        g_playerViewAlt = (int16)(((g_altitude - 0x4000) >> 2) + 0x3000);
     }
 }
 
@@ -625,7 +624,7 @@ static void updateAamSeeker(void) {
     int16 idx, headingErr, tmpVal;
 
     if (g_airTargetLock >= 0) {
-        idx = clampRange((rangeApprox(g_playerMapX - g_simObjects[g_airTargetLock].posX, g_playerMapY - g_simObjects[g_airTargetLock].posY) * g_frameRateScaling) >> 8, 0, 12);
+        idx = clampRange((int16)((rangeApprox(g_playerMapX - g_simObjects[g_airTargetLock].posX, g_playerMapY - g_simObjects[g_airTargetLock].posY) * g_frameRateScaling) >> 8), 0, 12);
 
     } else {
         idx = g_frameRateScaling - 1;
@@ -636,7 +635,7 @@ static void updateAamSeeker(void) {
     headingErr = g_ourHead - g_viewSnapshotRing[idx].heading;
     tmpVal = g_ourPitch - g_viewSnapshotRing[idx].pitch;
 
-    g_aamSeekerX = cosMul(g_ourRoll, ((-headingErr) >> 2)) + sinMul(g_ourRoll, (tmpVal >> 2));
+    g_aamSeekerX = cosMul(g_ourRoll, (int16)((-headingErr) >> 2)) + sinMul(g_ourRoll, (tmpVal >> 2));
 
     g_aamSeekerY = sinMul(g_ourRoll, (headingErr >> 2)) + cosMul(g_ourRoll, (tmpVal >> 1));
 }
@@ -679,7 +678,7 @@ void stepFlightModel(void) {
     updateGees();
     updateAirspeed();
 
-    horizVel = cosMul(g_ourPitch, g_velocity);
+    horizVel = cosMul(g_ourPitch, (int16)g_velocity);
     g_knots = (uint16)g_velocity / 27;
 
     audio_setEnginePitch(g_knots, g_thrust);
@@ -696,7 +695,7 @@ void stepFlightModel(void) {
         rebuildOrientation();
     }
 
-    prevAlt = g_altitude;
+    prevAlt = (int16)g_altitude;
     moveAircraft(horizVel);
     checkTouchdown(prevAlt);
     recordViewSnapshot();
@@ -731,7 +730,7 @@ static int q15Length(int x, int y) {
  * exactly 1.0, whose Q15 word 0x8000 reads as negative. */
 static int16 angleFromSinCos(int sinTerm, int cosTerm, int length, int useSine) {
     int angle;
-    uint16 ratio = signedRatio16(abs(useSine ? sinTerm : cosTerm), length);
+    uint16 ratio = signedRatio16((int16)abs(useSine ? sinTerm : cosTerm), (int16)length);
     if (ratio > 0x7fff) ratio = 0x7fff;
     angle = useSine ? valueToAngle(ratio) : complementAngle(ratio);
     if (cosTerm < 0) angle = 0x8000 - angle;
@@ -745,7 +744,7 @@ void computeAttitudeAngles(void) {
 
     if (abs(m[5]) < Q15_SIN_45) {
         int cosPitch;
-        g_ourPitch = valueToAngle(-m[5]);
+        g_ourPitch = (int16)valueToAngle(-m[5]);
         cosPitch = cosine(g_ourPitch);
         g_ourHead = angleFromSinCos(m[2], m[8], cosPitch, abs(m[2]) < Q15_SIN_45);
         g_ourRoll = angleFromSinCos(m[3], m[4], cosPitch, abs(m[3]) < Q15_SIN_45);
@@ -757,8 +756,8 @@ void computeAttitudeAngles(void) {
          * out. Exactly vertical, any heading is valid: keep the current one. */
         int length = q15Length(m[2], m[8]);
         int sinHead, cosHead, sinRoll, cosRoll;
-        g_ourPitch = complementAngle(length);
-        if (m[5] > 0) g_ourPitch = -g_ourPitch;
+        g_ourPitch = (int16)complementAngle(length);
+        if (m[5] > 0) g_ourPitch = (int16)(-g_ourPitch);
         if (length != 0) {
             g_ourHead = angleFromSinCos(m[2], m[8], length, abs(m[2]) < abs(m[8]));
         }
@@ -810,7 +809,7 @@ done:;
 #define WORD_DEGREE_STEP 256
 
 int valueToAngle(int value) { /* Original: Iasin(A). Return 16-bit word-degree arcsin by table interpolation. */
-    int angle, magnitude, tableIndex, tableSpan;
+    int angle = 0, magnitude, tableIndex, tableSpan;
 
     if (value == (int)0x8000) return (int)0xc000;
     magnitude = abs(value);
@@ -836,14 +835,14 @@ int complementAngle(int value) { /* Original: Iacos(A). Return 16-bit word-degre
 int16 isqrt(int16 value) { /* Original: Sqrt(N). Return integer square root using Newton iteration. */
     int16 quotient, guess;
     /* Integer square root using Newton iteration seeded from value >> 2. */
-    value = abs16Compat(value);
+    value = (int16)abs16Compat(value);
     if (value < 4) {
         return 1;
     }
     guess = value >> 2;
     do {
-        quotient = value / guess;
-        guess = (guess + quotient) >> 1;
+        quotient = (int16)(value / guess);
+        guess = (int16)((guess + quotient) >> 1);
     } while (abs16Compat(guess - quotient) > 1);
     return guess;
 }
@@ -887,7 +886,7 @@ void computeTrackingCameraAngles(int32 targetX, int32 targetY, int16 targetAlt,
     /* Fine world deltas exceed int16 on normal maps. computeBearing32 scales
      * both components equally, preserving the angle without truncation. */
     *heading = computeBearing32(dx, -dy);
-    *pitch = -computeBearing32((int32)targetAlt - viewAlt, range);
+    *pitch = (int16)(-computeBearing32((int32)targetAlt - viewAlt, range));
 }
 
 int16 followCameraHeading(int16 current, int16 target, int maxStep) {
@@ -962,19 +961,19 @@ void computeCamera(void) {
         g_viewRoll = g_ourRoll;
         break;
     case VIEW_REAR:
-        g_viewHeading = g_ourHead + 0x8000;
-        g_viewPitch = -g_ourPitch;
-        g_viewRoll = -g_ourRoll;
+        g_viewHeading = (int16)(g_ourHead + 0x8000);
+        g_viewPitch = (int16)(-g_ourPitch);
+        g_viewRoll = (int16)(-g_ourRoll);
         break;
     case VIEW_RIGHT:
         g_viewHeading = g_ourHead + 0x4000;
-        g_viewPitch = -g_ourRoll;
+        g_viewPitch = (int16)(-g_ourRoll);
         g_viewRoll = g_ourPitch;
         break;
     case VIEW_LEFT:
         g_viewHeading = g_ourHead - 0x4000;
         g_viewPitch = g_ourRoll;
-        g_viewRoll = -g_ourPitch;
+        g_viewRoll = (int16)(-g_ourPitch);
         break;
     case VIEW_EXT_DYNAMIC: {
         /* The trailing replay camera reads a pose from the per-sim-step history
@@ -992,13 +991,13 @@ void computeCamera(void) {
             g_viewPitch = s1->pitch;
             g_viewRoll = s1->roll;
         } else {
-            g_viewHeading = lerpViewAngle(s0->heading, s1->heading, a);
-            g_viewPitch = lerpViewAngle(s0->pitch, s1->pitch, a);
-            g_viewRoll = lerpViewAngle(s0->roll, s1->roll, a);
+            g_viewHeading = (int16)lerpViewAngle(s0->heading, s1->heading, a);
+            g_viewPitch = (int16)lerpViewAngle(s0->pitch, s1->pitch, a);
+            g_viewRoll = (int16)lerpViewAngle(s0->roll, s1->roll, a);
         }
         g_camEyeX = s0->worldX + (int32)(((int64)(s1->worldX - s0->worldX) * a) >> 12);
         g_camEyeY = s0->worldY + (int32)(((int64)(s1->worldY - s0->worldY) * a) >> 12);
-        g_camEyeZ = s0->alt + (((int32)(s1->alt - s0->alt) * a) >> 12);
+        g_camEyeZ = (int16)(s0->alt + (((int32)(s1->alt - s0->alt) * a) >> 12));
         break;
     }
     case VIEW_EXT_SIDE:
@@ -1011,7 +1010,7 @@ void computeCamera(void) {
         g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_playerWorldY << 8), &g_camEyeFracY);
         break;
     case VIEW_EXT_UNUSED:
-        g_viewHeading = 0x8000;
+        g_viewHeading = (int16)0x8000;
         g_viewPitch = 0;
         g_viewRoll = 0;
         g_camEyeY = (0x18 << camDist) + g_playerWorldY;
@@ -1022,7 +1021,7 @@ void computeCamera(void) {
         g_viewRoll = 0;
         g_camEyeX = eyeFromQ8(sinMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_playerWorldX << 8), &g_camEyeFracX);
         g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading + 0x8000, 0x18 << camDist) + ((long)g_playerWorldY << 8), &g_camEyeFracY);
-        g_camEyeZ = (4 << camDist) + g_playerViewAlt;
+        g_camEyeZ = (int16)((4 << camDist) + g_playerViewAlt);
         break;
     case VIEW_EXT_TARGET:
     case VIEW_MISSILE:
@@ -1070,13 +1069,13 @@ void computeCamera(void) {
                                     g_viewTargetAlt, g_playerWorldX, g_playerWorldY, g_playerViewAlt,
                                     &g_viewHeading, &g_viewPitch);
         g_viewRoll = 0;
-        camOffset = cosMul(g_viewPitch, 0x18 << camDist);
+        camOffset = cosMul(g_viewPitch, (int16)(0x18 << camDist));
         if (g_viewTargetObj & 0x60 || g_directorMode != 0) {
             if (g_viewMode == VIEW_EXT_TARGET) {
                 g_camEyeX = eyeFromQ8(sinMulQ8(g_viewHeading + 0x8000, camOffset) + ((long)g_playerWorldX << 8), &g_camEyeFracX);
                 g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading + 0x8000, camOffset) + ((long)g_playerWorldY << 8), &g_camEyeFracY);
                 g_camEyeZ = (int16)eyeFromQ8(sinMulQ8(g_viewPitch, 0x18 << camDist) + ((long)((4 << camDist) + g_playerViewAlt) << 8), &g_camEyeFracZ);
-                g_viewPitch = -g_viewPitch;
+                g_viewPitch = (int16)(-g_viewPitch);
             } else {
                 g_camEyeX = eyeFromQ8(sinMulQ8(g_viewHeading, camOffset) + ((long)g_viewTargetX << 8), &g_camEyeFracX);
                 g_camEyeY = eyeFromQ8(cosMulQ8(g_viewHeading, camOffset) + (((long)0x100000 - (long)g_viewTargetY) << 8), &g_camEyeFracY);
@@ -1085,19 +1084,19 @@ void computeCamera(void) {
                     g_camEyeZ = 132;
                     g_camEyeFracZ = 0;
                 }
-                g_viewHeading += 0x8000;
+                g_viewHeading = (int16)(g_viewHeading + 0x8000);
             }
         } else {
             g_viewHeading = g_projectiles[g_viewTargetObj].heading;
             g_viewPitch = g_projectiles[g_viewTargetObj].pitch - 0x400;
-            camOffset = cosMul(g_viewPitch, 0x10 << camDist);
+            camOffset = cosMul(g_viewPitch, (int16)(0x10 << camDist));
             g_camEyeX = eyeFromQ8(((long)g_viewTargetX << 8) - sinMulQ8(g_viewHeading, camOffset), &g_camEyeFracX);
             g_camEyeY = eyeFromQ8(((long)0x100000 << 8) - (cosMulQ8(g_viewHeading, camOffset) + ((long)g_viewTargetY << 8)), &g_camEyeFracY);
             g_camEyeZ = (int16)eyeFromQ8(((long)g_viewTargetAlt << 8) - sinMulQ8(g_viewPitch, 0x10 << camDist), &g_camEyeFracZ);
         }
         break;
     case VIEW_EJECT:
-        g_viewPitch = 0xf400;
+        g_viewPitch = (int16)0xf400;
         g_viewRoll = 0;
         g_camEyeX = (int32)g_crashCamX << 5;
         g_camEyeY = (0x8000 - (int32)g_crashCamY) << 5;
@@ -1144,7 +1143,7 @@ static void updateCockpitForView(void) {
             if (g_mapMode == MAPMODE_MAP) {
                 redrawTacMap(g_playerMapX, g_playerMapY);
             }
-            g_groundTargetLock = g_airTargetLock = 0xffff;
+            g_groundTargetLock = g_airTargetLock = (int16)0xffff;
             fillPanelBox(3, 3);
             g_lockedTargetKilled = 0;
         } else {
@@ -1183,9 +1182,9 @@ void renderFrame() {
     }
     loadColorPalette(g_nightMode);
     *(uint8 *)(&g_posVisibleFlag) = 0;
-    render3DView(-g_viewHeading, g_viewPitch, g_viewRoll, g_camEyeX, g_camEyeY, (int32)g_camEyeZ, 0, 0, 320, g_pageFront[8] + 1);
+    render3DView((int16)(-g_viewHeading), g_viewPitch, g_viewRoll, g_camEyeX, g_camEyeY, (int32)g_camEyeZ, 0, 0, 320, g_pageFront[8] + 1);
     g_extraScaleShift = 0;
-    g_savedPosVisible = g_posVisibleFlag;
+    g_savedPosVisible = (char)g_posVisibleFlag;
     if (g_viewMode == VIEW_REAR) {
         // draw vertical stabilizers in rear view
         drawVectorShape(g_rearViewShape);
@@ -1270,7 +1269,7 @@ void drawVectorShape(const int16 *shapeData) {
                 for (k = 1; k < nv; k++)
                     if (ring[k * 2 + 1] > maxY) maxY = ring[k * 2 + 1];
                 for (k = 0; k < nv; k++)
-                    if (ring[k * 2 + 1] == maxY) ring[k * 2 + 1] = maxY + 1;
+                    if (ring[k * 2 + 1] == maxY) ring[k * 2 + 1] = (short)(maxY + 1);
             }
             r2d_submitPoly(ring, nv, color, 0, 0, 320, 200);
         } else {

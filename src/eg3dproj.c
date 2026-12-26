@@ -81,8 +81,8 @@ static void renderGridTile(int lod, int tileX, int tileY, int gridX, int gridY, 
     int row = tileY + gridY;
     int cell, subIdx;
     long mag2;
-    g_objLocalX = fracX - (gridX << 12) - 0x800;
-    g_objLocalY = fracY - (gridY << 12) - 0x800;
+    g_objLocalX = (int16)(fracX - (gridX << 12) - 0x800);
+    g_objLocalY = (int16)(fracY - (gridY << 12) - 0x800);
     mag2 = (long)g_objLocalX * g_objLocalX + (long)g_objLocalY * g_objLocalY +
            (long)g_objLocalZ * g_objLocalZ;
     if (mag2 >= (long)0x7800 * 0x7800) {
@@ -90,15 +90,15 @@ static void renderGridTile(int lod, int tileX, int tileY, int gridX, int gridY, 
     }
     setViewPosition(g_objLocalX, g_objLocalY, g_objLocalZ);
     setViewPositionFrac(s_lodViewFracX, s_lodViewFracY, s_lodViewFracZ);
-    cell = process3dg(lod, col, row);
+    cell = process3dg((int16)lod, (int16)col, (int16)row);
     if (cell == -1) {
         return;
     }
-    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((unsigned char)lod << 8);
+    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((int16)((unsigned char)lod << 8));
     g_curTileEntry = matrix3dt_2[lod][cell];
     for (subIdx = 0; subIdx < matrix3dt[lod][cell]; subIdx++) {
         if (g_curTileEntry->shape & 0x80) {
-            g_modelStreamPtr = g_world3dData + lookupTileEntry(lod, subIdx, col, row);
+            g_modelStreamPtr = g_world3dData + lookupTileEntry((int16)lod, (int16)subIdx, (int16)col, (int16)row);
             if (g_modelStreamPtr == (char far *)g_world3dData) {
                 g_modelStreamPtr = g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f];
             }
@@ -150,18 +150,18 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
             continue;
         }
         scaled = scaleCoordToLod(g_curLod, worldX);
-        tileX = (unsigned long)scaled >> 12;
+        tileX = (int)((unsigned long)scaled >> 12);
         fracX = (int)scaled & 0xfff;
         s_lodViewFracX = (int16)(lodCoordFracQ8(g_curLod, (uint32)worldX) +
                                  lodEyeFracQ8(g_curLod, g_camEyeFracX));
         scaled = scaleCoordToLod(g_curLod, worldY);
-        tileY = (unsigned long)scaled >> 12;
+        tileY = (int)((unsigned long)scaled >> 12);
         fracY = (int)scaled & 0xfff;
         s_lodViewFracY = (int16)(lodCoordFracQ8(g_curLod, (uint32)worldY) +
                                  lodEyeFracQ8(g_curLod, g_camEyeFracY));
         scaled = scaleCoordToLod(g_curLod, worldZ);
         if ((unsigned long)scaled < 0x7FFFUL) {
-            g_objLocalZ = (int)(((unsigned long)scaled < 2UL) ? 2UL : (unsigned long)scaled);
+            g_objLocalZ = (int16)(((unsigned long)scaled < 2UL) ? 2UL : (unsigned long)scaled);
             s_lodViewFracZ = ((unsigned long)scaled < 2UL)
                                  ? 0
                                  : (int16)(lodCoordFracQ8(g_curLod, (uint32)worldZ) +
@@ -174,8 +174,8 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                     }
                     gridX = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)dirSector);
                     gridY = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)((dirSector + 2) & 7));
-                    g_objLocalX = fracX - (gridX << 12) - 0x800;
-                    g_objLocalY = fracY - (gridY << 12) - 0x800;
+                    g_objLocalX = (int16)(fracX - (gridX << 12) - 0x800);
+                    g_objLocalY = (int16)(fracY - (gridY << 12) - 0x800);
                     g_objRenderMode = 7;
                     if (transformAndCullObjectFar(-g_objLocalX, -g_objLocalY, -g_objLocalZ) != 0) {
                         goto next_iter;
@@ -194,21 +194,21 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                         gridX = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)dirSector);
                         gridY = *(const int16 *)((const char *)g_dirGridOffsets + sampleIdx * 2 + (uint16)18 * (uint16)((dirSector + 2) & 7));
                     }
-                    g_objLocalX = fracX - (gridX << 12) - 0x800;
-                    g_objLocalY = fracY - (gridY << 12) - 0x800;
+                    g_objLocalX = (int16)(fracX - (gridX << 12) - 0x800);
+                    g_objLocalY = (int16)(fracY - (gridY << 12) - 0x800);
                 }
                 setViewPosition(g_objLocalX, g_objLocalY, g_objLocalZ);
                 setViewPositionFrac(s_lodViewFracX, s_lodViewFracY, s_lodViewFracZ);
-                cell = process3dg(g_curLod, tileX + gridX, tileY + gridY);
+                cell = process3dg(g_curLod, (int16)(tileX + gridX), (int16)(tileY + gridY));
                 if (cell == -1) {
                     goto next_iter;
                 }
                 if (sampleIdx >= 4 || g_detailLevel >= DETAIL_HIGH) {
-                    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((uint8)g_curLod << 8);
+                    g_objColorBase = (g_detailLevel == DETAIL_HIGH) ? 0 : ((int16)((uint8)g_curLod << 8));
                     g_curTileEntry = matrix3dt_2[g_curLod][cell];
                     for (subIdx = 0; subIdx < matrix3dt[g_curLod][cell]; subIdx++) {
                         if (g_curTileEntry->shape & 0x80) {
-                            g_modelStreamPtr = g_world3dData + lookupTileEntry(g_curLod, subIdx, tileX + gridX, tileY + gridY);
+                            g_modelStreamPtr = g_world3dData + lookupTileEntry(g_curLod, (int16)subIdx, (int16)(tileX + gridX), (int16)(tileY + gridY));
                             if (g_modelStreamPtr == (char FAR *)g_world3dData) {
                                 g_modelStreamPtr = g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f];
                             }

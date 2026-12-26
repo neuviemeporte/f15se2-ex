@@ -88,7 +88,7 @@ bool load3D3(char *fileName) {
     if (!readItems(buf3d3, 2, size3d3) || !readItems(&size3d3_2, 2, 1)) return loadFailed(truncated);
     if (size3d3_2 > AIRCRAFT_MODELS_OFFSET) return loadFailed("Object data too big.");
     objDataEnd = g_world3dData + size3d3_2;
-    buf3d3[size3d3] = size3d3_2;
+    buf3d3[size3d3] = (uint16)size3d3_2;
     /* Original bounced each chunk through a near buffer + movedata into the far
      * object region; natively g_world3dData is a real buffer, read into it. */
     for (dstPtr = g_world3dData; size3d3_2 != 0; size3d3_2 -= chunk, dstPtr += 0x800) {
@@ -120,7 +120,7 @@ bool load3D3(char *fileName) {
     }
     dataSize = (int)(objDataEnd - g_world3dData);
     for (int i = 0; i < (int)size3d3; i++) {
-        if (!r3dmesh_check((const uint8 *)g_world3dData, dataSize, buf3d3[i], size3d3_3)) {
+        if (!r3dmesh_check((const uint8 *)g_world3dData, dataSize, buf3d3[i], (int)size3d3_3)) {
             printBadModel(fileName, i);
             return false;
         }
@@ -147,7 +147,7 @@ bool load3D3(char *fileName) {
             if (subCount < 0 || (size_t)subCount >= size3d3_7) return loadFailed("Target is missing in photo.3d3.");
             if (!readItems(g_modelOffsetTable, 2, size3d3_7) ||
                 !readItems(&size3d3_2, 2, 1)) return loadFailed(photoTruncated);
-            g_modelOffsetTable[size3d3_7] = size3d3_2;
+            g_modelOffsetTable[size3d3_7] = (int16)size3d3_2;
             for (sub = 0; sub <= subCount; sub++) {
                 chunk = (uint16)g_modelOffsetTable[sub + 1] - (uint16)g_modelOffsetTable[sub];
                 if (chunk < 0) return loadFailed("Bad object offsets in photo.3d3.");
@@ -162,7 +162,7 @@ bool load3D3(char *fileName) {
             }
             objDataEnd += chunk;
             if (slot == 0) {
-                buf3d3[size3d3 + 1] = buf3d3[size3d3] + chunk;
+                buf3d3[size3d3 + 1] = (uint16)(buf3d3[size3d3] + chunk);
             }
             fileClose(fileHandle);
         }

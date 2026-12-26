@@ -10,7 +10,7 @@
 void drawStringCentered(int16 *page, const char *str, int16 startx, int16 y, int16 endx) {
     int16 width;
     width = stringWidth(page, str);
-    drawStringAt(page, str, (endx - width) / 2 + startx, y);
+    drawStringAt(page, str, (int16)((endx - width) / 2 + startx), y);
 }
 
 int16 stringWidth(int16 *page, const char *str) {
@@ -21,7 +21,7 @@ int16 stringWidth(int16 *page, const char *str) {
     j = page[6];
     n = 0;
     while (*l != '\0') {
-        n += gfx_setFont(*(l++), j);
+        n = (int16)(n + gfx_setFont(*(l++), j));
     }
     return n;
 }
@@ -36,17 +36,17 @@ void my_ltoa(int32 value, char *buf) {
         *p = '-';
         p++;
     }
-    n[0] = value % 0xa;
+    n[0] = (int8)(value % 0xa);
     value /= 0xa;
-    n[1] = value % 0xa;
+    n[1] = (int8)(value % 0xa);
     value /= 0xa;
-    n[2] = value % 0xa;
+    n[2] = (int8)(value % 0xa);
     value /= 0xa;
-    n[3] = value % 0xa;
+    n[3] = (int8)(value % 0xa);
     value /= 0xa;
-    n[4] = value % 0xa;
+    n[4] = (int8)(value % 0xa);
     value /= 0xa;
-    n[5] = value % 0xa;
+    n[5] = (int8)(value % 0xa);
     i = 0;
     for (k = 5; k > 0; k--) {
         if (n[k] != 0) break;
@@ -69,21 +69,21 @@ void my_itoa(int16 value, char *buf) {
     char *p;
     p = buf;
     if (value < 0) {
-        value = -value;
+        value = (int16)(-value);
         *p = 0x2d;
         p++;
     }
-    n[0] = value % 0xa;
+    n[0] = (int8)(value % 0xa);
     value /= 0xa;
-    n[1] = value % 0xa;
+    n[1] = (int8)(value % 0xa);
     value /= 0xa;
-    n[2] = value % 0xa;
+    n[2] = (int8)(value % 0xa);
     value /= 0xa;
-    n[3] = value % 0xa;
+    n[3] = (int8)(value % 0xa);
     value /= 0xa;
-    n[4] = value % 0xa;
+    n[4] = (int8)(value % 0xa);
     value /= 0xa;
-    n[5] = value % 0xa;
+    n[5] = (int8)(value % 0xa);
     i = 0;
     for (k = 5; k > 0; k--) {
         if (n[k] != 0) break;

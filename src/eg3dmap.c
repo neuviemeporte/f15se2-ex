@@ -52,18 +52,18 @@ struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
     for (c = 1; c <= 2; c++) {
         for (e = 0; e < 9; e++) {
             m = (int)scaleCoordToLod(c, worldX);
-            i = (unsigned)m >> 0xc;
+            i = (int16)((unsigned)m >> 0xc);
             r = m & 0xfff;
             m = (int)scaleCoordToLod(c, worldY);
-            k = (unsigned)m >> 0xc;
+            k = (int16)((unsigned)m >> 0xc);
             d = m & 0xfff;
             a = g_neighborSampling.gridX[e];
             b = g_neighborSampling.gridY[e];
             /* lut[delta] for delta in {-1,0,+1} is exactly delta*0x1000 (the
              * original relied on lut[-1] aliasing gridY[10] in the struct — an
              * out-of-bounds index). Multiply, don't shift: a/b may be negative. */
-            o = a * 0x1000 - r + 0x800;
-            p = b * 0x1000 - d + 0x800;
+            o = (int16)(a * 0x1000 - r + 0x800);
+            p = (int16)(b * 0x1000 - d + 0x800);
             n = process3dg(c, i += a, k += b);
             if (n != -1) {
                 g_curTileEntry = matrix3dt_2[c][n];
@@ -71,12 +71,12 @@ struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
                     if (g_unitSideTable[g_curTileEntry->shape & 0x7f] != 0) {
                         h = o + g_curTileEntry->x;
                         j = g_curTileEntry->y + p;
-                        q = abs(h) + abs(j);
+                        q = (int16)(abs(h) + abs(j));
                         if (c == 1) {
                             q >>= 2;
                         } else {
-                            h <<= 2;
-                            j <<= 2;
+                            h = (int16)(h << 2);
+                            j = (int16)(j << 2);
                         }
                         g = g_curTileEntry->shape;
                         if ((g_curTileEntry->shape & 0x80) != 0 &&
@@ -166,7 +166,7 @@ void drawNearestTileObject(uint32 coord1, uint32 coord2, uint32 coord3) {
         for (subIdx = 1; subIdx < matrix3dt[lod][cell]; subIdx++) {
             relX = g_curTileEntry->x + xOff;
             relY = g_curTileEntry->y + yOff;
-            g_objDistance = abs(relX) + abs(relY);
+            g_objDistance = (int16)(abs(relX) + abs(relY));
             if (nearestTile.dist > g_objDistance) {
                 nearestTile.entry = g_curTileEntry;
                 nearestTile.dist = g_objDistance;
@@ -204,20 +204,20 @@ void renderMapTerrain(const int16 *transform, int16 mapX, int16 mapY, int16 zoom
 void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
     int16 maxTileY, screenY, minTileX, minTileY, subIdx, col, row, cell, maxTileX, screenX;
 
-    g_mapOriginX = originX >> (char)zoomShift;
-    g_mapOriginY = originY >> (char)zoomShift;
+    g_mapOriginX = (int16)(originX >> (char)zoomShift);
+    g_mapOriginY = (int16)(originY >> (char)zoomShift);
     for (g_mapLodIndex = 4; g_mapLodIndex >= 0; g_mapLodIndex--) {
         g_curLod = g_mapTileLodTable[g_mapLodIndex];
         g_modelEvenOddBit = (g_mapLodIndex <= 1) ? 0x40 : 0;
-        g_tileZoomShift = zoomShift - g_curLod * 2 + 8;
+        g_tileZoomShift = (int16)(zoomShift - g_curLod * 2 + 8);
         g_tileWorldSize = 0x1000 >> (char)g_tileZoomShift;
         if (g_tileWorldSize > 16) {
-            g_tileGridDim = 4 << (8 - (char)g_curLod * 2);
+            g_tileGridDim = (int16)(4 << (8 - (char)g_curLod * 2));
             computeTileBounds(&minTileX, &maxTileX, &minTileY, &maxTileY);
             for (row = minTileY; row <= maxTileY; row++) {
                 for (col = minTileX; col <= maxTileX; col++) {
-                    screenX = col * g_tileWorldSize - g_mapOriginX + (g_tileWorldSize >> 1);
-                    screenY = row * g_tileWorldSize - g_mapOriginY + (g_tileWorldSize >> 1);
+                    screenX = (int16)(col * g_tileWorldSize - g_mapOriginX + (g_tileWorldSize >> 1));
+                    screenY = (int16)(row * g_tileWorldSize - g_mapOriginY + (g_tileWorldSize >> 1));
                     cell = process3dg(g_curLod, col, row);
                     if (cell != -1) {
                         g_curTileEntry = matrix3dt_2[g_curLod][cell];
@@ -225,8 +225,8 @@ void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
                             if (g_curTileEntry->z == 0) {
                                 g_modelStreamPtr = (char FAR *)(g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f]);
                                 drawMapTileObject(g_modelStreamPtr,
-                                                  (g_curTileEntry->x >> (char)g_tileZoomShift) + screenX,
-                                                  (g_curTileEntry->y >> (char)g_tileZoomShift) + screenY);
+                                                  (int16)((g_curTileEntry->x >> (char)g_tileZoomShift) + screenX),
+                                                  (int16)((g_curTileEntry->y >> (char)g_tileZoomShift) + screenY));
                             }
                             g_curTileEntry++;
                         }
@@ -255,8 +255,8 @@ void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 
 }
 
 void worldToTileIndex(int16 worldX, int16 worldY, int16 *outCol, int16 *outRow) {
-    *outCol = (worldX - g_viewCenterX + g_mapOriginX) / g_tileWorldSize;
-    *outRow = ((worldY - g_viewCenterY) * 4 / 3 + g_mapOriginY) / g_tileWorldSize;
+    *outCol = (int16)((worldX - g_viewCenterX + g_mapOriginX) / g_tileWorldSize);
+    *outRow = (int16)(((worldY - g_viewCenterY) * 4 / 3 + g_mapOriginY) / g_tileWorldSize);
 }
 
 void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
@@ -284,7 +284,7 @@ void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
 
 void drawModelPoint(int16 x, int16 y) {
     g_lineX2 = g_lineX1 = x + g_viewCenterX;
-    g_lineY2 = g_lineY1 = -y + g_viewCenterY;
+    g_lineY2 = g_lineY1 = (int16)(-y + g_viewCenterY);
     ++g_modelStreamPtr;
     gfx_setColor((uint8)*g_modelStreamPtr++);
     drawClipLineGlobal();
@@ -322,12 +322,12 @@ void projectModelVertices(int16 screenX, int16 screenY) {
         g_modelStreamPtr += (uint8)g_modelWideVtxFlag * 2 + 2;
         if (packed != 0) {
             vtxRef = (int16)(uint8)(*(*(char FAR **)&g_modelStreamPtr)++);
-            screenVtxX = (g_replayLog.vertexX[buf3d3_1[vtxRef]] >> g_tileZoomShift) + screenX;
-            screenVtxY = (((int16 *)g_modelVertY)[buf3d3_2[vtxRef]] >> g_tileZoomShift) + screenY;
+            screenVtxX = (int16)((g_replayLog.vertexX[buf3d3_1[vtxRef]] >> g_tileZoomShift) + screenX);
+            screenVtxY = (int16)((((int16 *)g_modelVertY)[buf3d3_2[vtxRef]] >> g_tileZoomShift) + screenY);
         } else {
-            screenVtxX = (rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenX;
+            screenVtxX = (int16)((rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenX);
             g_modelStreamPtr += 2;
-            screenVtxY = (rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenY;
+            screenVtxY = (int16)((rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenY);
             g_modelStreamPtr += 4; /* consumed Y word (+2) + original skip (+2) */
         }
         vtxScratch.vproj.in[vtxIdx].num = 1;
@@ -358,7 +358,7 @@ void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angl
     g_sortedObjCount = 0;
     /* Scaled by sim steps this frame so the spin advances at the sim rate, not
      * the (now higher) render rate; 0 on pure interpolation frames. */
-    g_spinAngle -= g_simStepsThisFrame * (0x3000 / g_frameRateScaling);
+    g_spinAngle = (int16)(g_spinAngle - (g_simStepsThisFrame * (0x3000 / g_frameRateScaling)));
 }
 
 void rasterize3DWorld(void) {

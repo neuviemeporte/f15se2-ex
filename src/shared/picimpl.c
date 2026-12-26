@@ -53,7 +53,7 @@ static uint16 readCode(void) {
     uint16 mask;
 
     /* Shift out consumed bits to get remaining at bottom */
-    bits = picFileWord >> (16 - picRemainingBitCount);
+    bits = (uint16)(picFileWord >> (16 - picRemainingBitCount));
     cl = picRemainingBitCount;
 
     /* Need more bits? (always at most one new word since max code_width=12, max remaining=15) */
@@ -61,17 +61,17 @@ static uint16 readCode(void) {
         if (picBufPos >= 512) {
             read512FromFile();
         }
-        word = picFileReadBuf[picBufPos] | ((uint16)picFileReadBuf[picBufPos + 1] << 8);
+        word = (uint16)(picFileReadBuf[picBufPos] | ((uint16)picFileReadBuf[picBufPos + 1] << 8));
         picBufPos += 2;
         picFileWord = word;
-        bits |= (word << cl);
+        bits = (uint16)(bits | (word << cl));
         cl += 16;
     }
 
     cl -= (uint8)picCodeWidth;
     picRemainingBitCount = cl;
 
-    mask = (1u << picCodeWidth) - 1;
+    mask = (uint16)((1u << picCodeWidth) - 1);
     return bits & mask;
 }
 
@@ -221,7 +221,7 @@ static void picDecodeInit(SDL_IOStream *handle) {
     read512FromFile();
 
     /* Read header word from file buffer - matches ASM picReadDataAndMakeDict */
-    picFileWord = picFileReadBuf[picBufPos] | ((uint16)picFileReadBuf[picBufPos + 1] << 8);
+    picFileWord = (uint16)(picFileReadBuf[picBufPos] | ((uint16)picFileReadBuf[picBufPos + 1] << 8));
     picBufPos += 2;
 
     /* ASM: AL = low byte. If bit 7 set: byte mode, NEG al to get max bits.

@@ -151,7 +151,7 @@ void hdsprite_drawBriefingArm(int frame) {
 int hdsprite_drawRadarOwnship(float destX, float destY) {
     R2DImage *hd = radarOwnship();
     SDL_Surface *s;
-    int f = RADAR_OWNSHIP_FOOTPRINT;
+    const float f = (float)RADAR_OWNSHIP_FOOTPRINT;
     if (!hd || !r2d_vectorActive()) return 0;
     s = r2d_imageSurface(hd);
     if (!s) return 0;
@@ -203,7 +203,8 @@ int hdsprite_drawRadarBlip(int code, float cx, float cy) {
         "assets/flight/radar/bullseye.png", /* code 5 */
         "assets/flight/radar/boat.png",     /* code 7 */
     };
-    int idx, f = RADAR_OWNSHIP_FOOTPRINT;
+    const float f = (float)RADAR_OWNSHIP_FOOTPRINT;
+    int idx;
     R2DImage *hd;
     SDL_Surface *s;
     idx = code == 1 ? 0 : code == 5 ? 1 : code == 7 ? 2 : -1;
@@ -217,7 +218,7 @@ int hdsprite_drawRadarBlip(int code, float cx, float cy) {
     s = r2d_imageSurface(hd);
     if (!s) return 0;
     return r2d_submitImageF(hd, 0, 0, s->w, s->h,
-                            cx - f / 2.0f, cy - f / 2.0f, (float)f, (float)f, 0);
+                            cx - f / 2.0f, cy - f / 2.0f, f, f, 0);
 }
 
 /* HUD reticles: lazily-loaded HD PNGs drawn into the legacy sprite footprint. The

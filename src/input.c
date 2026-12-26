@@ -408,11 +408,11 @@ static uint16 biosWord(SDL_Scancode sc, SDL_Keymod mod) {
 
     /* Alt forces AL = 0 (BIOS reports the scan code alone for Alt combos). */
     if (mod & SDL_KMOD_ALT)
-        return (uint16)scan << 8;
+        return (uint16)((uint16)scan << 8);
     /* Ctrl+letter -> control code 1..26 in AL. */
     if ((mod & SDL_KMOD_CTRL) && lo >= 'a' && lo <= 'z')
-        return ((uint16)scan << 8) | (uint8)(lo - 'a' + 1);
-    return ((uint16)scan << 8) | (uint8)((mod & SDL_KMOD_SHIFT) ? hi : lo);
+        return (uint16)(((uint16)scan << 8) | (uint8)(lo - 'a' + 1));
+    return (uint16)(((uint16)scan << 8) | (uint8)((mod & SDL_KMOD_SHIFT) ? hi : lo));
 }
 
 /* Arrows carry no ASCII; the menus compare the full word against KEYCODE_*. In
@@ -574,7 +574,7 @@ static void rightStickView(void) {
         z = (x < 0) ? VIEW_LEFT_KEY : VIEW_RIGHT_KEY;
 
     if (z != zone) {
-        if (z) ringPush(z); /* entering neutral leaves the current view as-is */
+        if (z) ringPush((uint16)z); /* entering neutral leaves the current view as-is */
         zone = z;
     }
 }
