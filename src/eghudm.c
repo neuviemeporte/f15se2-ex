@@ -86,7 +86,7 @@ void FAR CDECL hudComplex(int16 bxArg, int16 dxArg, int16 cxArg, int16 siArg) {
     hiY = (uint16)g_ladderGeom[wi + 8];
     t = 1;
     if (bx > hiY) {
-        int32 skip = ((int32)(uint16)(bx - hiY) + 1L) / 2L;
+        int32 skip = ((int32)(uint16)(bx - hiY) + 1) / 2;
         bx = (uint16)(bx - (uint16)(skip * 2L));
         t += skip;
     }

@@ -18,7 +18,7 @@ void waitForKeyOrJoy(void) {
             goto done;
         }
     }
-    key = misc_getKey();
+    key = (int16)misc_getKey();
 done:
     if (key == KEYCODE_ALTQ || quitFlag != 0) {
         cleanup();

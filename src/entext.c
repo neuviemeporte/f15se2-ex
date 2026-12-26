@@ -26,9 +26,10 @@ void drawWrappedText(int16 *page, char *str, uint16 maxWidth, int16 x, int16 y, 
         if (running == 0) {
             return;
         }
-        pixWidth = charCount = 0;
+        charCount = 0;
+        pixWidth = 0;
         while (pixWidth < maxWidth && *scan != '\0' && *scan != '\r' && *scan != '\n') {
-            pixWidth += gfx_setFont(*scan++, font);
+            pixWidth = (uint16)(pixWidth + gfx_setFont(*scan++, font));
             charCount++;
         }
         if (pixWidth >= maxWidth) {

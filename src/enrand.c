@@ -7,5 +7,5 @@
 #include "enrand.h"
 
 void enSeedRandom(void) {
-    srandInit(getTimeOfDay());
+    srandInit((int16)getTimeOfDay());
 }

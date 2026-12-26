@@ -236,6 +236,28 @@ int main() {
     require(failedWith(error, "Too much tile data"),
             "parseTerrain reports too much tile data and closes the file");
 
+    /* 0x0105 has a valid low byte, so the whole word has to be checked. */
+    for (int badShape : {MAX_REGION_SHAPES, 0x0105, 0xFF05}) {
+        resetParseState();
+        uint8 badTile[2 + kTerrainLevelCount * 2 + 2 + 8] = {};
+        size_t offset = 0;
+        appendWord(badTile, offset, kTerrainMagic);
+        appendWord(badTile, offset, 1);
+        for (int idx = 1; idx < kTerrainLevelCount; ++idx) {
+            appendWord(badTile, offset, 0);
+        }
+        appendWord(badTile, offset, 1); /* objects in the tile */
+        appendWord(badTile, offset, 0);
+        appendWord(badTile, offset, 0);
+        appendWord(badTile, offset, 0);
+        appendWord(badTile, offset, badShape);
+        setScriptedFile(badTile, sizeof(badTile));
+        std::strcpy(regnPlhPtr, "REGN.XYZ");
+        error = parseTerrain(regnPlhPtr);
+        require(failedWith(error, "Bad shape in tile file."),
+                "parseTerrain refuses a shape index outside the region's shapes");
+    }
+
     resetParseState();
     std::strcpy(regnPlhPtr, "REGN.XYZ");
     error = parseGridTerrain();

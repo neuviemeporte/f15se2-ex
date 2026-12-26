@@ -22,9 +22,9 @@ bool loadRegion3D() {
 //
 void render3DView(int16 camX, int16 camY, int16 camZ, int32 worldX, int32 worldY, int32 worldZ, int16 clipLeft, int16 clipTop, int16 clipWidth, int16 clipHeight) {
     g_viewParams[7] = clipTop;
-    g_viewParams[8] = clipTop + clipHeight - 1;
+    g_viewParams[8] = (int16)(clipTop + clipHeight - 1);
     g_viewParams[9] = clipLeft;
-    g_viewParams[10] = clipLeft + clipWidth - 1;
+    g_viewParams[10] = (int16)(clipLeft + clipWidth - 1);
     /* The view descriptor's page field is inert — all 3D composites into the
      * single hidden back buffer. */
     *g_viewParams = 0;

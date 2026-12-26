@@ -90,7 +90,7 @@ static void camRestore(const CamSnapshot *s) {
     g_playerWorldY = s->viewY;
     g_playerViewAlt = (int16)s->viewZ;
     g_ourHead = (int16)s->head;
-    g_ourPitch = s->pitch;
+    g_ourPitch = (int16)s->pitch;
     g_ourRoll = (int16)s->roll;
     g_playerMapX = (int16)s->mapX;
     g_playerMapY = (int16)s->mapY;
@@ -155,7 +155,7 @@ static void camApplyInterp(const CamSnapshot *p, const CamSnapshot *n, int64 num
     lerpPose(p->head, p->pitch, p->roll, n->head, n->pitch, n->roll,
              num, den, &poseH, &poseP, &poseR);
     g_ourHead = (int16)poseH;
-    g_ourPitch = poseP;
+    g_ourPitch = (int16)poseP;
     g_ourRoll = (int16)poseR;
     g_playerMapX = (int16)lerpLinear(p->mapX, n->mapX, num, den);
     g_playerMapY = (int16)lerpLinear(p->mapY, n->mapY, num, den);

@@ -48,7 +48,7 @@ int getTimeOfDay(void) {
 }
 
 int16 mystrlen(const char *s) {
-    return strlen(s);
+    return (int16)strlen(s);
 }
 
 void nearmemset(void *dst, char val, int16 count) {

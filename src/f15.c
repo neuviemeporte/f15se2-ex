@@ -46,7 +46,7 @@ void game_init(const int16 showIntro) {
 
     /* No previous mission to advance from or repeat. */
     gameData->campaignProgress = 1;
-    gameData->difficulty = 0xffff;
+    gameData->difficulty = -1;
     gameData->theater = 0xffff;
 
     gfx_initState();

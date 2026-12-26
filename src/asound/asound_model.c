@@ -1075,7 +1075,7 @@ void asound_log_init(AsoundEventLog *log, AsoundEvent *events, size_t capacity) 
 }
 
 static AsoundU8 random_stream_index(AsoundU16 seed, AsoundU8 shift_count) {
-    seed >>= shift_count;
+    seed = (AsoundU16)(seed >> shift_count);
     seed &= 0x0006u;
     return (AsoundU8)(seed >> 1u);
 }

@@ -86,7 +86,7 @@ medals:
     mystrcpy(textBuf, "the ");
     mystrcat(textBuf, medalNames[idx]);
     drawStringCentered(awardPage, textBuf, 36, 183, 250);
-    gameData->medals |= (1 << (char)idx);
+    gameData->medals |= (uint16)(1 << (char)idx);
 show:
     gfx_commitPage();
     gfx_flipPage();

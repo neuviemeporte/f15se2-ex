@@ -90,9 +90,9 @@ bool drawCockpit() {
         /* World (ground/tile) shapes reload per theater, so refill every mission. */
         computeHitRadii();
     }
-    f15DgtlResult = loadF15DgtlBin();
+    f15DgtlResult = (int16)loadF15DgtlBin();
     g_horizonGroundColor = g_world3dData[47];
-    if ((g_dacSupported = gfx_getModeFlag()) != 0) {
+    if ((g_dacSupported = (uint8)gfx_getModeFlag()) != 0) {
         setupDac();
     }
     gfx_setDac(1);

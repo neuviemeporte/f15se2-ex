@@ -117,7 +117,7 @@ int start_main(void) {
         joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
     joyReady[0] = 1;
-    menuSprites = gfx_allocSpriteBuf();
+    menuSprites = (uint16)gfx_allocSpriteBuf();
     pilotSelect(missionFlown);
 selectMission:
     missionPick = -1;
@@ -128,7 +128,7 @@ selectMission:
     /* Check if same diff and thea picked as last time */
     if (gameData->difficulty == difficulty && gameData->theater == theater && missionPick == -1 && askRepeatMission() != 0)
         goto doSrand;
-    gameData->rand = rand();
+    gameData->rand = (int16)rand();
 doSrand:
     srand(gameData->rand);
     missionDecode();
