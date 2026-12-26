@@ -802,7 +802,6 @@ uint16 signedRatio16(int16 numerator, int16 denominator) { /* Original: IntDiv(A
      * host-width signed arithmetic result. */
     return (uint16)((uint16)((((uint32)(uint16)absNumerator) << 16) / (uint32)absDenominator >> 1) *
                     (int)numeratorSign * (int)denominatorSign);
-done:;
 }
 
 #define ASIN_TABLE_SHIFT 9

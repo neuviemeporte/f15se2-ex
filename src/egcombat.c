@@ -50,7 +50,7 @@ void fireAirThreat(int16 objIdx) {
 
     if ((uint16)range > acqRange) {
         /* close enough — increment heat */
-        g_simObjects[objIdx].damage = (int16)(g_simObjects[objIdx].damage + (((g_difficultyTier + g_difficulty) * 16 + 0x20) >> ((g_playerPlaneFlags & 0x10) != 0)));
+        g_simObjects[objIdx].damage = (int16)(g_simObjects[objIdx].damage + (((g_difficultyTier + g_difficulty) * 16 + 0x20) >> ((g_playerPlaneFlags & 0x10) ? 1 : 0)));
 
         if (g_simObjects[objIdx].damage > 0xc0) {
             g_enemyAlertFlag++;
@@ -66,7 +66,7 @@ void fireAirThreat(int16 objIdx) {
 
                 idx = g_simObjects[objIdx].weaponType;
 
-                if ((unsigned)sams[idx].lockRange > (acqRange >> 1)) {
+                if ((unsigned)sams[idx].lockRange > (unsigned)(acqRange >> 1)) {
                     if ((uint16)(-(g_difficulty * 3 - 0x10)) < acqRange) {
                         if (acqRange < 0x1000) {
                             if (idx != 0) {

@@ -11,6 +11,8 @@
 #define cdecl
 #define far
 #define near
+#undef FAR /* the Windows SDK headers define these too */
+#undef NEAR
 #define FAR
 #define NEAR
 #define CDECL

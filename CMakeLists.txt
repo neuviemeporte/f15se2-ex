@@ -507,12 +507,15 @@ elseif(
         /wd4101  # unreferenced local variable
         /wd4189  # local variable initialized but not referenced
         /wd4996  # deprecated / unsafe CRT
-        /wd4244  # conversion, possible loss of data
         /wd4267  # size_t -> smaller type
         /wd4305  # truncation
         /wd4311  # pointer truncation
         /wd4312  # conversion to pointer of greater size
     )
+    # The OPL emulator is third-party.
+    if(nuked_opl3_SOURCE_DIR)
+        set_source_files_properties(${nuked_opl3_SOURCE_DIR}/opl3.c PROPERTIES COMPILE_OPTIONS "/wd4244")
+    endif()
 else()
     message(WARNING "Unknown C++ compiler: ${CMAKE_CXX_COMPILER_ID}")
 endif()

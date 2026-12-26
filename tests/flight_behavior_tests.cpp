@@ -117,7 +117,7 @@ void fly(int steps) {
 }
 
 void expectState(const char *scenario, const FlightState &want) {
-    const FlightState got = {g_altitude, (int)g_knots, (int16)g_ourHead, (int16)g_ourPitch, (int16)g_ourRoll,
+    const FlightState got = {(int)g_altitude, (int)g_knots, (int16)g_ourHead, (int16)g_ourPitch, (int16)g_ourRoll,
                              g_gees, g_thrust, g_fuelRemaining,
                              (int)(g_playerWorldX - ((int32)0x4000 << 5)), (int)(g_playerWorldY - ((int32)0x4000 << 5))};
     if (std::memcmp(&got, &want, sizeof(got)) != 0) {

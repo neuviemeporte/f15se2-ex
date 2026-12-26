@@ -550,6 +550,8 @@ void drawStringBothPages(const char *text, int x, int y, int color) {
     g_drawLog[g_drawCalls++] = {text, x, y, color};
 }
 
+void log_info(const char *, ...) {}
+void log_warn(const char *, ...) {}
 void log_error(const char *, ...) {}
 void gfx_flipPage(void) { ++g_flipCalls; }
 int misc_getKey(void) { ++g_keyCalls; return 0; }

@@ -68,7 +68,6 @@ void showPostMissionAwards(void) {
         gfx_flipPage();
         waitForKeyOrJoy();
     }
-medals:
     idx = 4;
     for (; idx >= 0; idx--) {
         if (missionScore > medalThresholds[idx])

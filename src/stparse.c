@@ -57,7 +57,7 @@ const char *parseTerrain(char *filename) {
                     fileRead(&tileIdx, 2, 1, fileHandle) != 1) return parseFailed(truncated);
                 if (tileIdx < 0 || tileIdx >= MAX_REGION_SHAPES) return parseFailed("Bad shape in tile file.");
                 tile->idx = (uint8)tileIdx;
-                tileOffset += sizeof(struct TerrainTile);
+                tileOffset += (int16)sizeof(struct TerrainTile);
             }
         }
     }

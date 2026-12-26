@@ -198,7 +198,7 @@ bool load3DT(char *fileName) {
                     !readItems(&GET_MATRIX(byteOff)->z, 2, 1) ||
                     !readItems(&shape, 2, 1)) return loadFailed(truncated);
                 GET_MATRIX(byteOff)->shape = (uint8)shape;
-                byteOff += sizeof(struct TileSceneObject);
+                byteOff += (int16)sizeof(struct TileSceneObject);
             }
         }
     }
