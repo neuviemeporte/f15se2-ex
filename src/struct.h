@@ -11,7 +11,7 @@ STATIC_ASSERT(sizeof(struct JoyAxes) == 2);
 
 /* Bits in SimObject.flags, which start fills in as FlightUnit.flags. For flags.b[1],
  * shift the constant right by 8. The .wld files set IN_USE, AWACS, PATROL and ESCORT.
- * 0x800 has no name: it makes a kill count down g_enemyAirRemaining, but nothing sets it. */
+ * 0x800 has no name: it makes a kill count down enemyAirTotal, but nothing sets it. */
 #define AIRCRAFTF_IN_USE 0x01            /* slot takes part in the mission */
 #define AIRCRAFTF_PRESENT 0x02           /* in the world, flying or parked */
 #define AIRCRAFTF_RETURNING 0x04         /* heading for its base to land */
@@ -54,7 +54,7 @@ STATIC_ASSERT(sizeof(struct FlightUnit) == 36);
  * hold all but TRACKING and DESTROYED, which egame sets in flight.
  * 2, 4 and 0x1000 have no name: egame sets 2 when a site sweeps its radar and 4 on the
  * first sweep that reaches the player, but nothing reads either. 0x1000 makes a
- * destroyed target count down g_enemyGroundRemaining, but nothing sets it. */
+ * destroyed target count down g_foeGroundNumber, but nothing sets it. */
 #define TARGETF_AIRFIELD 0x01  /* has a runway: airbase or airstrip */
 #define TARGETF_BOAT 0x08      /* patrol or missile boat; anti-ship missiles need it */
 #define TARGETF_NEUTRAL 0x100  /* neutral country: can land here, its radar raises no alert */
@@ -112,7 +112,7 @@ struct MissionTableEntry {
     int16 missionType; /* 1=photograph, 2=destroy, 3=supply_drop, 4=landing */
     int16 objectKind;  /* must match objKinds[target.objectIdx] */
     int16 missionCode; /* bit flags for mission completion detection */
-    int16 special;     /* > 0: high byte of the target's missionCode, < 0: type of the first aircraft of mapPlaneInfo */
+    int16 special;     /* > 0: high byte of the target's missionCode, < 0: type of the first aircraft of mapPlaneList */
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct MissionTableEntry) == 12);
@@ -185,7 +185,7 @@ struct Projectile {
     int16 specIdx;    // +0x10  weapon/threat spec index into sams[]
     int16 weaponIdx;  // +0x12  index into missiles[] (player-fired)
     int16 targetLock; // +0x14  tracked target id (-1 = none)
-    int16 targetRef;  // +0x16  ground threat: >0 g_mapTargets.targets index / <0 -simObject index; player missile: loft angle
+    int16 targetRef;  // +0x16  ground threat: >0 targetObjectTable index / <0 -simObject index; player missile: loft angle
 };
 STATIC_ASSERT(sizeof(struct Projectile) == 24);
 
@@ -215,7 +215,7 @@ STATIC_ASSERT(sizeof(struct BulletTrack) == 12);
 
 #pragma pack(1)
 struct SimObject {
-    int16 objType; // +0x00  base or current destination: index into g_mapTargets.targets
+    int16 objType; // +0x00  base or current destination: index into targetObjectTable
     uint16 posX;   // +0x02  world X seed; worldX = posX << 5
     uint16 posY;   // +0x04  world Y seed; worldY = posY << 5
     int16 alt;     // +0x06  altitude
@@ -245,36 +245,24 @@ struct SimObject {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct SimObject) == 36);
 
+/* MapTarget: a ground site, base or ship. start and end know the same record as
+ * WorldObject; the game copies them from the .wld file. */
 struct MapTarget {
-    uint16 mapX;              // +0x00  map X coord (worldX = mapX << 5)
-    uint16 mapY;              // +0x02  map Y coord (worldY = mapY << 5)
-    int16 active;             // +0x04  alive/valid gate (0 = empty slot)
-    int16 flags;              // +0x06  TARGETF_*
-    int16 alertLevel;         // +0x08  SAM radar-alert accumulator (clamp 255)
-    int16 threatTimer;        // +0x0A  threat-site countdown timer
-    int16 nameIndex;          // +0x0C  g_targetNameTable index (&0x7f); bit8 = identified
-    int16 secondaryNameIndex; // +0x0E  "at <base>" name index, read through the
-                              //        GroundTargetTable stride-8 alias (see below)
+    int16 placeIndex;  // +0x00  placeNames index of the place it is at ("SA-5 at <place>")
+    uint16 mapX;       // +0x02  map X coord (worldX = mapX << 5)
+    uint16 mapY;       // +0x04  map Y coord (worldY = mapY << 5)
+    int16 active;      // +0x06  alive/valid gate (0 = empty slot)
+    int16 flags;       // +0x08  TARGETF_*
+    int16 alertLevel;  // +0x0A  SAM radar-alert accumulator (clamp 255)
+    int16 threatTimer; // +0x0C  threat-site countdown timer
+    int16 nameIndex;   // +0x0E  placeNames index (&0x7f); bit8 = identified
 };
 STATIC_ASSERT(sizeof(struct MapTarget) == 16);
-
-/* GroundTargetTable: the in-mission target table. The 16-bit name-index column
- * is read as `((int16*)&g_mapTargets)[idx*8]` — a stride-16 view that, thanks to
- * the 2-byte lead word before targets[], yields targets[idx-1].secondaryNameIndex (and the
- * lead sentinel at idx 0). targets[] and the lead word are therefore one
- * contiguous object; the mission loader deserialises it as a unit. */
-#pragma pack(1)
-struct GroundTargetTable {
-    int16 nameIndexLead;          /* leading name-index sentinel */
-    struct MapTarget targets[74]; /* ground sites, bases and ships; [0] is an ad-hoc map point */
-};
-#pragma pack()
-STATIC_ASSERT(sizeof(struct GroundTargetTable) == 2 + 74 * 16);
 
 /* ReplayEvent: one entry in the tactical-replay event log (appendMapEvent). */
 #pragma pack(1)
 struct ReplayEvent {
-    int16 coord;   // +0x00  world frame coord (g_missionTick)
+    int16 coord;   // +0x00  world frame coord (missionFrameTick)
     uint8 screenX; // +0x02  map X (viewX >> 7)
     uint8 screenY; // +0x03  map Y (viewY >> 7)
     uint8 type;    // +0x04  event type (0 = end-of-log terminator)
@@ -283,21 +271,10 @@ struct ReplayEvent {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct ReplayEvent) == 6);
 
-/* g_replayLog: a single 0x640-byte buffer with two unrelated roles packed together
- * (the original reuses one allocation). egseg1.asm reaches the vertexX table at the
- * fixed offset _g_replayLog+0x600, so the layout split is a hard contract. */
-#pragma pack(1)
-struct ReplayLog {
-    struct ReplayEvent events[256]; // +0x000  event log (moveNearFar saves this 0x600 region)
-    int16 vertexX[32];              // +0x600  3D model vertex X table (fread; parallel to the vertex Y table)
-};
-#pragma pack()
-STATIC_ASSERT(sizeof(struct ReplayLog) == 0x640);
-
 struct TargetSlot {
     int16 state;       // +0x00  lock state (3/4/>=5)
-    int16 targetIndex; // +0x02  index into g_mapTargets.targets
-    int16 viewIndex;   // +0x04  index into g_mapTargets.targets (g_playerTargetIndex for slot 0)
+    int16 targetIndex; // +0x02  index into targetObjectTable
+    int16 viewIndex;   // +0x04  index into targetObjectTable (g_playerTargetIndex for slot 0)
     int16 flags;       // +0x06  (high byte = active)
     int16 seedNoise;   // +0x08  never written; low 4 bits sampled as RNG noise in initFrameRandom()
     int16 unused[4];   // +0x0A..0x11
@@ -321,7 +298,7 @@ struct TileSceneObject; /* defined below; TileObject holds a pointer to one */
 /* TileObject: nearest-tile-object record returned by findNearestTileObject().
  * The same record is the scratch block addTileEntry() walks: it reads the
  * entry pointer at +0x0C, copies the 8-byte tile-entry tail (+0x0E..+0x15)
- * into g_dynTileEntries, and writes shapeOff/flag at +0x12/+0x14. */
+ * into addedTileList, and writes shapeOff/flag at +0x12/+0x14. */
 #pragma pack(1)
 struct TileObject {
     int16 id;                      /* +0x00 object/shape id */
@@ -537,7 +514,7 @@ struct MapEvent {
 STATIC_ASSERT(sizeof(struct MapEvent) == 12);
 
 /* Vertex-projection cluster (block 0x34684..0x35AF7). One contiguous block
- * consumed by the egseg1.asm 3D pipeline plus the C HUD/targeting code. The
+ * consumed by the egmodel.asm 3D pipeline plus the C HUD/targeting code. The
  * genuine member overlaps (the HUD X is the low word of x.v[0]; the depth-sort
  * scratch starts at y.v[120]) are intrinsic to the original data, hence the
  * unions. */
@@ -579,28 +556,20 @@ struct VertexProj {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct VertexProj) == 0x1474);
 
-/* VtxScratch: the full overlaid scratch region. The original deliberately
- * time-shares this memory: the LZW
- * pic-decoder dictionary (shared/picdec.asm picMakeDict writes 6144 bytes from the
- * base) during cockpit-PIC load, and the render-header / per-vertex numerator
- * arrays + the vertex-projection cluster during flight. They never overlap in
- * time, so one allocation serves both. The egseg1.asm / picdec.asm consumers
- * reach the individual sub-objects via offset EQUs off the _vtxScratch base;
- * the C flight code uses the typed vproj member. head covers the pre-cluster
- * portion (dict base + scattered asm scratch; unused gaps are harmlessly
- * overlaid by the dict). */
+/* The memory for the vertices of the 3D view. The picture decoder uses it for its dictionary, as nothing is drawn in
+ * 3D while a picture loads. egmodel.asm has names for all of it. */
 #pragma pack(1)
 struct VtxScratch {
     union {
-        uint8 dict[0x404]; /* LZW dict base + asm scratch (asm reaches sub-objects via EQU) */
+        uint8 dict[0x438]; /* start of the dictionary */
         struct {
-            uint8 unused[0x3c];
+            uint8 other[0x70];    /* egmodel.asm's variables about the view and the object */
             int32 x[121], y[121]; /* camera-space vertex X and Y; the depth is vproj.in */
         } cam;
     } head;
-    struct VertexProj vproj; /* +0x404 vertex cluster */
+    struct VertexProj vproj;
 };
 #pragma pack()
-STATIC_ASSERT(sizeof(struct VtxScratch) == 0x1878);
+STATIC_ASSERT(sizeof(struct VtxScratch) == 0x18ac);
 
 #endif // STRUCT_H

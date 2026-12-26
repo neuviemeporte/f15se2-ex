@@ -1,8 +1,4 @@
-/* stdata.c - the uninitialised globals of start.exe
- *
- * The linker places them by a hash of their names, see tools/link_hash.py. These names
- * give the order of the original, so check them with verify-exact when changing one. The
- * unused ones fill gaps in it. Several have the same names in end.exe. */
+/* stdata.c - the uninitialised globals of start.exe */
 #include "inttype.h"
 #include "pointers.h"
 #include "struct.h"
@@ -14,7 +10,7 @@ int16 unusedWordF;
 /* For putting texts together */
 char stringBuffer[100];
 int16 unusedWordO;
-/* Which of mapPlaneInfo the player escorts, always -1 (none) */
+/* Which of mapPlaneList the player escorts, always -1 (none) */
 int16 escortAircraftSlot;
 /* OFF_IACA_FLAG2: 1 once the graphics mode has been set */
 int16 FAR *graphicsInitFlagPtr;
@@ -52,7 +48,7 @@ struct Target targetData[2];
 char unusedIntMZ[520];
 /* Nothing sets it */
 int16 escortHomeLocation;
-struct FlightUnit mapPlaneInfo[20];
+struct FlightUnit mapPlaneList[20];
 uint8 hercMode;
 char unusedIntOX[242];
 uint32 homeSpawnX;

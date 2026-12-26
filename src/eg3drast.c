@@ -1,6 +1,6 @@
 /*
  * eg3drast.c — the 3D renderer of the NO_ASM / noasm-egame build: a C
- * reimplementation of egseg1.asm.
+ * reimplementation of egclip, eghoriz, egscene, egmodel and egraster.asm.
  *
  *   scene     projectSceneObject culls each object and queues it by depth;
  *             renderSortedListFar draws the queue, farthest first
@@ -28,8 +28,62 @@
 #pragma intrinsic(memset, memcpy)
 #endif
 
-extern int16 g_dirtyRectMinY, g_dirtyRectMaxY; /* rows touched in g_spanBuf */
-extern int16 g_rotSinYaw, g_rotCosYaw;
+/* ===================================================================== */
+/* Variables shared with the rest of the game                             */
+/* ===================================================================== */
+
+uint8 g_horizonGroundColor = 6;
+
+/* What is drawn with a color, by its number. loadColorPalette replaces it for smoke, fire and the like. */
+uint8 colorLut[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+/* setupLodDistances sets most of these. */
+int16 g_lodDistances[8] = {128, 256, 512, 1024, 2048, 4096, 8192, 16384};
+int16 g_cullDistances[8] = {10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000};
+/* How far behind the camera an object can be and still show, by render mode */
+static const int16 nearClipDistances[8] = {-1, -23, -91, -182, -363, -725, -1450, -2900};
+uint8 g_objShade = 0;
+
+/* The next byte of the model that is being read */
+char FAR *g_modelStreamPtr = 0;
+int16 g_objRelX = 0;
+int16 g_objRelY = 0;
+int16 g_objTransform[4] = {0, 0, 0, 0};
+int16 g_posVisibleFlag = 0;
+uint8 g_offscreenRender = 0;
+struct VtxScratch vtxScratch = {0};
+uint8 g_objHasRotation = 0;
+int16 g_objDistance = 0;
+int16 g_objRenderMode = 0;
+int16 g_viewPosX = 0;
+int16 g_viewPosY = 0;
+int16 g_viewPosZ = 0;
+static int16 g_rotSinYaw = 0;
+static int16 g_rotCosYaw = 0;
+int16 g_sphereRadius = 0;
+int16 g_sphereDistZ = 0;
+int16 g_spherePitch = 0;
+int16 g_sphereRoll = 0;
+int16 g_viewRotMatrix[9] = {0};
+int16 g_sortedObjCount = 0;
+int16 g_modelVtxCount = 0;
+int16 g_modelEdgeCount = 0;
+int16 g_modelWideVtxFlag = 0;
+int16 g_vtxSignMaskLo = 0;
+int16 g_vtxSignMaskHi = 0;
+int16 g_spinAngle = 0;
+/* The world object 15FLT.3D3 puts at the end */
+uint8 flt15_buf2[0x1040] = {0};
+
+/* The area to draw in goes from 0, 0 to here. */
+int16 g_clipMaxX = 319;
+int16 g_clipMaxY = 111;
+/* The ends of the line to draw */
+int16 g_lineX1 = 0;
+int16 g_lineX2 = 0;
+int16 g_lineY1 = 0;
+int16 g_lineY2 = 0;
+static int16 g_dirtyRectMinY = -1; /* rows touched in g_spanBuf */
+static int16 g_dirtyRectMaxY = 0;
 
 /* sets the current page by segment (egregsh.asm) */
 extern void FAR CDECL gfx_setCurPageSegReg(uint16 seg);
@@ -650,9 +704,9 @@ static void NEAR addEdgeToSpans(const struct Edge *edge) {
 #define BEHIND_VIEWER ((int32)0x80008000L)
 
 /* Position of a vertex of the region's shared pool. */
-#define POOL_X(vtx) g_replayLog.vertexX[buf3d3_1[vtx]]
-#define POOL_Y(vtx) ((const int16 *)g_modelVertY)[buf3d3_2[vtx]]
-#define POOL_Z(vtx) ((const int16 *)g_modelVertZ)[buf3d3_3[vtx]]
+#define POOL_X(vtx) g_shapeVertValuesX[objectPointXSlots[vtx]]
+#define POOL_Y(vtx) ((const int16 *)g_modelCornerYTable)[objectPointYSlots[vtx]]
+#define POOL_Z(vtx) ((const int16 *)g_modelCornerPoolZ)[shapePoolZIndices[vtx]]
 
 /* The current object: its origin in camera space, and its matrices. */
 struct CamPoint {
@@ -710,27 +764,27 @@ int16 FAR transformModelVerticesFar(void) {
 
     if (size3d3_3 == 0) return 0;
     for (i = 0; i < (int16)size3d3_4; i++) {
-        value = g_replayLog.vertexX[i];
+        value = g_shapeVertValuesX[i];
         SHARED.alongX.x[i] = ((int32)m[0] * value) << 1;
         SHARED.alongX.y[i] = ((int32)m[1] * value) << 1;
         SHARED.alongX.depth[i] = ((int32)m[2] * value) << 1;
     }
     for (i = 0; i < (int16)size3d3_6; i++) {
-        value = ((const int16 *)g_modelVertZ)[i];
+        value = ((const int16 *)g_modelCornerPoolZ)[i];
         SHARED.alongZ.x[i] = ((int32)m[3] * value) << 1;
         SHARED.alongZ.y[i] = ((int32)m[4] * value) << 1;
         SHARED.alongZ.depth[i] = ((int32)m[5] * value) << 1;
     }
     for (i = 0; i < (int16)size3d3_5; i++) {
-        value = ((const int16 *)g_modelVertY)[i];
+        value = ((const int16 *)g_modelCornerYTable)[i];
         SHARED.alongY.x[i] = ((int32)m[6] * value) << 1;
         SHARED.alongY.y[i] = ((int32)m[7] * value) << 1;
         SHARED.alongY.depth[i] = ((int32)m[8] * value) << 1;
     }
     for (i = 0; i < (int16)size3d3_3; i++) {
-        x = buf3d3_1[i];
-        y = buf3d3_2[i];
-        z = buf3d3_3[i];
+        x = objectPointXSlots[i];
+        y = objectPointYSlots[i];
+        z = shapePoolZIndices[i];
         SHARED.x[i] = SHARED.alongX.x[x] + SHARED.alongZ.x[z] + SHARED.alongY.x[y];
         SHARED.y[i] = SHARED.alongX.y[x] + SHARED.alongZ.y[z] + SHARED.alongY.y[y];
         SHARED.depth[i] = SHARED.alongX.depth[x] + SHARED.alongZ.depth[z] + SHARED.alongY.depth[y];
@@ -760,16 +814,11 @@ static int16 NEAR nextIsVisible(void) {
     return visible;
 }
 
-/* setupLodDistances puts these after the colours in colorLut. */
-#define LOD_DISTANCE(lod) ((const int16 *)(colorLut + 0x10))[lod]
-#define VIEW_DISTANCE (*(const int16 *)(colorLut + 0x20))
-#define MIN_DEPTH(mode) ((const int16 *)(colorLut + 0x30))[mode]
-
 /* Models have alternatives by distance: skip to the one to use. */
 static void NEAR selectLod(void) {
     int16 distance = g_objDistance >> g_extraScaleShift;
     while (*g_stream & 0x80) {
-        if (distance <= LOD_DISTANCE(*g_stream & 7))
+        if (distance <= g_lodDistances[*g_stream & 7])
             g_stream += 3;
         else
             g_stream += *(const int16 FAR *)(g_stream + 1);
@@ -1120,8 +1169,8 @@ static void NEAR queueObject(void) {
     }
 
     object = &g_queue[slot];
-    object->sortDepth = g_origin.depth >> (8 - 2 * g_curLod); /* each LOD has its own scale */
-    if (g_curLod == 2 && g_objRenderMode == 5) object->sortDepth += 0x200000L;
+    object->sortDepth = g_origin.depth >> (8 - 2 * mapDetailLevel); /* each LOD has its own scale */
+    if (mapDetailLevel == 2 && g_objRenderMode == 5) object->sortDepth += 0x200000L;
     object->model = g_modelStreamPtr;
     object->relX = g_objRelX;
     object->relY = g_objRelY;
@@ -1158,12 +1207,12 @@ int16 FAR transformAndCullObjectFar(int16 relX, int16 relY, int16 relZ) {
     /* most objects are behind the viewer or too far away: check that first */
     g_origin.depth = dotColumn(g_viewRotMatrix + 2, relX, relZ, relY);
     depth = HI16(g_origin.depth);
-    if (depth > VIEW_DISTANCE || depth < MIN_DEPTH(g_objRenderMode)) return 1;
+    if (depth > g_cullDistances[0] || depth < nearClipDistances[g_objRenderMode]) return 1;
     if (depth < 0) depth = -depth;
 
     /* the overlay centres are how far the largest object of each kind sticks out */
     g_origin.x = dotColumn(g_viewRotMatrix, relX, relZ, relY);
-    limit = depth + g_overlayCenterX[g_objRenderMode];
+    limit = depth + g_drawBoundsX[g_objRenderMode];
     if (!g_halfScaleRender) limit >>= 1;
     limit += limit >> 2;
     sideways = HI16(g_origin.x);
@@ -1172,7 +1221,7 @@ int16 FAR transformAndCullObjectFar(int16 relX, int16 relY, int16 relZ) {
     distance = sideways;
 
     g_origin.y = dotColumn(g_viewRotMatrix + 1, relX, relZ, relY);
-    limit = depth + g_overlayCenterY[g_objRenderMode];
+    limit = depth + g_viewLimitY[g_objRenderMode];
     if (!g_halfScaleRender) limit >>= 1;
     if (g_hudVisible) limit = ((limit >> 3) + limit) >> 1;
     sideways = HI16(g_origin.y);
@@ -1181,7 +1230,7 @@ int16 FAR transformAndCullObjectFar(int16 relX, int16 relY, int16 relZ) {
     distance += sideways;
 
     g_objDistance = (distance >> 2) + depth;
-    return g_objDistance > VIEW_DISTANCE;
+    return g_objDistance > g_cullDistances[0];
 }
 
 /* Add an object to the scene, if it is in view. */
@@ -1201,7 +1250,7 @@ void FAR projectSceneObject(char FAR *model, int16 yaw, int16 pitch, int16 roll,
 
     selectLod();
     /* the first model of the region is only drawn at DETAIL_HIGH */
-    if (*(uint16 *)&g_stream == 1 && g_detailLevel != DETAIL_HIGH) return;
+    if (*(uint16 *)&g_stream == 1 && g_currentDetailValue != DETAIL_HIGH) return;
     opcode = *g_stream;
     if ((opcode & 0x60) == 0x60) { /* spins around one axis */
         g_objTransform[opcode & 3] = g_spinAngle;
@@ -1236,7 +1285,7 @@ int16 FAR drawFlatHorizon(int16 skyColor) {
     /* distance from the centre of the view to the horizon */
     if (g_sphereDistZ > 0x1f0b) {
         height = (int16)((int32)g_sphereRadius * 256 / g_sphereDistZ);
-        if (g_detailLevel == DETAIL_HIGH) {
+        if (g_currentDetailValue == DETAIL_HIGH) {
             uint16 altitude = (uint16)g_viewPosZ >> 8;
             height -= ((altitude + (altitude >> 1)) >> 3) + 4;
         }
@@ -1261,7 +1310,7 @@ int16 FAR drawFlatHorizon(int16 skyColor) {
         int16 skyX = tilt < 0 ? g_clipMaxX : 0;
         int16 skyY = g_sphereRoll < 0 ? g_clipMaxY : 0;
         fillHorizonSide(skyX, skyY, g_clipMaxY - skyY);
-        if (g_detailLevel != DETAIL_HIGH) {
+        if (g_currentDetailValue != DETAIL_HIGH) {
             gfx_setColor(g_horizonGroundColor);
             resetScanlineSpans();
             fillHorizonSide(g_clipMaxX - skyX, g_clipMaxY - skyY, skyY);
@@ -1270,7 +1319,7 @@ int16 FAR drawFlatHorizon(int16 skyColor) {
         /* only sky or only ground */
         if (g_sphereRadius >= 0) {
             gfx_setColor(g_horizonGroundColor);
-            if (g_detailLevel == DETAIL_HIGH) return 0;
+            if (g_currentDetailValue == DETAIL_HIGH) return 0;
         }
         fillWindowSide(0, 0, g_clipMaxY);
         fillWindowSide(g_clipMaxX, 0, g_clipMaxY);

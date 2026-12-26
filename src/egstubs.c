@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <dos.h>
 
+int16 allocSize = 0;
 int16 loadF15DgtlBin() { return 0; }
 
 // === Joystick/Input Stubs ===
@@ -15,9 +16,6 @@ void FAR centerJoystick(void) {}
 void FAR saveJoystickData(uint8 FAR *data) {}
 
 /* setInt9Handler/restoreInt9Handler (the keyboard ISR) live in eginput.c. */
-
-/* --- functions declared in egcode.h --- */
-int16 drawCenteredLabelBox(int16 panel, const char *text) { return 0; } // Real one is also a nop
 
 /* --- sound-driver slots with no shared C implementation (egame's sound asm;
    ovlimpl.c only covers audio_setup/audio_shutdown/audio_playIntro) --- */
@@ -32,8 +30,8 @@ int16 FAR CDECL audio_playSample(int16 a) { return 0; }
 int16 FAR CDECL audio_setEnginePitch(int16 knots, int16 thrust) { return 0; }
 
 /* --- Data globals owned by the shared slot/basics impls. start/end define
-   these in stdata.c/endata.c; egame's data lives in egslots.asm (absent in the
-   NO_ASM build), so the C stand-in build provides them here. Types must match
+   these in stdata.c/endata.c; in egame they belong to the assembly modules,
+   so the C stand-in build provides them here. Types must match
    the extern declarations in shared/timer.c, gfximpl.c, picimpl.c. --- */
 uint8 timerCounter = 0;
 uint8 timerCounter2 = 0;

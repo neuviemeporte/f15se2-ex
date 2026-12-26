@@ -220,7 +220,7 @@ void debriefMainLoop(void) {
 
     g = 0;
     ejectedEvent = 1;
-    flightEventNum = 0;
+    trackReplayPosition = 0;
     gfx_commitPage();
     gfx_flipPage();
     setTimerIrqHandler();

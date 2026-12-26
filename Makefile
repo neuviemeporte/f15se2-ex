@@ -216,7 +216,7 @@ EGAME_NOASM := $(NOASMDIR)/egame.exe
 # Source set mirrors CMakeLists.txt's EGAME_SOURCES: the full eg*.c list plus
 # egstubs.c (C stand-ins for the not-yet-migrated asm helpers) and the gfx
 # trampolines (slottram.c/ovlpatch.c).
-EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c egfarbuf.c eg3dmath.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
+EGAME_NOASM_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egmath.c egkeys.c egdata.c egfarbuf.c eg3dmath.c eghudr.c eg3drast.c egsys.c egtick.c eginput.c egstubs.c slottram.c ovlpatch.c
 # Shared gfx-slot / timer / misc / file / pic / overlay basics, the same C
 # implementations noasm-start and noasm-end use. egame keeps its own string helpers
 # in egtacmap.c, so it omits text.c (which would redefine drawStringCentered).
@@ -250,19 +250,22 @@ $(EGAME_NOASM): $(EGAME_NOASM_OBJ)
 EGAME_EXE := $(BUILDDIR)/egame.exe
 EGAME_MAP := $(MAPDIR)/egame.map
 EGAME_LINKMAP := $(BUILDDIR)/egame.map:link
-EGAME_BASE := egslots.asm
-EGAME_ASM := egcode.asm $(EGAME_BASE) egfarbu2.asm egseg3.asm egseg2.asm egseg1.asm
+# In the NO_ASM build eg3drast.c replaces egclip, eghoriz, egscene, egmodel and egraster, eg3dmath.c and
+# egsys.c egtrig, egsys.c egloop, eghudr.c eghud and eginput.c egkbd.
+EGAME_ASM := egdgtl.asm egclip.asm eghoriz.asm egscene.asm egmodel.asm egtrig.asm egraster.asm egloop.asm eghud.asm \
+	egkbd.asm egline.asm egfarbu2.asm
 # egmain.c split after gfxInit so drawProjectionSphere (egsphere.c) links between
 # gfxInit and updateFrame, matching its early position in map/egame.map.
 # The reference build gets byte_228D0/byte_2D6A4 from egfarbu2.asm (two distinct
 # symbols at fixed offsets); the NO_ASM build uses egfarbuf.c (single buffer) instead.
-EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c egvga.c
+EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egmath.c egkeys.c egdata.c egvga.c
 EGAME_BASEHDR = $(addprefix $(SRCDIR)/,egtypes.h egdata.h egcode.h eg3dcam.h eg3dgrid.h eg3dload.h eg3dmap.h eg3dproj.h eg3dview.h eg3dvp.h egcombat.h egflight.h egframe.h egkeys.h egmath.h egsphere.h egtacmap.h egtarget.h egthreat.h egui.h)
 EGAME_COBJ := $(call cobj,$(BUILDDIR),$(EGAME_SRC))
-# In the order of map/egame.map, apart from egcode.asm, which has routines from several places
-EGAME_OBJ := $(call sharedobj,egmain egsphere egovlld slots egframe eg3dview eg3dproj eg3dgrid eg3dload \
-	eg3dmap eg3dvp eg3dcam egcode cbreak egtimer egvga egflight egthreat egcombat egtacmap egui egtarget egtgt2 \
-	egmath egkeys files fileio egpictur picshow egpicdec egdata egslots egfarbu2 egseg1 egseg2 joystick egseg3)
+# In the order of map/egame.map
+EGAME_OBJ := $(call sharedobj,egmain egdgtl egsphere egovlld egframe slots eg3dview eg3dproj eg3dgrid eg3dload egclip \
+	eg3dmap eghoriz egscene eg3dvp eg3dcam egmodel egtrig egraster cbreak egloop egtimer egvga eghud joystick egkbd \
+	egflight egthreat egcombat egtacmap egui egtarget egmath egkeys egline files fileio egpictur picshow egpicdec \
+	egdata egfarbu2)
 $(EGAME_EXE): | $(BUILDDIR)
 $(EGAME_EXE): $(EGAME_OBJ)
 	@$(DOSBUILD) link $(LINK_TOOLCHAIN) -i $(EGAME_OBJ) -o $@ -f "$(LINKFLAGS)" -l "slibce.lib"
@@ -286,7 +289,6 @@ $(BUILDDIR)/eg3dcam.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/egcombat.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/egui.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/egtarget.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
-$(BUILDDIR)/egtgt2.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/egmath.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 
 # reference and target entrypoints (offset of main()) for binary comparison
@@ -546,7 +548,7 @@ verify-exact: verify-exact-start verify-exact-egame verify-exact-end
 verify-exact-start: $(START_EXE) $(START_VRF_REF)
 	$(TOOLDIR)/exact_check.py start --identical
 verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
-	$(TOOLDIR)/exact_check.py egame --max-different 0
+	$(TOOLDIR)/exact_check.py egame --identical
 verify-exact-end: $(END_EXE) $(END_VRF_REF)
 	$(TOOLDIR)/exact_check.py end --identical
 

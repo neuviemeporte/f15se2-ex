@@ -1,4 +1,4 @@
-; seg003 - Keyboard IRQ handler segment
+; egkbd.asm - keyboard interrupt, to steer with the keys
 ; Contains setInt9Handler, restoreInt9Handler, and the keyboard ISR
 
 .8086
@@ -7,6 +7,15 @@ DGROUP GROUP NULL, _DATA, _BSS
 NULL SEGMENT WORD PUBLIC 'BEGDATA'
 NULL ENDS
 _DATA SEGMENT WORD PUBLIC 'DATA'
+_g_joyRawX db 0
+_g_joyRawY db 0
+g_kbdActiveScan db 0
+g_kbdLastTick dw 0
+g_kbdPrevScan db 0
+g_kbdLastDirKey db 0
+g_kbdDelayCounter db 0
+; directions of the keys from scan code 29h: 1 left, 2 right, 4 up, 8 down
+g_kbdDirKeyTable db 1, 0, 4, 27 dup(0), 5, 1, 9, 2, 4, 80h, 8, 8, 6, 2, 0Ah
 _DATA ENDS
 _BSS SEGMENT WORD PUBLIC 'BSS'
 _BSS ENDS
@@ -18,20 +27,17 @@ _BSS ENDS
 ; (renderHudFrame/egtacmap) displays. Writing 0x56e4/0x56e5 here directly let
 ; stepFlightModel overwrite the deflection with a centered value -> the stick
 ; only reacted intermittently. g_joyRawX=Up/Down (pitch), g_joyRawY=Left/Right.
-EXTRN _g_joyRawX:BYTE
-EXTRN _g_joyRawY:BYTE
-EXTRN g_kbdActiveScan:BYTE
-EXTRN g_kbdLastTick:WORD
-EXTRN g_kbdPrevScan:BYTE
-EXTRN g_kbdLastDirKey:BYTE
-EXTRN g_kbdDelayCounter:BYTE
-EXTRN g_kbdDirKeyTable:BYTE
+PUBLIC _g_joyRawX
+PUBLIC _g_joyRawY
+PUBLIC g_kbdActiveScan
+PUBLIC g_kbdLastTick
+PUBLIC g_kbdPrevScan
+PUBLIC g_kbdLastDirKey
+PUBLIC g_kbdDelayCounter
+PUBLIC g_kbdDirKeyTable
 
-seg003 SEGMENT PARA PUBLIC 'CODE'
+seg003 SEGMENT WORD PUBLIC 'CODE'
 ASSUME CS:seg003, DS:DGROUP, SS:DGROUP
-
-    ; padding before first routine (matches original 6 bytes at seg start)
-    db 6 dup(0)
 
 ; offset 0x0006
     PUBLIC _setInt9Handler
@@ -133,7 +139,7 @@ int9Handler proc near
     ja short @@flushKbd
     sub al, 29h
     jb short @@flushKbd
-    mov bx, offset g_kbdDirKeyTable
+    mov bx, offset DGROUP:g_kbdDirKeyTable
     xlat
     or al, al
     jz short @@flushKbd
@@ -208,8 +214,6 @@ int9Handler proc near
     db 0EAh         ; far jump opcode
 savedInt9Ofs dw 0   ; offset 0x0185
 savedInt9Seg dw 0   ; offset 0x0187
-    ; extra padding bytes to match original segment size
-    db 0, 0
 int9Handler endp
 
 seg003 ENDS

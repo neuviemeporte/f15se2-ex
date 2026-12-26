@@ -51,7 +51,7 @@ int main(void) {
     auxBufSize = gfx_getAuxBufSize();
     spriteSize = gfx_getBufSize();
     auxGfxBufferSegment = allocBuffer(auxBufSize);
-    if (mcgaVgaFlag == 1) {
+    if (mcgaVgaDisplayOn == 1) {
         vgaBackSeg = allocBuffer(VGA_BUF_SIZE);
         vgaBackScreenSeg = vgaBackSeg;
         vgaBufOffset = 0;

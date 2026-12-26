@@ -636,9 +636,9 @@ target1MiscBits: Data1 VAR 4808
 target2Type: Data1 VAR 4812
 target2MiscBits: Data1 VAR 481a
 reportString: Data1 VAR 4824
-mcgaVgaFlag: Data1 VAR 4a24
-flightEventNum: Data1 VAR 4a28
-mapPlaneInfo: Data1 VAR 4a2a
+mcgaVgaDisplayOn: Data1 VAR 4a24
+trackReplayPosition: Data1 VAR 4a28
+mapPlaneList: Data1 VAR 4a2a
 hercMode: Data1 VAR 4cfa
 totalEvents: Data1 VAR 4f00
 flightTimeTable: Data1 VAR 4f02

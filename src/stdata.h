@@ -113,7 +113,7 @@ extern char mapCellSides[256];
 extern int16 FAR *freshStart;
 extern struct Target targetData[];
 extern int16 escortHomeLocation;
-extern struct FlightUnit mapPlaneInfo[];
+extern struct FlightUnit mapPlaneList[];
 extern uint8 hercMode;
 extern uint32 homeSpawnX;
 extern struct NearestTerrain foundTile;

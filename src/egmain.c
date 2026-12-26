@@ -19,6 +19,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+uint8 g_dacSupported = 0;
+uint8 exitCode = 0x81;
+int16 gfxModeUnset = 0;
+int16 f15DgtlResult = 0;
+/* The world's files. egame copies the name of the theater's over the first. */
+char *regnStr = (char *)"regn.xxx";
+const char *scenarioPlh[8] = {
+    "lb.xxx", "pg.xxx", "vn.xxx", "me.xxx",
+    "nc.xxx", "ce.xxx", "jp.xxx", "na.xxx"};
+
 /* Private helpers for this translation unit. */
 void drawCockpit();
 void runGameSession();
@@ -35,55 +45,55 @@ int main(void) {
     FP_SEG(commPtr) = SEG_LOWMEM;
     FP_OFF(commPtr) = OFF_IACA_START;
 #ifdef DEBUG
-    /* DEBUG-only: normalize commData to (commSeg-1):0x10 -- physically IDENTICAL
+    /* DEBUG-only: normalize commonInfo to (commSeg-1):0x10 -- physically IDENTICAL
        to commSeg:0 for every field access, but makes the copy-prot reads at
-       commData-4 / commData-2 alias the durable COMM MCB magic that f15.com
+       commonInfo-4 / commonInfo-2 alias the durable COMM MCB magic that f15.com
        writes at (commSeg-1):0x0C / 0x0E (see f15.c). With the release form
        (FP_OFF=0) those reads wrap to commSeg:0xFFFC, which egame clobbers during
        init, so the in-game copy-prot check fails ~frame 256+ and kills the game.
        Release keeps the original form (adding the -1 would break verify). */
-    FP_SEG(commData) = *commPtr - 1;
-    FP_OFF(commData) = 0x10;
+    FP_SEG(commonInfo) = *commPtr - 1;
+    FP_OFF(commonInfo) = 0x10;
 #else
-    FP_SEG(commData) = *commPtr;
-    FP_OFF(commData) = 0;
+    FP_SEG(commonInfo) = *commPtr;
+    FP_OFF(commonInfo) = 0;
 #endif
-    FP_SEG(gameData) = *commPtr;
-    FP_OFF(gameData) = COMM_GAMEDATA_OFFSET;
-    Log(("main: commData=%04x:%04x gameData=%04x:%04x", FP_SEG(commData), FP_OFF(commData), FP_SEG(gameData), FP_OFF(gameData)));
-    LogInfo(("SIG@startup: commData-4/-2 (=MCB magic now) = %04x/%04x",
-             *(int16 FAR *)((char FAR *)commData - 4), *(int16 FAR *)((char FAR *)commData - 2)));
-    setupOverlaySlots(commData->gfxOvlAddr);
-    setupOverlaySlots(commData->miscOvlAddr);
-    setupOverlaySlots(commData->sndOvlAddr);
-    hercFlag = commData->setupMono;
-    gfxModeUnset = commData->gfxModeNum == 0;
+    FP_SEG(gameVars) = *commPtr;
+    FP_OFF(gameVars) = COMM_GAMEDATA_OFFSET;
+    Log(("main: commonInfo=%04x:%04x gameVars=%04x:%04x", FP_SEG(commonInfo), FP_OFF(commonInfo), FP_SEG(gameVars), FP_OFF(gameVars)));
+    LogInfo(("SIG@startup: commonInfo-4/-2 (=MCB magic now) = %04x/%04x",
+             *(int16 FAR *)((char FAR *)commonInfo - 4), *(int16 FAR *)((char FAR *)commonInfo - 2)));
+    setupOverlaySlots(commonInfo->gfxOvlAddr);
+    setupOverlaySlots(commonInfo->miscOvlAddr);
+    setupOverlaySlots(commonInfo->sndOvlAddr);
+    hercMode = commonInfo->setupMono;
+    gfxModeUnset = commonInfo->gfxModeNum == 0;
     installCBreakHandler();
-    if (commData->setupUseJoy == 1) {
-        copyJoystickData(commData->joyData);
+    if (commonInfo->setupUseJoy == 1) {
+        copyJoystickData(commonInfo->joyData);
     } else {
         joyAxes[0] = joyAxes[1] = 0x80;
     }
     gfxInit();
     gfx_initOverlay();
-    gfx_setMonoFlag(commData->setupMono);
-    if (gameData->theater < THEATER_VIETNAM) {
+    gfx_setMonoFlag(commonInfo->setupMono);
+    if (gameVars->theater < THEATER_VIETNAM) {
         gfx_setFadeSteps(12);
     } else {
         gfx_setFadeSteps(16);
     }
-    gfxBufPtr = commData->gfxInitResult;
+    gfxBufSeg = commonInfo->gfxInitResult;
     setupInstrumentLayoutFar();
     drawCockpit();
     runGameSession();
-    if (commData->setupUseJoy == 1) {
-        saveJoystickData(commData->joyData);
+    if (commonInfo->setupUseJoy == 1) {
+        saveJoystickData(commonInfo->joyData);
     }
     restoreCbreakHandler();
     if (exitCode == 0) {
-        regs.h.ah = 0;
-        regs.h.al = 3;
-        int86(IRQ_VIDEO, &regs, &regs);
+        callRegsSet.h.ah = 0;
+        callRegsSet.h.al = 3;
+        int86(IRQ_VIDEO, &callRegsSet, &callRegsSet);
     }
     LogInfo(("main: EXITING with code %d, tick=%d", exitCode, frameTick));
     exit(exitCode);
@@ -93,7 +103,7 @@ int main(void) {
 void drawCockpit() {
     initMissionStrings();
     load15Flt3d3();
-    strcpy(regnStr, scenarioPlh[gameData->theater]);
+    strcpy(regnStr, scenarioPlh[gameVars->theater]);
     loadRegion3D();
     f15DgtlResult = loadF15DgtlBin();
     g_horizonGroundColor = g_world3dData[47];
@@ -113,10 +123,10 @@ void drawCockpit() {
 
 // ==== seg000:0x211 ====
 void runGameSession() {
-    FP_OFF(g_floppyMotorPtr) = OFF_BDA_FLOPPYMOTOR; // floppy motor runtime in bda???
-    FP_SEG(g_floppyMotorPtr) = 0;
-    if (*g_floppyMotorPtr > 1) {
-        *g_floppyMotorPtr = 1;
+    FP_OFF(g_disketteMotorOffPtr) = OFF_BDA_FLOPPYMOTOR; // floppy motor runtime in bda???
+    FP_SEG(g_disketteMotorOffPtr) = 0;
+    if (*g_disketteMotorOffPtr > 1) {
+        *g_disketteMotorOffPtr = 1;
     }
     audio_shutdown();
     audio_setup(*(int16 FAR *)(OFF_IACA_UNK), f15DgtlResult);
@@ -127,12 +137,12 @@ void runGameSession() {
     setTimerTickHook(egAdvanceFrameTick);
 #endif
     setTimerIrqHandler();
-    if (commData->setupUseJoy == 0) {
+    if (commonInfo->setupUseJoy == 0) {
         setInt9Handler();
     }
     runGameLoop();
     moveDataFar();
-    if (commData->setupUseJoy == 0) {
+    if (commonInfo->setupUseJoy == 0) {
         restoreInt9Handler();
     }
     gfx_setDacAnimCount(1);
@@ -158,5 +168,5 @@ void gfxInit() {
     gfx_allocPage(0);
     var_2 = gfx_allocPage(1);
     gfx_storeBufPtr(var_2, 1);
-    gfx_storeBufPtr(commData->gfxInitResult, 2);
+    gfx_storeBufPtr(commonInfo->gfxInitResult, 2);
 }

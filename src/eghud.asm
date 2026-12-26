@@ -1,118 +1,16 @@
-; seg002 - HUD rendering
+; eghud.asm - the instruments of the head-up display
 ; Contains _drawInstrumentGaugesFar, _setupInstrumentLayoutFar, drawInstrumentGauges, setupInstrumentLayout
 
 .MODEL large
 
-EXTRN _g_halfScaleRender:byte
-EXTRN _g_hudDrawnFlag:byte
 EXTRN _gfxModeUnset:word
 EXTRN _g_ourHead:word
 EXTRN _g_ourPitch:word
 EXTRN _g_ourRoll:word
 EXTRN _g_altitude:word
-EXTRN _g_knots:word
-; HUD layout scalars + label scratch
-EXTRN _g_tapeOriginX:word
-g_tapeOriginX equ _g_tapeOriginX
-EXTRN _g_tapeTickPitch:word
-g_tapeTickPitch equ _g_tapeTickPitch
-EXTRN _g_speedTapeTickStep:word
-g_speedTapeTickStep equ _g_speedTapeTickStep
-EXTRN _g_altTapeTickStep:word
-g_altTapeTickStep equ _g_altTapeTickStep
-EXTRN _g_headingPixPerDeg:word
-g_headingPixPerDeg equ _g_headingPixPerDeg
-EXTRN _g_compassWrapLimit:word
-g_compassWrapLimit equ _g_compassWrapLimit
-EXTRN _g_headingModulus:word
-g_headingModulus equ _g_headingModulus
-EXTRN _g_headingWrapOffset:word
-g_headingWrapOffset equ _g_headingWrapOffset
-EXTRN _g_pitchVtxX0:word
-g_pitchVtxX0 equ _g_pitchVtxX0
-EXTRN _g_pitchVtxX1:word
-g_pitchVtxX1 equ _g_pitchVtxX1
-EXTRN _g_pitchVtxX2:word
-g_pitchVtxX2 equ _g_pitchVtxX2
-EXTRN _g_pitchVtxX3:word
-g_pitchVtxX3 equ _g_pitchVtxX3
-EXTRN _g_pitchRungVStep:word
-g_pitchRungVStep equ _g_pitchRungVStep
-EXTRN _g_pitchDrawX:word
-g_pitchDrawX equ _g_pitchDrawX
-EXTRN _g_pitchDrawY:word
-g_pitchDrawY equ _g_pitchDrawY
-EXTRN _g_pitchLabelY:word
-g_pitchLabelY equ _g_pitchLabelY
-EXTRN _g_pitchLabelX:word
-g_pitchLabelX equ _g_pitchLabelX
-EXTRN _g_pitchBlitOfs:word
-g_pitchBlitOfs equ _g_pitchBlitOfs
-EXTRN _g_pitchClipMaxX:word
-g_pitchClipMaxX equ _g_pitchClipMaxX
-EXTRN _g_pitchClipMaxY:word
-g_pitchClipMaxY equ _g_pitchClipMaxY
-EXTRN _g_geeReadoutX:word
-g_geeReadoutX equ _g_geeReadoutX
-EXTRN _g_altRemainder:word
-g_altRemainder equ _g_altRemainder
-EXTRN _g_compassScrollIdx:word
-g_compassScrollIdx equ _g_compassScrollIdx
-EXTRN _g_compassDrawX:word
-g_compassDrawX equ _g_compassDrawX
-EXTRN _g_tapeRenderX:word
-g_tapeRenderX equ _g_tapeRenderX
-EXTRN _g_tapeRollOfsB0:word
-g_tapeRollOfsB0 equ _g_tapeRollOfsB0
-EXTRN _g_tapeRollOfsB1:word
-g_tapeRollOfsB1 equ _g_tapeRollOfsB1
-EXTRN _g_tapeRollOfsB2:word
-g_tapeRollOfsB2 equ _g_tapeRollOfsB2
-EXTRN _g_tapeRollOfsB3:word
-g_tapeRollOfsB3 equ _g_tapeRollOfsB3
-EXTRN _g_tapeRollOfsA0:word
-g_tapeRollOfsA0 equ _g_tapeRollOfsA0
-EXTRN _g_tapeRollOfsA1:word
-g_tapeRollOfsA1 equ _g_tapeRollOfsA1
-EXTRN _g_tapeRollOfsA2:word
-g_tapeRollOfsA2 equ _g_tapeRollOfsA2
-EXTRN _g_tapeRollOfsA3:word
-g_tapeRollOfsA3 equ _g_tapeRollOfsA3
-EXTRN _g_headingBase:byte
-g_headingBase equ _g_headingBase
-EXTRN _g_tapeCursorBackShift:byte
-g_tapeCursorBackShift equ _g_tapeCursorBackShift
-EXTRN _g_tapeScaleShift:byte
-g_tapeScaleShift equ _g_tapeScaleShift
-EXTRN _g_pitchCenterY:byte
-g_pitchCenterY equ _g_pitchCenterY
-EXTRN _g_compassMarkerPhase:byte
-g_compassMarkerPhase equ _g_compassMarkerPhase
-EXTRN _g_tapePageCounter:byte
-g_tapePageCounter equ _g_tapePageCounter
-EXTRN _g_tapeRenderMode:byte
-g_tapeRenderMode equ _g_tapeRenderMode
-; label scratch buffers; accessed as words here, so declared :word
-EXTRN _g_speedLabelBuf:word
-g_speedLabelBuf equ _g_speedLabelBuf
-EXTRN _g_altLabelBuf:word
-g_altLabelBuf equ _g_altLabelBuf
-EXTRN _g_tapeDrawStr:word
-g_tapeDrawStr equ _g_tapeDrawStr
-g_speedLabelHi equ _g_speedLabelBuf + 2
-g_tapeDrawStrY equ _g_tapeDrawStr + 2
-; HUD gauge tables
-EXTRN _g_compassTapeBuf:byte
-EXTRN _g_tapeDigitStrip:byte
-g_compassTapeBuf equ _g_compassTapeBuf
-g_tapeDigitStrip equ _g_tapeDigitStrip
-; g_pitchLabelTable: the original addressed these rung labels as g_tapeSegmentCount+2
-EXTRN _g_pitchLabelTable:byte
-g_pitchLabelTable equ _g_pitchLabelTable
-EXTRN _g_tapeColumn:byte
-EXTRN _g_tapeChar:byte
-EXTRN _g_highGeeFlag:byte
-EXTRN _g_geeStringBuf:byte
+EXTRN _g_flightKnots:word
+EXTRN _ladderGeeFlag:byte
+EXTRN _g_geesLabelBuf:byte
 EXTRN _g_clipMaxX:word
 EXTRN _g_clipMaxY:word
 EXTRN _g_lineX1:word
@@ -121,58 +19,48 @@ EXTRN _g_lineY1:word
 EXTRN _g_lineY2:word
 ; HUD tape/sprite descriptor blocks: each field aliases to its byte offset
 ; within the g_tapeTextN[11] / g_tapeSpriteN[15] array.
-EXTRN _g_tapeText0:word
-g_tapeText0Page equ _g_tapeText0
-g_tapeText0X equ _g_tapeText0 + 8
-g_tapeText0Y equ _g_tapeText0 + 0Ah
-g_tapeText0Font equ _g_tapeText0 + 0Ch
-g_tapeText0ClipTop equ _g_tapeText0 + 0Eh
-g_tapeText0ClipBottom equ _g_tapeText0 + 10h
-EXTRN _g_tapeText1:word
-g_tapeText1Page equ _g_tapeText1
-g_tapeText1X equ _g_tapeText1 + 8
-g_tapeText1Y equ _g_tapeText1 + 0Ah
-g_tapeText1Font equ _g_tapeText1 + 0Ch
-g_tapeText1ClipX1 equ _g_tapeText1 + 12h
-g_tapeText1ClipX2 equ _g_tapeText1 + 14h
-EXTRN _g_tapeText2:word
-g_tapeText2Page equ _g_tapeText2
-g_tapeText2X equ _g_tapeText2 + 8
-g_tapeText2Y equ _g_tapeText2 + 0Ah
-g_tapeText2Font equ _g_tapeText2 + 0Ch
-g_tapeText2ClipTop equ _g_tapeText2 + 0Eh
-g_tapeText2ClipX1 equ _g_tapeText2 + 12h
-g_tapeText2ClipX2 equ _g_tapeText2 + 14h
-EXTRN _g_tapeText3:word
-g_tapeText3Page equ _g_tapeText3
-g_tapeText3X equ _g_tapeText3 + 8
-g_tapeText3Y equ _g_tapeText3 + 0Ah
-g_tapeText3Font equ _g_tapeText3 + 0Ch
-EXTRN _g_tapeSprite0:word
-g_tapeSprite0BufPtr equ _g_tapeSprite0
-g_tapeSprite0SrcY equ _g_tapeSprite0 + 4
-g_tapeSprite0Page equ _g_tapeSprite0 + 6
-g_tapeSprite0DstX equ _g_tapeSprite0 + 8
-g_tapeSprite0DstY equ _g_tapeSprite0 + 0Ah
-g_tapeSprite0Width equ _g_tapeSprite0 + 0Ch
-g_tapeSprite0Height equ _g_tapeSprite0 + 0Eh
-EXTRN _g_tapeSprite1:word
-g_tapeSprite1BufPtr equ _g_tapeSprite1
-g_tapeSprite1SrcX equ _g_tapeSprite1 + 2
-g_tapeSprite1SrcY equ _g_tapeSprite1 + 4
-g_tapeSprite1Page equ _g_tapeSprite1 + 6
-g_tapeSprite1DstX equ _g_tapeSprite1 + 8
-g_tapeSprite1DstY equ _g_tapeSprite1 + 0Ah
-g_tapeSprite1Width equ _g_tapeSprite1 + 0Ch
-g_tapeSprite1Height equ _g_tapeSprite1 + 0Eh
-EXTRN _g_tapeSprite2:word
-g_tapeSprite2BufPtr equ _g_tapeSprite2
-g_tapeSprite2Page equ _g_tapeSprite2 + 6
-EXTRN _g_tapeSprite3:word
-g_tapeSprite3BufPtr equ _g_tapeSprite3
-g_tapeSprite3Page equ _g_tapeSprite3 + 6
-EXTRN _g_tapeCursorX:word
-EXTRN g_tapeSegmentCount:word
+g_tapeText0Page equ g_tapeText0
+g_tapeText0X equ g_tapeText0 + 8
+g_tapeText0Y equ g_tapeText0 + 0Ah
+g_tapeText0Font equ g_tapeText0 + 0Ch
+g_tapeText0ClipTop equ g_tapeText0 + 0Eh
+g_tapeText0ClipBottom equ g_tapeText0 + 10h
+g_tapeText1Page equ g_tapeText1
+g_tapeText1X equ g_tapeText1 + 8
+g_tapeText1Y equ g_tapeText1 + 0Ah
+g_tapeText1Font equ g_tapeText1 + 0Ch
+g_tapeText1ClipX1 equ g_tapeText1 + 12h
+g_tapeText1ClipX2 equ g_tapeText1 + 14h
+g_tapeText2Page equ g_tapeText2
+g_tapeText2X equ g_tapeText2 + 8
+g_tapeText2Y equ g_tapeText2 + 0Ah
+g_tapeText2Font equ g_tapeText2 + 0Ch
+g_tapeText2ClipTop equ g_tapeText2 + 0Eh
+g_tapeText2ClipX1 equ g_tapeText2 + 12h
+g_tapeText2ClipX2 equ g_tapeText2 + 14h
+g_tapeText3Page equ g_tapeText3
+g_tapeText3X equ g_tapeText3 + 8
+g_tapeText3Y equ g_tapeText3 + 0Ah
+g_tapeText3Font equ g_tapeText3 + 0Ch
+g_tapeSprite0BufPtr equ g_tapeSprite0
+g_tapeSprite0SrcY equ g_tapeSprite0 + 4
+g_tapeSprite0Page equ g_tapeSprite0 + 6
+g_tapeSprite0DstX equ g_tapeSprite0 + 8
+g_tapeSprite0DstY equ g_tapeSprite0 + 0Ah
+g_tapeSprite0Width equ g_tapeSprite0 + 0Ch
+g_tapeSprite0Height equ g_tapeSprite0 + 0Eh
+g_tapeSprite1BufPtr equ g_tapeSprite1
+g_tapeSprite1SrcX equ g_tapeSprite1 + 2
+g_tapeSprite1SrcY equ g_tapeSprite1 + 4
+g_tapeSprite1Page equ g_tapeSprite1 + 6
+g_tapeSprite1DstX equ g_tapeSprite1 + 8
+g_tapeSprite1DstY equ g_tapeSprite1 + 0Ah
+g_tapeSprite1Width equ g_tapeSprite1 + 0Ch
+g_tapeSprite1Height equ g_tapeSprite1 + 0Eh
+g_tapeSprite2BufPtr equ g_tapeSprite2
+g_tapeSprite2Page equ g_tapeSprite2 + 6
+g_tapeSprite3BufPtr equ g_tapeSprite3
+g_tapeSprite3Page equ g_tapeSprite3 + 6
 
 ; External overlay slot calls (far)
 EXTRN _gfx_getDisplayPage:PROC
@@ -196,8 +84,226 @@ EXTRN clipLineFar:PROC
 EXTRN lookupSineFar:PROC
 
 ; External data variables
-EXTRN _gfxBufPtr:WORD
-EXTRN _g_rungLabelOffsets:word
+EXTRN _gfxBufSeg:WORD
+
+PUBLIC videoPageDesc
+PUBLIC g_rungLabelOffsets
+PUBLIC g_tapeText0
+PUBLIC g_tapeText1
+PUBLIC g_tapeText2
+PUBLIC g_tapeText3
+PUBLIC g_tapeSprite0
+PUBLIC g_tapeSprite1
+PUBLIC g_tapeSprite2
+PUBLIC g_tapeSprite3
+PUBLIC g_headingBase
+PUBLIC g_tapeOriginX
+PUBLIC g_tapeCursorBackShift
+PUBLIC g_tapeTickPitch
+PUBLIC g_tapeScaleShift
+PUBLIC g_speedTapeTickStep
+PUBLIC g_altTapeTickStep
+PUBLIC g_headingPixPerDeg
+PUBLIC g_compassWrapLimit
+PUBLIC g_headingModulus
+PUBLIC g_headingWrapOffset
+PUBLIC g_pitchVtxX0
+PUBLIC g_pitchVtxX1
+PUBLIC g_pitchVtxX2
+PUBLIC g_pitchVtxX3
+PUBLIC g_pitchRungVStep
+PUBLIC g_pitchCenterY
+PUBLIC g_pitchDrawX
+PUBLIC g_pitchDrawY
+PUBLIC g_pitchLabelY
+PUBLIC g_pitchLabelX
+PUBLIC g_pitchBlitOfs
+PUBLIC g_pitchClipMaxX
+PUBLIC g_pitchClipMaxY
+PUBLIC g_geeReadoutX
+PUBLIC _g_halfScaleRender
+PUBLIC g_altRemainder
+PUBLIC g_compassScrollIdx
+PUBLIC g_compassDrawX
+PUBLIC g_tapeRenderX
+PUBLIC g_compassMarkerPhase
+PUBLIC g_tapePageCounter
+PUBLIC _g_hudDrawnFlag
+PUBLIC g_speedLabelBuf
+PUBLIC g_speedLabelHi
+PUBLIC g_tapeRenderMode
+PUBLIC g_altLabelBuf
+PUBLIC g_tapeDigitStrip
+PUBLIC g_compassTapeBuf
+PUBLIC g_tapeColumn
+PUBLIC g_tapeChar
+PUBLIC g_tapeCursorX
+PUBLIC g_tapeSegmentCount
+PUBLIC g_pitchLabelTable
+PUBLIC g_tapeDrawStr
+PUBLIC g_tapeDrawStrY
+PUBLIC g_tapeRollOfsB0
+PUBLIC g_tapeRollOfsB1
+PUBLIC g_tapeRollOfsB2
+PUBLIC g_tapeRollOfsB3
+PUBLIC g_tapeRollOfsA0
+PUBLIC g_tapeRollOfsA1
+PUBLIC g_tapeRollOfsA2
+PUBLIC g_tapeRollOfsA3
+
+.DATA
+
+; drawing parameters for the page in video memory, and a pointer to them, not used
+videoPageDesc dw 0A000h, 1, 0, 0Fh, 0, 0, 0, 0, 0, 0, 0
+    dw DGROUP:videoPageDesc
+; Where to place a label next to the end of a rung of the pitch ladder, for 64 steps of
+; roll: x and y, then the same for the wider labels below the horizon
+g_rungLabelOffsets dw 2, 2, 2, 2, 2, 1, 1, 1, 0, 0, 0, 0, -1, -1, -2, -2
+    dw -3, -4, -4, -5, -5, -6, -6, -7, -7, -8, -8, -8, -9, -9, -9, -9
+    dw -9, -9, -9, -9, -9, -8, -8, -8, -7, -7, -6, -6, -5, -5, -4, -4
+    dw -3, -2, -2, -1, -1, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2
+    dw -1, -2, -2, -3, -3, -4, -4, -5, -5, -6, -6, -6, -7, -7, -7, -7
+    dw -7, -7, -7, -7, -7, -6, -6, -6, -5, -5, -4, -4, -3, -3, -2, -2
+    dw -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4
+    dw 4, 4, 4, 4, 4, 3, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0
+    dw 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -2, -2, -3, -3, -4, -4
+    dw -5, -6, -6, -7, -7, -8, -8, -9, -9, -10, -10, -10, -11, -11, -11, -11
+    dw -11, -11, -11, -11, -11, -10, -10, -10, -9, -9, -8, -8, -7, -7, -6, -6
+    dw -5, -4, -4, -3, -3, -2, -2, -1, -1, 0, 0, 0, 0, 0, 0, 0
+    dw -1, -2, -2, -3, -3, -4, -4, -5, -5, -6, -6, -6, -7, -7, -7, -7
+    dw -7, -7, -7, -7, -7, -6, -6, -6, -5, -5, -4, -4, -3, -3, -2, -2
+    dw -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4
+    dw 4, 4, 4, 4, 4, 3, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0
+; Parameters for the text on the instruments: page, 2, color, 0, x, y, font, and the
+; area to draw in. setupInstrumentLayout changes the positions.
+g_tapeText0 dw 0, 2, 0Fh, 0, 0, 0, 0, 40h, 5Eh, 0, 140h
+g_tapeText1 dw 0, 2, 0Fh, 0, 0, 0Ah, 0, 0, 0C8h, 5Ah, 0E6h
+g_tapeText2 dw 0, 2, 7, 0, 0, 0, 0, 14h, 5Fh, 4Eh, 0F1h
+g_tapeText3 dw 0, 2, 0Fh, 0, 0, 10h, 0, 14h, 6Bh, 4Eh, 186h
+; Parameters for sprites: buffer, position in it, page, x, y, width, height and flags
+g_tapeSprite0 dw 0, 0, 0, 0, 5Ah, 10h, 8Dh, 3, 0, 0C7h, 0, 136h, 0F01h, 7, 7
+g_tapeSprite1 dw 0, 0, 29h, 0, 93h, 2Eh, 19h, 11h, 0, 0C7h, 0, 136h, 0F01h, 7, 7
+g_tapeSprite2 dw 0, 0B8h, 10h, 0, 9Fh, 1Eh, 18h, 10h, 0, 0C7h, 0, 13Fh, 0D09h, 0Fh, 0Fh
+g_tapeSprite3 dw 0, 0B8h, 10h, 0, 0A7h, 1Eh, 18h, 10h, 0, 0C7h, 0, 13Fh, 0D09h, 7, 7
+; Layout, set by setupInstrumentLayout
+g_headingBase db 6Dh
+g_tapeOriginX dw 97
+g_tapeCursorBackShift db 8
+g_tapeTickPitch dw 10
+g_tapeScaleShift db 0
+g_speedTapeTickStep dw 98
+g_altTapeTickStep dw 255
+g_headingPixPerDeg dw 45
+g_compassWrapLimit dw 248
+g_headingModulus dw 0
+g_headingWrapOffset dw 0
+g_pitchVtxX0 dw -60
+g_pitchVtxX1 dw -15
+g_pitchVtxX2 dw 16
+g_pitchVtxX3 dw 60
+g_pitchRungVStep dw 52
+g_pitchCenterY db 0
+g_pitchDrawX dw 79
+g_pitchDrawY dw 36
+g_pitchLabelY dw 56
+g_pitchLabelX dw 159
+g_pitchBlitOfs dw 0
+g_pitchClipMaxX dw 0
+g_pitchClipMaxY dw 0
+g_geeReadoutX dw 0
+_g_halfScaleRender db 0
+g_altRemainder dw 0
+g_compassScrollIdx dw 0
+g_compassDrawX dw 0
+g_tapeRenderX dw 0
+g_compassMarkerPhase db 0
+g_tapePageCounter db 0
+_g_hudDrawnFlag db 0
+; text of labels, built while drawing
+g_speedLabelBuf dw 0
+g_speedLabelHi dw '00'
+    db 0
+g_tapeRenderMode db 0
+g_altLabelBuf dw 0, 'K'
+; Digits of the speed and altitude tapes. The numbers at the end of this are also the
+; start of the ones for the compass.
+g_tapeDigitStrip db 0, '00', 0, '900', 0
+    db ' 0 0 1 1 2 2 3 3 4 4'
+    db ' 5 5 6 6 7 7 8 8 9 9'
+    db '10101111121213131414'
+    db '15151616171718181919'
+    db '00500050005000500050'
+    db '00500050005000500050'
+    db '00500050005000500050'
+    db '00500050005000500050'
+    db ' 0 1 2 3'
+g_compassTapeBuf db ' 4 5 6 7 8 910111213'
+    db '14151617181920212223'
+    db '24252627282930313233'
+    db '34353637383940414243'
+    db '44454647484950515253'
+    db '54555657585960616263'
+    db '646566676869'
+    db '000', 0
+    db '   ', 0
+    db '045', 0
+    db '   ', 0
+    db '090', 0
+    db '   ', 0
+    db '135', 0
+    db '   ', 0
+    db '180', 0
+    db '   ', 0
+    db '225', 0
+    db '   ', 0
+    db '270', 0
+    db '   ', 0
+    db '315', 0
+    db '   ', 0
+; pixels to the next tick
+    dw 27, 24, 21, 18, 15, 12, 9, 6, 3, 0
+    dw 32, 30, 36, 34, 15, 12, 9, 6, 3, 0
+; ends of the rungs of the pitch ladder: 56 x and 56 y
+    dw 112 dup(0)
+    db 28 dup(0) ; how many of them are visible
+    db 28 dup(0) ; where they start
+g_tapeColumn db 0
+g_tapeChar db 0
+g_tapeCursorX dw 0
+g_tapeSegmentCount dw 0
+g_pitchLabelTable db '-70', 0
+    db '-80', 0
+    db '-90', 0
+    db '-80', 0
+    db '-70', 0
+    db '-60', 0
+    db '-50', 0
+    db '-40', 0
+    db '-30', 0
+    db '-20', 0
+    db '-10', 0
+    db '00', 0, 0
+    db '10', 0, 0
+    db '20', 0, 0
+    db '30', 0, 0
+    db '40', 0, 0
+    db '50', 0, 0
+    db '60', 0, 0
+    db '70', 0, 0
+    db '80', 0, 0
+    db '90', 0, 0
+    db '80', 0, 0
+    db '70', 0, 0
+g_tapeDrawStr dw 0
+g_tapeDrawStrY dw 0
+g_tapeRollOfsB0 dw 0
+g_tapeRollOfsB1 dw 0
+g_tapeRollOfsB2 dw 0
+g_tapeRollOfsB3 dw 0
+g_tapeRollOfsA0 dw 0
+g_tapeRollOfsA1 dw 0
+g_tapeRollOfsA2 dw 0
+g_tapeRollOfsA3 dw 0
 
 ; joystick.asm is in this segment too
 JOYSTICK_TEXT SEGMENT WORD PUBLIC 'CODE'
@@ -217,8 +323,13 @@ _setupInstrumentLayoutFar proc far
     retf
 _setupInstrumentLayoutFar endp
 
-    ; 4 bytes padding (offsets 0x0012-0x0015)
-    db 4 dup(0)
+; offset 0x0012, not used
+; Lays out the instruments for the current g_halfScaleRender, without setting it back
+    PUBLIC _updateInstrumentLayoutFar
+_updateInstrumentLayoutFar proc far
+    call updateInstrumentLayout
+    retf
+_updateInstrumentLayoutFar endp
 
 ; offset 0x0016
     PUBLIC drawInstrumentGauges
@@ -233,8 +344,8 @@ drawInstrumentGauges proc near
     mov [g_tapeSprite0Page],AX
     mov [g_tapeSprite3Page],AX
     mov [g_tapeSprite2Page],AX
-    mov BP,offset g_tapeText0Page
-    mov AX,[_g_knots]
+    mov BP,offset DGROUP:g_tapeText0Page
+    mov AX,[_g_flightKnots]
     mov DH,32h
     div DH
     mov DL,AL
@@ -267,11 +378,11 @@ loc_21a7_006e:
     sub word ptr [g_tapeRenderX],AX
     jmp loc_21a7_006e
 loc_21a7_008f:
-    mov AX,word ptr [DI+offset g_tapeDigitStrip+8h]
+    mov AX,word ptr [DI+offset DGROUP:g_tapeDigitStrip+8h]
     mov [g_speedLabelBuf],AX
-    mov AX,word ptr [DI+offset g_tapeDigitStrip+58h]
+    mov AX,word ptr [DI+offset DGROUP:g_tapeDigitStrip+58h]
     mov [g_speedLabelHi],AX
-    mov BX,offset g_speedLabelBuf
+    mov BX,offset DGROUP:g_speedLabelBuf
     push DI
     call far ptr _gfx_fillDirty
     pop DI
@@ -338,7 +449,7 @@ loc_21a7_013a:
     div CX
     shl BX,1h
     mov DI,BX
-    mov BP,offset g_tapeText0Page
+    mov BP,offset DGROUP:g_tapeText0Page
     mov byte ptr [g_tapePageCounter],4h
     cmp DI,0h
     jge loc_21a7_01e6
@@ -374,9 +485,9 @@ loc_21a7_01a1:
     sub word ptr [g_tapeRenderX],AX
     jmp loc_21a7_01a1
 loc_21a7_01c2:
-    mov AL,byte ptr [DI+offset g_tapeDigitStrip+0A9h]
+    mov AL,byte ptr [DI+offset DGROUP:g_tapeDigitStrip+0A9h]
     mov [g_tapeDigitStrip],AL
-    mov BX,offset g_tapeDigitStrip
+    mov BX,offset DGROUP:g_tapeDigitStrip
     push DI
     call far ptr _gfx_fillDirty
     pop DI
@@ -402,13 +513,13 @@ loc_21a7_01f9:
     mov [g_tapeText0X],AX
     cmp DI,0h
     jnz loc_21a7_0211
-    mov BX,offset g_tapeDigitStrip+4
+    mov BX,offset DGROUP:g_tapeDigitStrip+4
     jmp loc_21a7_021b
     db 90h
 loc_21a7_0211:
-    mov AX,word ptr [DI+offset g_tapeDigitStrip+0A8h]
+    mov AX,word ptr [DI+offset DGROUP:g_tapeDigitStrip+0A8h]
     mov [g_altLabelBuf],AX
-    mov BX,offset g_altLabelBuf
+    mov BX,offset DGROUP:g_altLabelBuf
 loc_21a7_021b:
     push DI
     call far ptr _gfx_fillDirty
@@ -449,11 +560,11 @@ loc_21a7_022a:
     shr DX,1h
     and DX,38h
     mov word ptr [g_compassScrollIdx],DX
-    mov BX,offset g_compassTapeBuf+132
+    mov BX,offset DGROUP:g_compassTapeBuf+132
     add BX,DX
-    mov BP,offset g_tapeText1Page
+    mov BP,offset DGROUP:g_tapeText1Page
     call far ptr _gfx_blitTransparent
-    mov BX,offset g_compassTapeBuf+132
+    mov BX,offset DGROUP:g_compassTapeBuf+132
     add word ptr [g_compassScrollIdx],8h
     and word ptr [g_compassScrollIdx],3Fh
     add BX,word ptr [g_compassScrollIdx]
@@ -462,7 +573,7 @@ loc_21a7_022a:
     mov [g_compassDrawX],AX
     mov [g_tapeText1X],AX
     call far ptr _gfx_copyBlock
-    mov BX,offset g_compassTapeBuf+132
+    mov BX,offset DGROUP:g_compassTapeBuf+132
     add word ptr [g_compassScrollIdx],8h
     and word ptr [g_compassScrollIdx],3Fh
     add BX,word ptr [g_compassScrollIdx]
@@ -474,7 +585,7 @@ loc_21a7_022a:
     mov AX,[g_compassWrapLimit]
     cmp word ptr [g_compassDrawX],AX
     jnc loc_21a7_0351
-    mov BX,offset g_compassTapeBuf+132
+    mov BX,offset DGROUP:g_compassTapeBuf+132
     add word ptr [g_compassScrollIdx],8h
     and word ptr [g_compassScrollIdx],3Fh
     add BX,word ptr [g_compassScrollIdx]
@@ -506,14 +617,14 @@ loc_21a7_0330:
     shl DI,1h
     cmp byte ptr [_g_halfScaleRender],1h
     jnz loc_21a7_0342
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0D8h]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0D8h]
     jmp loc_21a7_0346
     db 90h
 loc_21a7_0342:
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0C4h]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0C4h]
 loc_21a7_0346:
     mov [g_tapeSprite0SrcY],AX
-    mov BP,offset g_tapeSprite0BufPtr
+    mov BP,offset DGROUP:g_tapeSprite0BufPtr
     call far ptr _gfx_blitCore
 loc_21a7_0351:
     cmp byte ptr [_g_halfScaleRender],0h
@@ -601,11 +712,11 @@ loc_21a7_045a:
     call far ptr _gfx_nop22
     cmp byte ptr [_g_hudDrawnFlag],0h
     jz loc_21a7_046e
-    mov BP,offset g_tapeSprite1BufPtr
+    mov BP,offset DGROUP:g_tapeSprite1BufPtr
     call far ptr _gfx_blitCore
 loc_21a7_046e:
-    mov BX,offset _g_geeStringBuf
-    mov BP,offset g_tapeText3Page
+    mov BX,offset _g_geesLabelBuf
+    mov BP,offset DGROUP:g_tapeText3Page
     mov AX,[g_geeReadoutX]
     mov [g_tapeText3X],AX
     call far ptr _gfx_copyBlock
@@ -651,7 +762,7 @@ loc_21a7_04d8:
     mov AL,CH
     cbw
     db 02Dh, 002h, 000h ; sub AX,2 (force imm16 encoding)
-    mov [_g_tapeCursorX],AX
+    mov [g_tapeCursorX],AX
     mov DX,AX
     mov CL,5h
     mov DI,0h
@@ -676,22 +787,22 @@ loc_21a7_050a:
     jmp loc_21a7_0660
 loc_21a7_050d:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
     mov AX,[g_pitchVtxX1]
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
     mov AX,[g_pitchVtxX2]
-    mov word ptr [DI+offset g_compassTapeBuf+0F0h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F0h],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0F2h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],BX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov word ptr [DI+offset g_compassTapeBuf+160h],BX
-    mov word ptr [DI+offset g_compassTapeBuf+162h],BX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],1h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],1h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F2h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+160h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+162h],BX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],1h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],1h
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,6h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,2h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -702,23 +813,23 @@ loc_21a7_050d:
     jmp loc_21a7_0741
 loc_21a7_0564:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0F0h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0F2h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov word ptr [DI+offset g_compassTapeBuf+160h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F0h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F2h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+160h],BX
     mov AX,BX
     db 005h, 005h, 000h ; add AX,5 (force imm16 encoding)
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],AX
-    mov word ptr [DI+offset g_compassTapeBuf+162h],AX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],3h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],0h
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+162h],AX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],3h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],0h
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,4h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -731,23 +842,23 @@ loc_21a7_05bd:
     jmp loc_21a7_04ec
 loc_21a7_05c0:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0F0h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0F2h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov word ptr [DI+offset g_compassTapeBuf+160h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F0h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F2h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+160h],BX
     mov AX,BX
     db 02Dh, 005h, 000h ; sub AX,5 (force imm16 encoding)
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],AX
-    mov word ptr [DI+offset g_compassTapeBuf+162h],AX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],3h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],0h
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+162h],AX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],3h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],0h
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,4h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -760,16 +871,16 @@ loc_21a7_0619:
     jmp loc_21a7_04ec
 loc_21a7_061c:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],BX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],1h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],0h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],1h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],0h
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,2h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -782,29 +893,29 @@ loc_21a7_065d:
     jmp loc_21a7_04ec
 loc_21a7_0660:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
     mov AX,[g_pitchVtxX1]
-    mov word ptr [DI+offset g_compassTapeBuf+0F0h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F0h],AX
     mov AX,[g_pitchVtxX2]
-    mov word ptr [DI+offset g_compassTapeBuf+0F2h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F2h],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0F4h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0F6h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov word ptr [DI+offset g_compassTapeBuf+160h],BX
-    mov word ptr [DI+offset g_compassTapeBuf+162h],BX
-    mov word ptr [DI+offset g_compassTapeBuf+164h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F4h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F6h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+160h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+162h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+164h],BX
     mov AX,BX
     db 005h, 005h, 000h ; add AX,5 (force imm16 encoding)
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],AX
-    mov word ptr [DI+offset g_compassTapeBuf+166h],AX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],2h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],2h
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+166h],AX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],2h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],2h
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,6h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,4h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -818,29 +929,29 @@ loc_21a7_06cf:
     jmp loc_21a7_04ec
 loc_21a7_06d2:
     mov AX,[g_pitchVtxX0]
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0EEh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh],AX
     mov AX,[g_pitchVtxX1]
-    mov word ptr [DI+offset g_compassTapeBuf+0F0h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F0h],AX
     mov AX,[g_pitchVtxX2]
-    mov word ptr [DI+offset g_compassTapeBuf+0F2h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F2h],AX
     mov AX,[g_pitchVtxX3]
-    mov word ptr [DI+offset g_compassTapeBuf+0F4h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+0F6h],AX
-    mov word ptr [DI+offset g_compassTapeBuf+15Eh],BX
-    mov word ptr [DI+offset g_compassTapeBuf+160h],BX
-    mov word ptr [DI+offset g_compassTapeBuf+162h],BX
-    mov word ptr [DI+offset g_compassTapeBuf+164h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F4h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0F6h],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+160h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+162h],BX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+164h],BX
     mov AX,BX
     db 02Dh, 005h, 000h ; sub AX,5 (force imm16 encoding)
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],AX
-    mov word ptr [DI+offset g_compassTapeBuf+166h],AX
-    mov byte ptr [SI+offset g_compassTapeBuf+1CCh],2h
-    mov byte ptr [SI+offset g_compassTapeBuf+1CDh],2h
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],AX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+166h],AX
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],2h
+    mov byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CDh],2h
     add DI,2h
-    mov word ptr [SI+offset g_compassTapeBuf+1E8h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h],DI
     add DI,6h
-    mov word ptr [SI+offset g_compassTapeBuf+1E9h],DI
+    mov word ptr [SI+offset DGROUP:g_compassTapeBuf+1E9h],DI
     add DI,4h
     add SI,2h
     sub BX,word ptr [g_pitchRungVStep]
@@ -850,7 +961,7 @@ loc_21a7_06d2:
     jz loc_21a7_0741
     jmp loc_21a7_04ec
 loc_21a7_0741:
-    mov byte ptr [_g_tapeChar],CH
+    mov byte ptr [g_tapeChar],CH
     sub DI,2h
     mov BX,word ptr [_g_ourRoll]
     neg BX
@@ -862,12 +973,12 @@ loc_21a7_0741:
     call far ptr lookupSineFar
 loc_21a7_0764:
     mov AX,BP
-    imul word ptr [DI+offset g_compassTapeBuf+0ECh]
+    imul word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh]
     shl AX,1h
     rcl DX,1h
     mov SI,DX
     mov AX,BP
-    imul word ptr [DI+offset g_compassTapeBuf+15Ch]
+    imul word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch]
     push BX
     push CX
     mov BX,AX
@@ -881,12 +992,12 @@ loc_21a7_0764:
     pop BX
     mov CX,DX
     mov AX,BX
-    imul word ptr [DI+offset g_compassTapeBuf+15Ch]
+    imul word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch]
     shl AX,1h
     rcl DX,1h
     sub SI,DX
     mov AX,BX
-    imul word ptr [DI+offset g_compassTapeBuf+0ECh]
+    imul word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh]
     push BX
     push CX
     mov BX,AX
@@ -899,13 +1010,13 @@ loc_21a7_0764:
     pop CX
     pop BX
     add CX,DX
-    mov word ptr [DI+offset g_compassTapeBuf+0ECh],SI
-    mov word ptr [DI+offset g_compassTapeBuf+15Ch],CX
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh],SI
+    mov word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch],CX
     sub DI,2h
     jns loc_21a7_0764
     push word ptr [_g_clipMaxX]
     push word ptr [_g_clipMaxY]
-    cmp byte ptr [_g_highGeeFlag],0h
+    cmp byte ptr [_ladderGeeFlag],0h
     jnz loc_21a7_07cf
     jmp loc_21a7_0993
 loc_21a7_07cf:
@@ -923,18 +1034,18 @@ loc_21a7_07da:
     mov [_g_clipMaxY],AX
     mov DI,0h
     mov SI,DI
-    mov byte ptr [_g_tapeColumn],0h
+    mov byte ptr [g_tapeColumn],0h
 loc_21a7_07fd:
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0ECh]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh]
     add AX,word ptr [g_pitchDrawX]
     mov [_g_lineX1],AX
-    mov AX,word ptr [DI+offset g_compassTapeBuf+15Ch]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch]
     add AX,word ptr [g_pitchDrawY]
     mov word ptr [_g_lineY1],AX
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0EEh]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0EEh]
     add AX,word ptr [g_pitchDrawX]
     mov [_g_lineX2],AX
-    mov AX,word ptr [DI+offset g_compassTapeBuf+15Eh]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+15Eh]
     add AX,word ptr [g_pitchDrawY]
     mov word ptr [_g_lineY2],AX
     push DI
@@ -943,23 +1054,23 @@ loc_21a7_07fd:
     pop SI
     pop DI
     add DI,2h
-    inc byte ptr [_g_tapeColumn]
-    dec byte ptr [SI+offset g_compassTapeBuf+1CCh]
+    inc byte ptr [g_tapeColumn]
+    dec byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh]
     jnz loc_21a7_07fd
     add DI,2h
     inc SI
-    cmp byte ptr [SI+offset g_compassTapeBuf+1CCh],0h
+    cmp byte ptr [SI+offset DGROUP:g_compassTapeBuf+1CCh],0h
     jnz loc_21a7_084b
     inc SI
 loc_21a7_084b:
-    mov BL,byte ptr [_g_tapeChar]
-    cmp byte ptr [_g_tapeColumn],BL
+    mov BL,byte ptr [g_tapeChar]
+    cmp byte ptr [g_tapeColumn],BL
     jl loc_21a7_07fd
     call far ptr _gfx_nop22
-    add word ptr [_g_tapeCursorX],0Bh
+    add word ptr [g_tapeCursorX],0Bh
     mov SI,0h
     mov word ptr [g_tapeSegmentCount],5h
-    mov BP,offset g_tapeText2Page
+    mov BP,offset DGROUP:g_tapeText2Page
     mov AX,[_g_ourRoll]
     shr AH,1h
     shr AH,1h
@@ -967,13 +1078,13 @@ loc_21a7_084b:
     sub AH,AH
     mov DI,AX
     shl DI,1h
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets]
     mov [g_tapeRollOfsA0],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+80h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+80h]
     mov [g_tapeRollOfsA1],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+100h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+100h]
     mov [g_tapeRollOfsA2],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+180h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+180h]
     mov [g_tapeRollOfsA3],AX
     mov AX,[_g_ourRoll]
     add AH,80h
@@ -983,26 +1094,26 @@ loc_21a7_084b:
     sub AH,AH
     mov DI,AX
     shl DI,1h
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets]
     mov [g_tapeRollOfsB0],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+80h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+80h]
     mov [g_tapeRollOfsB1],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+100h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+100h]
     mov [g_tapeRollOfsB2],AX
-    mov AX,word ptr [DI+offset _g_rungLabelOffsets+180h]
+    mov AX,word ptr [DI+offset DGROUP:g_rungLabelOffsets+180h]
     mov [g_tapeRollOfsB3],AX
 loc_21a7_08c4:
-    mov DI,word ptr [_g_tapeCursorX]
+    mov DI,word ptr [g_tapeCursorX]
     shl DI,1h
     shl DI,1h
-    mov AX,word ptr [DI+offset g_pitchLabelTable]
+    mov AX,word ptr [DI+offset DGROUP:g_pitchLabelTable]
     mov [g_tapeDrawStr],AX
-    mov AX,word ptr [DI+offset g_pitchLabelTable+2h]
+    mov AX,word ptr [DI+offset DGROUP:g_pitchLabelTable+2h]
     mov [g_tapeDrawStrY],AX
     mov BX,DI
-    mov DI,word ptr [SI+offset g_compassTapeBuf+1E8h]
+    mov DI,word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h]
     and DI,0FFh
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0ECh]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh]
     cmp BX,2Ch
     jge loc_21a7_08f4
     add AX,word ptr [g_tapeRollOfsB2]
@@ -1013,7 +1124,7 @@ loc_21a7_08f4:
 loc_21a7_08f8:
     add AX,word ptr [g_pitchLabelX]
     mov [g_tapeText2X],AX
-    mov AX,word ptr [DI+offset g_compassTapeBuf+15Ch]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch]
     cmp DI,2Ch
     jge loc_21a7_090f
     add AX,word ptr [g_tapeRollOfsB3]
@@ -1024,22 +1135,22 @@ loc_21a7_090f:
 loc_21a7_0913:
     add AX,word ptr [g_pitchLabelY]
     mov [g_tapeText2Y],AX
-    mov BX,offset g_tapeDrawStr
+    mov BX,offset DGROUP:g_tapeDrawStr
     push SI
     call far ptr _gfx_drawStringUnclipped
     pop SI
     inc SI
-    mov DI,word ptr [_g_tapeCursorX]
+    mov DI,word ptr [g_tapeCursorX]
     shl DI,1h
     shl DI,1h
-    mov AX,word ptr [DI+offset g_pitchLabelTable]
+    mov AX,word ptr [DI+offset DGROUP:g_pitchLabelTable]
     mov [g_tapeDrawStr],AX
-    mov AX,word ptr [DI+offset g_pitchLabelTable+2h]
+    mov AX,word ptr [DI+offset DGROUP:g_pitchLabelTable+2h]
     mov [g_tapeDrawStrY],AX
     mov BX,DI
-    mov DI,word ptr [SI+offset g_compassTapeBuf+1E8h]
+    mov DI,word ptr [SI+offset DGROUP:g_compassTapeBuf+1E8h]
     and DI,0FFh
-    mov AX,word ptr [DI+offset g_compassTapeBuf+0ECh]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+0ECh]
     cmp BX,2Ch
     jge loc_21a7_0955
     add AX,word ptr [g_tapeRollOfsA2]
@@ -1050,7 +1161,7 @@ loc_21a7_0955:
 loc_21a7_0959:
     add AX,word ptr [g_pitchLabelX]
     mov [g_tapeText2X],AX
-    mov AX,word ptr [DI+offset g_compassTapeBuf+15Ch]
+    mov AX,word ptr [DI+offset DGROUP:g_compassTapeBuf+15Ch]
     cmp DI,2Ch
     jge loc_21a7_0970
     add AX,word ptr [g_tapeRollOfsA3]
@@ -1061,12 +1172,12 @@ loc_21a7_0970:
 loc_21a7_0974:
     add AX,word ptr [g_pitchLabelY]
     mov [g_tapeText2Y],AX
-    mov BX,offset g_tapeDrawStr
+    mov BX,offset DGROUP:g_tapeDrawStr
     push SI
     call far ptr _gfx_drawStringUnclipped
     pop SI
     inc SI
-    inc word ptr [_g_tapeCursorX]
+    inc word ptr [g_tapeCursorX]
     dec word ptr [g_tapeSegmentCount]
     jz loc_21a7_0993
     jmp loc_21a7_08c4
@@ -1081,13 +1192,13 @@ drawInstrumentGauges endp
 ; setupInstrumentLayout - display configuration setup
     PUBLIC setupInstrumentLayout
 setupInstrumentLayout proc near
-    mov ax, _gfxBufPtr
+    mov ax, _gfxBufSeg
     mov g_tapeSprite0BufPtr, ax
     mov g_tapeSprite1BufPtr, ax
     mov g_tapeSprite2BufPtr, ax
     mov g_tapeSprite3BufPtr, ax
     mov _g_halfScaleRender, 0
-loc_22425:
+updateInstrumentLayout:
     cmp _g_halfScaleRender, 1
     jz short loc_2242F
     jmp loc_22545

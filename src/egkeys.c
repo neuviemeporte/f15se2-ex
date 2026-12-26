@@ -25,6 +25,16 @@
 void selectMissile();
 void disableTextBlink(void);
 
+/* g_frameSyncWait/597: standalone int16 scalars.
+ * g_kbdSensitivity: detail-level counter (0..2), also a joystick-scaling factor. */
+int16 g_frameSyncWait = 1;
+int16 g_kbdSensitivity = 2;
+int16 g_fireCooldown = 0;
+
+/* Per-axis joystick read accumulator, indexed by axis in readAxisInput.
+ * The key handler reuses slots [0]/[1]/[2] as scratch state (egkeys.c). */
+int16 g_axisInputAccum[4] = {0, 0, 0, 0};
+
 // ==== seg000:0xd260 ====
 void keyDispatch(uint16 scanCode) {
     char memStr[14]; /* local buffer at BP-0e, used by itoa for memory display */
@@ -44,17 +54,17 @@ void keyDispatch(uint16 scanCode) {
             g_radarScopeRange = 0;
         switch (g_radarScopeRange) {
         case 0:
-            strcpy(strBuf, "Long");
+            strcpy(stringBuffer, "Long");
             break;
         case 1:
-            strcpy(strBuf, "Medium");
+            strcpy(stringBuffer, "Medium");
             break;
         case 2:
-            strcpy(strBuf, "Short");
+            strcpy(stringBuffer, "Short");
             break;
         }
-        strcat(strBuf, " range radar");
-        hudMessage(strBuf);
+        strcat(stringBuffer, " range radar");
+        hudMessage(stringBuffer);
         break;
     case SCAN_Z:
         zoomIn();
@@ -69,42 +79,42 @@ void keyDispatch(uint16 scanCode) {
         countermeasures(DECOY_CHAFF);
         break;
     case SCAN_L:
-        if (g_playerViewAlt != g_groundAltitude) {
-            *(char *)&g_playerPlaneFlags ^= PLAYERF_GEAR_UP;
+        if (g_playerViewAlt != surfaceGroundHeight) {
+            *(char *)&ownAircraftFlags ^= PLAYERF_GEAR_UP;
             g_gearDownArmed = 0;
             makeSound(SOUND_GEAR, 2);
         }
-        if (!(*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
+        if (!(*(char *)&ownAircraftFlags & PLAYERF_GEAR_UP)) {
             exitTimeAccel();
         }
         break;
     case SCAN_ALT_D:
-        g_detailLevel--;
-        if (g_detailLevel < DETAIL_LOW) {
-            g_detailLevel = gfx_getModecode() == GFX_MODE_VGA ? DETAIL_VGA : DETAIL_HIGH;
+        g_currentDetailValue--;
+        if (g_currentDetailValue < DETAIL_LOW) {
+            g_currentDetailValue = gfx_getModecode() == GFX_MODE_VGA ? DETAIL_VGA : DETAIL_HIGH;
         }
-        strcpy(strBuf, "Detail Level ");
-        strcat(strBuf, itoa(g_detailLevel, g_itoaScratch, 10));
-        hudMessage(strBuf);
+        strcpy(stringBuffer, "Detail Level ");
+        strcat(stringBuffer, itoa(g_currentDetailValue, g_numericTextScratch, 10));
+        hudMessage(stringBuffer);
         setupLodDistances();
         break;
     case SCAN_ALT_K:
         g_kbdSensitivity++;
         if (g_kbdSensitivity > 2)
             g_kbdSensitivity = 0;
-        strcpy(strBuf, "Kybd Sensitivity");
-        strcat(strBuf, itoa(g_kbdSensitivity + 1, g_itoaScratch, 10));
-        hudMessage(strBuf);
+        strcpy(stringBuffer, "Kybd Sensitivity");
+        strcat(stringBuffer, itoa(g_kbdSensitivity + 1, g_numericTextScratch, 10));
+        hudMessage(stringBuffer);
         break;
     case SCAN_ALT_M:
-        strcpy(strBuf, "Memory Available:");
-        strcat(strBuf, itoa(allocSize, memStr, 10));
-        hudMessage(strBuf);
+        strcpy(stringBuffer, "Memory Available:");
+        strcat(stringBuffer, itoa(allocSize, memStr, 10));
+        hudMessage(stringBuffer);
         break;
     case SCAN_ALT_F:
-        strcpy(strBuf, "Jiffies/Frame ");
-        strcat(strBuf, itoa(g_jiffiesPerFrame, g_itoaScratch, 10));
-        hudMessage(strBuf);
+        strcpy(stringBuffer, "Jiffies/Frame ");
+        strcat(stringBuffer, itoa(g_ticksPerFrame, g_numericTextScratch, 10));
+        hudMessage(stringBuffer);
         break;
     case SCAN_ALT_A:
         if (g_timeAccelMode == 1) {
@@ -120,9 +130,9 @@ void keyDispatch(uint16 scanCode) {
          * keep this form for byte-exact match even though it is formally
          * unsequenced. Both writes store the same final value, (old+1)&3. */
         g_axisInputAccum[2] = ++g_axisInputAccum[2] & 3;
-        strcpy(strBuf, "Sounds ");
-        strcat(strBuf, itoa(3 - g_axisInputAccum[2], g_itoaScratch, 10));
-        hudMessage(strBuf);
+        strcpy(stringBuffer, "Sounds ");
+        strcat(stringBuffer, itoa(3 - g_axisInputAccum[2], g_numericTextScratch, 10));
+        hudMessage(stringBuffer);
         updateEngineSound();
         break;
     case SCAN_ALT_N:
@@ -131,45 +141,45 @@ void keyDispatch(uint16 scanCode) {
             setupDac();
         break;
     case SCAN_ALT_T:
-        g_playerPlaneFlags ^= PLAYERF_TRAINING;
-        if (g_playerPlaneFlags & PLAYERF_TRAINING) {
-            *(char FAR *)&commData->trainingFlag |= 1;
+        ownAircraftFlags ^= PLAYERF_TRAINING;
+        if (ownAircraftFlags & PLAYERF_TRAINING) {
+            *(char FAR *)&commonInfo->trainingFlag |= 1;
         }
         break;
     case SCAN_S:
         missileSpecIndex = 0;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
-            g_lockedTargetKilled = 0;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+        if (g_activeWeaponId != WEAPONTYPE_AIR_TO_AIR)
+            g_lockedTargetWasKilled = 0;
+        g_activeWeaponId = WEAPONTYPE_AIR_TO_AIR;
         selectMissile();
         break;
     case SCAN_M:
         missileSpecIndex = 1;
-        // BUGFIX: the type is set before it is checked, so g_lockedTargetKilled is never reset here.
+        // BUGFIX: the type is set before it is checked, so g_lockedTargetWasKilled is never reset here.
         // The check should come first, as in SCAN_S and SCAN_G.
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
-            g_lockedTargetKilled = 0;
+        g_activeWeaponId = WEAPONTYPE_AIR_TO_AIR;
+        if (g_activeWeaponId != WEAPONTYPE_AIR_TO_AIR)
+            g_lockedTargetWasKilled = 0;
         selectMissile();
         break;
     case SCAN_G:
         missileSpecIndex = 2;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_GROUND)
-            g_lockedTargetKilled = 0;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_GROUND;
+        if (g_activeWeaponId != WEAPONTYPE_AIR_TO_GROUND)
+            g_lockedTargetWasKilled = 0;
+        g_activeWeaponId = WEAPONTYPE_AIR_TO_GROUND;
         selectMissile();
         break;
     case SCAN_D:
         g_directorMode++;
         if (g_directorMode > 2)
             g_directorMode = 0;
-        strcpy(strBuf, "Director ");
+        strcpy(stringBuffer, "Director ");
         if (g_directorMode != 0) {
-            strcat(strBuf, itoa(g_directorMode, g_itoaScratch, 10));
+            strcat(stringBuffer, itoa(g_directorMode, g_numericTextScratch, 10));
         } else {
-            strcat(strBuf, "off");
+            strcat(stringBuffer, "off");
         }
-        hudMessage(strBuf);
+        hudMessage(stringBuffer);
         break;
     case SCAN_W:
         waypointIndex++;
@@ -184,7 +194,7 @@ void keyDispatch(uint16 scanCode) {
             break;
         case 3:
             hudMessage("Waypoint: Friendly Airbase");
-            g_targetSlots[1].viewIndex = g_closestThreatIndex;
+            targetData[1].viewIndex = landingBaseIndex;
             break;
         }
         break;
@@ -207,65 +217,65 @@ void keyDispatch(uint16 scanCode) {
         g_axisInputAccum[1] = 1;
         break;
     case SCAN_SPACEBAR:
-        g_viewMode = VIEW_COCKPIT;
+        g_cameraViewKind = VIEW_COCKPIT;
         break;
     case SCAN_F1:
-        g_viewMode = VIEW_FORWARD;
+        g_cameraViewKind = VIEW_FORWARD;
         break;
     case SCAN_F2:
-        g_viewMode = VIEW_LEFT;
+        g_cameraViewKind = VIEW_LEFT;
         break;
     case SCAN_F3:
-        g_viewMode = VIEW_RIGHT;
+        g_cameraViewKind = VIEW_RIGHT;
         break;
     case SCAN_F4:
-        g_viewMode = VIEW_REAR;
+        g_cameraViewKind = VIEW_REAR;
         break;
     case SCAN_F5:
-        g_viewMode = VIEW_EXT_FOLLOW;
+        g_cameraViewKind = VIEW_EXT_FOLLOW;
         break;
     case SCAN_F6:
-        g_viewMode = VIEW_EXT_DYNAMIC;
+        g_cameraViewKind = VIEW_EXT_DYNAMIC;
         break;
     case SCAN_F7:
-        g_viewMode = VIEW_EXT_SIDE;
+        g_cameraViewKind = VIEW_EXT_SIDE;
         break;
     case SCAN_F8:
-        g_viewMode = VIEW_MISSILE;
+        g_cameraViewKind = VIEW_MISSILE;
         break;
     case SCAN_F9:
-        g_viewMode = VIEW_EXT_TARGET;
+        g_cameraViewKind = VIEW_EXT_TARGET;
         break;
     case SCAN_F10:
-        g_viewMode = VIEW_TARGET;
+        g_cameraViewKind = VIEW_TARGET;
         break;
     case SCAN_ESCAPE:
-        if (g_ejectState == 0) {
+        if (g_ejectSequence == 0) {
             makeSound(SOUND_EXPLOSION, 2);
             makeSound(SOUND_EJECT, 2);
-            if ((abs((int16)g_ourRoll) >> 5) + (abs(g_ourPitch) >> 5) + g_knots > randomRange(500) + 500) {
+            if ((abs((int16)g_ourRoll) >> 5) + (abs(g_ourPitch) >> 5) + g_flightKnots > randomRange(500) + 500) {
                 finalizeMission(6);
             } else {
-                commData->landingType = 2;
+                commonInfo->landingType = 2;
             }
-            g_ejectState = 1;
-            g_crashCamX = g_playerMapX;
-            g_crashCamY = g_playerMapY;
-            g_crashCamZ = g_playerViewAlt + 8;
+            g_ejectSequence = 1;
+            crashViewpointMapX = playerPlaneTacmapX;
+            g_crashCameraPosY = playerMapYNow;
+            g_crashCameraPosZ = g_playerViewAlt + 8;
         }
         break;
     }
 
-    if (g_playerPlaneFlags & PLAYERF_TRAINING) {
+    if (ownAircraftFlags & PLAYERF_TRAINING) {
         switch (scanCode) {
         case SCAN_ALT_R:
             initWeaponLoadout();
             break;
         case SCAN_ALT_S:
-            g_playerWorldY += 0x20000L >> g_mapZoomLevel;
+            g_playerPlaneWorldNorth += 0x20000L >> g_mapZoomLevel;
             break;
         case SCAN_ALT_X:
-            g_playerWorldY -= 0x20000L >> g_mapZoomLevel;
+            g_playerPlaneWorldNorth -= 0x20000L >> g_mapZoomLevel;
             break;
         case SCAN_ALT_Z:
             g_playerWorldX -= 0x20000L >> g_mapZoomLevel;
@@ -276,8 +286,8 @@ void keyDispatch(uint16 scanCode) {
         }
     }
 
-    if (g_ejectState != 0) {
-        g_viewMode = VIEW_EJECT;
+    if (g_ejectSequence != 0) {
+        g_cameraViewKind = VIEW_EJECT;
     }
 
 end_dispatch:
@@ -289,28 +299,32 @@ end_dispatch:
         g_fireCooldown = 4;
     }
 
-    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP) ? 4
-                            : (g_knots < 250 || (*(char *)&frameTick & 1))   ? 2
-                                                                             : 10);
+    switchIndicatorColor(3, (*(char *)&ownAircraftFlags & PLAYERF_GEAR_UP)       ? 4
+                            : (g_flightKnots < 250 || (*(char *)&frameTick & 1)) ? 2
+                                                                                 : 10);
 
-    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & PLAYERF_BRAKES) ? 14
-                            : *(char *)&gfxModeUnset != 0                   ? 3
-                                                                            : 2);
+    switchIndicatorColor(2, (*(char *)&ownAircraftFlags & PLAYERF_BRAKES) ? 14
+                            : *(char *)&gfxModeUnset != 0                 ? 3
+                                                                          : 2);
 }
+
+/* voiceCueThresholds[0..2]: per-weapon digital-voice-cue thresholds (vs f15DgtlResult). */
+// BUGFIX: playVoiceCue(4) reads past the end of this array.
+extern const int16 voiceCueThresholds[3] = {0x31F3, 0x4796, 0x5C92};
 
 // ==== seg000:0xd9db ====
 
 void selectMissile() {
-    strcpy(strBuf, missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
-    strcat(strBuf, missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
+    strcpy(stringBuffer, missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
+    strcat(stringBuffer, missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
     drawWeaponSelectMarker(missileSpecIndex);
-    hudMessage(strBuf);
+    hudMessage(stringBuffer);
 }
 
 // ==== seg000:0xda35 ====
 void makeSound(int16 soundId, int16 priority) {
     if (priority >= g_axisInputAccum[2]) {
-        if (g_ejectState == 0 || priority > 1) {
+        if (g_ejectSequence == 0 || priority > 1) {
             audio_playSound(soundId);
         }
     }
@@ -319,7 +333,7 @@ void makeSound(int16 soundId, int16 priority) {
 
 // ==== seg000:0xda5f ====
 void playVoiceCue(int16 weaponIdx) {
-    if (g_axisInputAccum[2] < 2 && g_ejectState == 0 &&
+    if (g_axisInputAccum[2] < 2 && g_ejectSequence == 0 &&
         (uint16)voiceCueThresholds[weaponIdx] < (uint16)f15DgtlResult) {
         audio_playSample(weaponIdx);
     }
@@ -327,7 +341,7 @@ void playVoiceCue(int16 weaponIdx) {
 
 // ==== seg000:0xda8d ====
 void updateEngineSound(void) {
-    if (g_axisInputAccum[2] != 0 || g_ejectState != 0) {
+    if (g_axisInputAccum[2] != 0 || g_ejectSequence != 0) {
         audio_engineDroneOff();
     } else {
         audio_engineDroneOn();
@@ -342,20 +356,20 @@ void recalcTimeScale(void) {
         g_frameSyncWait = 0;
     }
     g_frameRateScaling = clampRange(g_frameRateScaling, 4 - g_timeAccelMode, 15);
-    g_bulletTrackCount = clampRange(g_frameRateScaling << 1, 3, 16);
-    g_threatTimerInit = 250 * g_frameRateScaling;
-    g_threatDisplayTtl = 200 * g_frameRateScaling;
+    bulletEntryCount = clampRange(g_frameRateScaling << 1, 3, 16);
+    g_dangerWarningFrames = 250 * g_frameRateScaling;
+    g_samShowTtl = 200 * g_frameRateScaling;
 }
 
 // ==== seg000:0xdb2b ====
 void setupLodDistances(void) {
     int16 lod;
     for (lod = 0; lod < 6; lod++) {
-        ((int16 *)(colorLut + 0x10))[lod] = 0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? DETAIL_HIGH : g_detailLevel));
+        g_lodDistances[lod] = 0x20 << ((char)lod + (char)(g_currentDetailValue > DETAIL_HIGH ? DETAIL_HIGH : g_currentDetailValue));
     }
-    g_lodDistNear = g_lodDistScale + g_lodDistBase;
-    g_lodDistFar = clampRange(g_lodDistScale << 1, 0x1000, 9999);
-    *(int16 *)(colorLut + 0x20) = (g_detailLevel > DETAIL_HIGH ? DETAIL_HIGH : g_detailLevel) * 0xD05 + 0xD05;
+    g_lodDistances[6] = g_lodDistances[5] + g_lodDistances[4];
+    g_lodDistances[7] = clampRange(g_lodDistances[5] << 1, 0x1000, 9999);
+    g_cullDistances[0] = (g_currentDetailValue > DETAIL_HIGH ? DETAIL_HIGH : g_currentDetailValue) * 0xD05 + 0xD05;
 }
 
 // ==== seg000:0xdb9c ====
@@ -367,9 +381,18 @@ void exitTimeAccel() {
     }
 }
 
+#ifndef NO_ASM
+/* Nothing calls this */
+// ==== seg000:0xdbb7 ====
+void setWaypointToTarget(int16 waypoint, int16 target) {
+    waypoints[waypoint].mapX = targetObjectTable[target].mapX;
+    waypoints[waypoint].mapY = targetObjectTable[target].mapY;
+}
+#endif
+
 // ==== seg000:0xdbe0 ====
 void disableTextBlink(void) {
-    regs.h.ah = 0;
-    regs.h.al = 0x8D;
-    int86(0x10, &regs, &regs);
+    callRegsSet.h.ah = 0;
+    callRegsSet.h.al = 0x8D;
+    int86(0x10, &callRegsSet, &callRegsSet);
 }

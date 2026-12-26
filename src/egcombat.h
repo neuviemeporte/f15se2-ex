@@ -3,8 +3,6 @@
 #include "inttype.h"
 /* public interface of egcombat.c */
 
-void fireAirThreat(int16 objIdx);
-void spawnEnemyAircraft(int16 slot, int16 objType);
 void updateThreatTargeting();
 void destroyAircraft(int16 objIdx);
 void destroyGroundTarget(int16 targetIdx);

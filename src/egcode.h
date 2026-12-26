@@ -1,6 +1,6 @@
 #ifndef F15_SE2_EGCODE
 #define F15_SE2_EGCODE
-/* assembly routines (egcode.asm/egseg*.asm) called from C */
+/* assembly routines called from C */
 #include "inttype.h"
 #include "pointers.h"
 #include "egtypes.h"
@@ -13,7 +13,6 @@ int16 cosine(int16 angle);
 int16 sine(int16 angle);
 void runGameLoop();
 void gameMainLoop();
-int16 drawCenteredLabelBox(int16 panel, const char *text);
 int16 FAR drawPolygonOutline(int16 fillColor, int16 pointCount, int16 *points, int16 edgeColor);
 int16 FAR drawFlatHorizon(int16);
 int16 FAR advanceModelPointerLod();

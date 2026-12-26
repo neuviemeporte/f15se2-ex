@@ -11,8 +11,8 @@ DOSSEG
 ; register-passing game asm. Here the overlay is the real MGRAPHIC binary
 ; (register-called slots), and the caller is the C renderer (eg3drast/eghudr/
 ; egtacmap), which only knows cdecl. The verified ASM build sidesteps this: its
-; egslots.asm slot trampolines are bare `JMP FAR` thunks, so the register args
-; the hand-asm (egseg1/egseg2) sets up pass straight through. The C trampolines
+; slots.asm slot trampolines are bare `JMP FAR` thunks, so the register args
+; the hand-asm (egraster/eghud) sets up pass straight through. The C trampolines
 ; in slottram.c instead push cdecl stack args, which a register-called slot never
 ; reads — drawing lines from garbage AX/BX/CX/DX. These shims marshal the cdecl
 ; args into the registers each slot expects, then far-call the patched overlay
@@ -34,7 +34,7 @@ EXTRN _gfxFarTableExported:WORD
 ; page/colour/x/y/font + clip rect), BX = string. The slot index selects which
 ; clip-stage chain runs (vertical clip for the speed/altitude tape, horizontal
 ; for the compass strip, etc.), so the HUD passes the exact slot the original
-; egseg2.asm used per call site. DS stays the caller's DGROUP (descriptor +
+; eghud.asm used per call site. DS stays the caller's DGROUP (descriptor +
 ; string are near DGROUP offsets, as in the original). cdecl args (far):
 ;   [bp+6]=descriptor (-> BP)  [bp+8]=string (-> BX)  [bp+10]=slot index
 _gfx_drawGlyphStr proc far

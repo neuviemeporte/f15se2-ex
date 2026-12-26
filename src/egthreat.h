@@ -8,6 +8,7 @@ int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, i
 void updateThreatAlert();
 int16 computeThreatScore();
 void updateObjects(void);
+void spawnEnemyAircraft(int16 slot, int16 objType);
 int16 rangeApprox(int16 dx, int16 dy);
 int16 sinMul(int16 angle, int16 value);
 

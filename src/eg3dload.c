@@ -17,6 +17,67 @@
 #include <stdlib.h>
 #include <string.h>
 
+size_t size3d3 = 1;
+
+/* 3D-loader buffers/sizes. buf3d3: shape->offset table, fread up to size3d3
+ * words. sizes3dt: per-LOD vertex counts (5 entries, each <=0x20). matrix3dt:
+ * 5 LODs x 32 vertex words. */
+uint16 buf3d3[100] = {0};
+uint16 size3d3_2 = 0;
+int16 sign3dt = 0x3131;
+uint16 sizes3dt[5] = {32, 32, 32, 32, 32};
+uint16 matrix3dt[5][32] = {{0}};
+/* g_modelOffsetTable: 32-word scratch buffer for the secondary photo/3D model loader
+   (eg3dload.c). fread fills g_modelOffsetTable[0..size3d3_7-1] with per-section offsets,
+   then g_modelOffsetTable[photoEntries] gets the terminating size; section sizes are the
+   successive differences g_modelOffsetTable[i+1] - g_modelOffsetTable[i]. */
+int16 g_modelOffsetTable[32] = {0};
+size_t size3d3_4 = 0;
+size_t size3d3_5 = 0;
+size_t size3d3_6 = 0;
+size_t size3d3_3 = 0;
+int16 sign3dg = 0x3232;
+
+/* g_theaterGrids: 8-theater terrain-type table ([514] = 8*64 + 2 pad), read via
+ * memcpy(gridResWorld, g_theaterGrids + (theater&7)*64, 64). */
+extern const uint8 g_theaterGrids[512] = {
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x11,
+    0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11,
+    0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+    0x11, 0x11, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x10, 0x11, 0x04, 0x05, 0x06, 0x07, 0x11, 0x10,
+    0x10, 0x11, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x11, 0x10, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10,
+    0x10, 0x11, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x11, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x11, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x11,
+    0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x11, 0x11, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x10, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10,
+    0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+    0x11, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x11, 0x10, 0x04, 0x05, 0x06, 0x07, 0x11, 0x11,
+    0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10,
+    0x11, 0x11, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11,
+    0x11, 0x11, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x11, 0x11, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+    0x11, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+    0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x10};
+
+/* g_unusedLoadDoneFlag: cleared to 0 at the end of load3DAll; never read (dead). */
+int16 g_unusedLoadDoneFlag = 0;
+int16 unusedLoadFlag = 0;
+
 /* Private helpers for this translation unit. */
 void load3D3(char *);
 void load3DT(char *);
@@ -39,22 +100,22 @@ void load3D3(char *fileName) {
     char FAR *objDataEnd;
     int16 chunk;
     strcpyFromDot(fileName, ".3D3");
-    if ((fileHandle = fopen(fileName, "rb")) == NULL) {
+    if ((diskFilePtr = fopen(fileName, "rb")) == NULL) {
         printError("Open Error on *.3D3");
         return;
     }
-    fread(&sign3d3, 2, 1, fileHandle);
-    if (sign3d3 != SIGNATURE_3D3) {
+    fread(&g_modelFormatMagic, 2, 1, diskFilePtr);
+    if (g_modelFormatMagic != SIGNATURE_3D3) {
         printError("Bad Obj file format.");
-        fclose(fileHandle);
+        fclose(diskFilePtr);
         return;
     }
-    fread(&size3d3, 2, 1, fileHandle);
-    fread(buf3d3, 2, size3d3, fileHandle);
-    fread(&size3d3_2, 2, 1, fileHandle);
+    fread(&size3d3, 2, 1, diskFilePtr);
+    fread(buf3d3, 2, size3d3, diskFilePtr);
+    fread(&size3d3_2, 2, 1, diskFilePtr);
     if (size3d3_2 > 0xadd4) {
         printError("Object data too big.");
-        fclose(fileHandle);
+        fclose(diskFilePtr);
         return;
     }
     objDataEnd = g_world3dData + size3d3_2;
@@ -62,23 +123,23 @@ void load3D3(char *fileName) {
     segread(&sregs);
     for (writePos = g_world3dData; size3d3_2 != 0; size3d3_2 -= chunk, writePos += 0x800) {
         chunk = (size3d3_2 >= 0x800) ? 0x800 : size3d3_2;
-        fread(flt15_buf2, 1, chunk, fileHandle);
+        fread(flt15_buf2, 1, chunk, diskFilePtr);
         movedata(sregs.ds, PTR_OFF(flt15_buf2), FP_SEG(writePos), FP_OFF(writePos), chunk);
     }
-    fread(&size3d3_3, 1, 1, fileHandle);
+    fread(&size3d3_3, 1, 1, diskFilePtr);
     if (size3d3_3 != 0) {
-        fread(buf3d3_1, 1, size3d3_3, fileHandle);
-        fread(buf3d3_2, 1, size3d3_3, fileHandle);
-        fread(buf3d3_3, 1, size3d3_3, fileHandle);
-        fread(&size3d3_4, 1, 1, fileHandle);
-        fread(g_replayLog.vertexX, 2, size3d3_4, fileHandle);
-        fread(&size3d3_5, 1, 1, fileHandle);
-        fread(g_modelVertY, 2, size3d3_5, fileHandle);
-        fread(&size3d3_6, 1, 1, fileHandle);
-        fread(g_modelVertZ, 2, size3d3_6, fileHandle);
+        fread(objectPointXSlots, 1, size3d3_3, diskFilePtr);
+        fread(objectPointYSlots, 1, size3d3_3, diskFilePtr);
+        fread(shapePoolZIndices, 1, size3d3_3, diskFilePtr);
+        fread(&size3d3_4, 1, 1, diskFilePtr);
+        fread(g_shapeVertValuesX, 2, size3d3_4, diskFilePtr);
+        fread(&size3d3_5, 1, 1, diskFilePtr);
+        fread(g_modelCornerYTable, 2, size3d3_5, diskFilePtr);
+        fread(&size3d3_6, 1, 1, diskFilePtr);
+        fread(g_modelCornerPoolZ, 2, size3d3_6, diskFilePtr);
     }
-    fclose(fileHandle);
-    while ((fileHandle = fopen("photo.3d3", "rb")) == NULL) {
+    fclose(diskFilePtr);
+    while ((diskFilePtr = fopen("photo.3d3", "rb")) == NULL) {
         setDrawColor(0);
         fillRectBoth(0, 40, 319, 45);
         drawStringBothPages("Please insert F15 Disk B", 108, 40, 0x0f);
@@ -87,28 +148,28 @@ void load3D3(char *fileName) {
     }
     gfx_waitRetrace();
     for (targetIdx = 0; targetIdx < 2; targetIdx++) {
-        if ((photoIdx = g_targetSlots[targetIdx].flags >> 8) != 0) {
-            fileHandle = fopen("photo.3d3", "rb");
-            fread(&sign3d3, 2, 1, fileHandle);
-            fread(&size3d3_7, 2, 1, fileHandle);
-            fread(g_modelOffsetTable, 2, size3d3_7, fileHandle);
-            fread(&size3d3_2, 2, 1, fileHandle);
-            g_modelOffsetTable[size3d3_7] = size3d3_2;
+        if ((photoIdx = targetData[targetIdx].flags >> 8) != 0) {
+            diskFilePtr = fopen("photo.3d3", "rb");
+            fread(&g_modelFormatMagic, 2, 1, diskFilePtr);
+            fread(&photoEntries, 2, 1, diskFilePtr);
+            fread(g_modelOffsetTable, 2, photoEntries, diskFilePtr);
+            fread(&size3d3_2, 2, 1, diskFilePtr);
+            g_modelOffsetTable[photoEntries] = size3d3_2;
             for (partIdx = 0; partIdx <= photoIdx; partIdx++) {
                 chunk = g_modelOffsetTable[partIdx + 1] - g_modelOffsetTable[partIdx];
                 while (chunk > 0x800) {
-                    fread(flt15_buf2, 1, 0x800, fileHandle);
+                    fread(flt15_buf2, 1, 0x800, diskFilePtr);
                     chunk -= 0x800;
                 }
                 segread(&sregs);
-                fread(flt15_buf2, 1, chunk, fileHandle);
+                fread(flt15_buf2, 1, chunk, diskFilePtr);
                 movedata(sregs.ds, PTR_OFF(flt15_buf2), FP_SEG(objDataEnd), FP_OFF(objDataEnd), chunk);
             }
             objDataEnd += chunk;
             if (targetIdx == 0) {
                 buf3d3[size3d3 + 1] = buf3d3[size3d3] + chunk;
             }
-            fclose(fileHandle);
+            fclose(diskFilePtr);
         }
     }
     if (objDataEnd - g_world3dData > 0xadd4) {
@@ -120,70 +181,70 @@ void load3D3(char *fileName) {
 void load3DT(char *fileName) {
     int16 shape, cat, dataPos, tile, itemNum;
     strcpyFromDot(fileName, ".3dT");
-    if ((fileHandle = fopen(fileName, "rb")) == NULL) {
+    if ((diskFilePtr = fopen(fileName, "rb")) == NULL) {
         printError("Open Error on *.3DT");
         return;
     }
-    fread(&sign3dt, 2, 1, fileHandle);
+    fread(&sign3dt, 2, 1, diskFilePtr);
     if (sign3dt != SIGNATURE_3DT) {
         printError("Bad Tile file format.");
-        fclose(fileHandle);
+        fclose(diskFilePtr);
         return;
     }
-    fread(sizes3dt, 2, 5, fileHandle);
+    fread(sizes3dt, 2, 5, diskFilePtr);
     for (cat = 0; cat < 5; cat++) {
         if (sizes3dt[cat] > 32) {
             printError("Too many tiles.");
             return;
         }
-        fread(matrix3dt[cat], 2, sizes3dt[cat], fileHandle);
+        fread(matrix3dt[cat], 2, sizes3dt[cat], diskFilePtr);
     }
     dataPos = 0;
-#define GET_MATRIX(BYTE_OFFSET) ((struct TileSceneObject *)(buf_3dt + BYTE_OFFSET))
+#define GET_MATRIX(BYTE_OFFSET) ((struct TileSceneObject *)(terrainObjBuf + BYTE_OFFSET))
     for (cat = 0; cat < 5; cat++) {
         for (tile = 0; sizes3dt[cat] > tile; tile++) {
-            matrix3dt_2[cat][tile] = GET_MATRIX(dataPos);
+            terrainTileStarts[cat][tile] = GET_MATRIX(dataPos);
             for (itemNum = 0; matrix3dt[cat][tile] > itemNum; itemNum++) {
                 if (dataPos > MAX_TILE_DATA) {
                     printError("Too much tile data");
                     return;
                 }
-                fread(&GET_MATRIX(dataPos)->x, 2, 1, fileHandle);
-                fread(&GET_MATRIX(dataPos)->y, 2, 1, fileHandle);
-                fread(&GET_MATRIX(dataPos)->z, 2, 1, fileHandle);
-                fread(&shape, 2, 1, fileHandle);
+                fread(&GET_MATRIX(dataPos)->x, 2, 1, diskFilePtr);
+                fread(&GET_MATRIX(dataPos)->y, 2, 1, diskFilePtr);
+                fread(&GET_MATRIX(dataPos)->z, 2, 1, diskFilePtr);
+                fread(&shape, 2, 1, diskFilePtr);
                 GET_MATRIX(dataPos)->shape = (uint8)shape;
                 dataPos += sizeof(struct TileSceneObject);
             }
         }
     }
-    fclose(fileHandle);
+    fclose(diskFilePtr);
 }
 
 // ==== seg000:0x2e54 ====
 void load3DG() {
     int16 unused_1, unused_2, unused_3;
     strcpyFromDot(regnStr, ".3dG");
-    while ((fileHandle = fopen(regnStr, "rb")) == NULL) {
-        drawStringBothPages("Please insert F15 Disk B", 104, 40, 0x0f);
+    while ((diskFilePtr = fopen(regnStr, "rb")) == NULL) {
+        drawStringBothPages("Please insert scenario disk", 104, 40, 0x0f);
         drawStringBothPages("  Press a key when ready", 104, 50, 0x0f);
         gfx_flipPage();
         misc_getKey();
     }
     gfx_waitRetrace();
-    fread(&sign3dg, 2, 1, fileHandle);
+    fread(&sign3dg, 2, 1, diskFilePtr);
     if (sign3dg != SIGNATURE_3DG) {
         printError("Bad Grid file format.");
-        fclose(fileHandle);
+        fclose(diskFilePtr);
         return;
     }
-    fread(buf1_3dg, 1, 16, fileHandle);
-    fread(buf1_3dg, 1, 0x100, fileHandle);
-    fread(buf2_3dg, 1, 0x200, fileHandle);
-    fread(buf3_3dg, 1, 0x200, fileHandle);
-    fread(buf4_3dg, 1, 0x200, fileHandle);
-    fclose(fileHandle);
-    memcpy(g_topLodGrid, g_theaterGrids + ((gameData->theater & 7) * 64), 64);
+    fread(gridRes3, 1, 16, diskFilePtr);
+    fread(gridRes3, 1, 0x100, diskFilePtr);
+    fread(gridRes2, 1, 0x200, diskFilePtr);
+    fread(gridRes1, 1, 0x200, diskFilePtr);
+    fread(gridRes0, 1, 0x200, diskFilePtr);
+    fclose(diskFilePtr);
+    memcpy(gridResWorld, g_theaterGrids + ((gameVars->theater & 7) * 64), 64);
 }
 
 // ==== seg000:0x2f8c ====

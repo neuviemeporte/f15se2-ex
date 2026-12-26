@@ -46,7 +46,7 @@ void readWorldData(void) {
     loadWorldData(&firstBaseIndex, 2);
     loadWorldData(targetObjectTable, mapObjTotal << 4);
     loadWorldData(&mapPlanesNumber, 2);
-    loadWorldData(mapPlaneInfo, 36 * mapPlanesNumber);
+    loadWorldData(mapPlaneList, 36 * mapPlanesNumber);
     loadWorldData(unitSideTable, 100);
     loadWorldData(worldUnitFlags, 100);
     loadWorldData(worldStrBuf, 750);

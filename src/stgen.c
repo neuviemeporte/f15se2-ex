@@ -370,8 +370,6 @@ const int16 *targetCoordsYPtrs[8] = {
     targetCoordsY4, &targetCoordsY5, targetCoordsY6, targetCoordsY7};
 extern const int16 targetCoordsCount[9] = {3, 2, 2, 3, 4, 1, 8, 3, 0};
 
-/* The compiler orders static variables by the sum of the letters in their names,
- * see tools/link_hash.py. */
 static int16 isCampaignMissionCopy; /* not used */
 static int16 theaterMapSaved;       /* the last two bits of the theater; more means more planes at the bases */
 static uint8 FAR *worldBuf;         /* where to read or write next */
@@ -507,10 +505,10 @@ restart_40a8:
     }
     escortAircraftSlot = 0xffff;
     if (missionTable[targetData[0].missionNum].special < 0) { // 459e
-        mapPlaneInfo[0].planeType = -missionTable[targetData[0].missionNum].special;
+        mapPlaneList[0].planeType = -missionTable[targetData[0].missionNum].special;
     }
     if (escortAircraftSlot == 0) {
-        mapPlaneInfo[0].fuel = DEFAULT_FUEL;
+        mapPlaneList[0].fuel = DEFAULT_FUEL;
     }
     for (item = 0; item < 2; item++) {
         strcpy(targetData[item].coord, getItemCoordStr(targetData[item].targetIdx));
@@ -547,9 +545,9 @@ counterMore1k:
         missionTargetY = ((missionTargetY >> 0xa) << 0xa) + 0x200;
     }
     for (item = 0; item < mapPlanesNumber - 4; item++) {
-        if ((mapPlaneInfo[item].flags & AIRCRAFTF_PATROL) != 0) {
+        if ((mapPlaneList[item].flags & AIRCRAFTF_PATROL) != 0) {
             maxRange = (baseDist[0] / 4) * (4 - difficultySaved);
-            if ((mapPlaneInfo[item].flags & AIRCRAFTF_AWACS) != 0) {
+            if ((mapPlaneList[item].flags & AIRCRAFTF_AWACS) != 0) {
                 maxRange = baseDist[0] << 1;
             }
             do {
@@ -557,29 +555,29 @@ counterMore1k:
             } while ((targetObjectTable[curDist].targetFlags & TARGETF_NEUTRAL) || approxDistance(missionMidX - targetObjectTable[curDist].x_coord, missionMidY - targetObjectTable[curDist].y_coord) > (maxRange += 0x10));
             positionUnit(item, curDist);
             maxRange = 0x3000;
-            homeAngle = calcBearing(targetObjectTable[targetData[0].baseIdx].x_coord - mapPlaneInfo[item].x, mapPlaneInfo[item].y - targetObjectTable[targetData[0].baseIdx].y_coord);
+            homeAngle = calcBearing(targetObjectTable[targetData[0].baseIdx].x_coord - mapPlaneList[item].x, mapPlaneList[item].y - targetObjectTable[targetData[0].baseIdx].y_coord);
             for (subIdx = 0; subIdx < 8; subIdx++) {
                 waypointIdx = randMul(firstBaseIndex) + 1;
                 if ((targetObjectTable[waypointIdx].targetFlags & TARGETF_FRIENDLY) == 0) {
-                    legBearing = calcBearing(targetObjectTable[waypointIdx].x_coord - mapPlaneInfo[item].x, mapPlaneInfo[item].y - targetObjectTable[waypointIdx].y_coord);
+                    legBearing = calcBearing(targetObjectTable[waypointIdx].x_coord - mapPlaneList[item].x, mapPlaneList[item].y - targetObjectTable[waypointIdx].y_coord);
                     if (abs(homeAngle - legBearing) < maxRange) {
                         maxRange = abs(homeAngle - legBearing);
-                        mapPlaneInfo[item].waypointIdx = waypointIdx;
+                        mapPlaneList[item].waypointIdx = waypointIdx;
                         break;
                     }
                 }
             }
         }
-        if (((mapPlaneInfo[item].flags & AIRCRAFTF_ESCORT) != 0) && (escortAircraftSlot != -1)) {
+        if (((mapPlaneList[item].flags & AIRCRAFTF_ESCORT) != 0) && (escortAircraftSlot != -1)) {
             positionUnit(item, escortHomeLocation);
-            mapPlaneInfo[item].fuel = DEFAULT_FUEL;
+            mapPlaneList[item].fuel = DEFAULT_FUEL;
         }
         if (item != 0) {
             curDist = 0;
             do {
                 waypointIdx = randMul(firstBaseIndex - FIRST_REAL_ITEM) + FIRST_REAL_ITEM;
             } while ((((targetObjectTable[waypointIdx].targetFlags & (TARGETF_AIRFIELD | TARGETF_AIRSTRIP)) != TARGETF_AIRFIELD) || (targetObjectTable[waypointIdx].patrolCount != 0)) && curDist++ < 20);
-            targetObjectTable[waypointIdx].occupantType = mapPlaneInfo[item].planeType;
+            targetObjectTable[waypointIdx].occupantType = mapPlaneList[item].planeType;
             targetObjectTable[waypointIdx].patrolCount = randMul(theaterMapSaved + 1) + 1;
         }
     }
@@ -663,19 +661,19 @@ int16 itemDistance(int16 idx1, int16 idx2) {
 
 void positionUnit(int16 unit, int16 loc) {
     int16 planeType;
-    planeType = mapPlaneInfo[unit].planeType;
-    mapPlaneInfo[unit].x = targetObjectTable[loc].x_coord + 9;
-    mapPlaneInfo[unit].y = targetObjectTable[loc].y_coord - 12;
-    mapPlaneInfo[unit].xPrecise = (int32)mapPlaneInfo[unit].x << WORLD_COORD_SHIFT;
-    mapPlaneInfo[unit].yPrecise = (int32)mapPlaneInfo[unit].y << WORLD_COORD_SHIFT;
-    mapPlaneInfo[unit].altitude = targetObjectTable[loc].targetFlags & TARGETF_CARRIER ? 140 : 12;
-    mapPlaneInfo[unit].maxSpeed = aircraftTypes[planeType].maxSpeed;
-    mapPlaneInfo[unit].heading = 0xfc00;
-    mapPlaneInfo[unit].pitch = 0;
-    mapPlaneInfo[unit].roll = 0;
-    mapPlaneInfo[unit].flags |= AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_TAKEOFF;
-    mapPlaneInfo[unit].waypointIdx = loc;
-    mapPlaneInfo[unit].fuel = ((int32)aircraftTypes[planeType].range << 0xd) / mapPlaneInfo[unit].maxSpeed;
+    planeType = mapPlaneList[unit].planeType;
+    mapPlaneList[unit].x = targetObjectTable[loc].x_coord + 9;
+    mapPlaneList[unit].y = targetObjectTable[loc].y_coord - 12;
+    mapPlaneList[unit].xPrecise = (int32)mapPlaneList[unit].x << WORLD_COORD_SHIFT;
+    mapPlaneList[unit].yPrecise = (int32)mapPlaneList[unit].y << WORLD_COORD_SHIFT;
+    mapPlaneList[unit].altitude = targetObjectTable[loc].targetFlags & TARGETF_CARRIER ? 140 : 12;
+    mapPlaneList[unit].maxSpeed = aircraftTypes[planeType].maxSpeed;
+    mapPlaneList[unit].heading = 0xfc00;
+    mapPlaneList[unit].pitch = 0;
+    mapPlaneList[unit].roll = 0;
+    mapPlaneList[unit].flags |= AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_TAKEOFF;
+    mapPlaneList[unit].waypointIdx = loc;
+    mapPlaneList[unit].fuel = ((int32)aircraftTypes[planeType].range << 0xd) / mapPlaneList[unit].maxSpeed;
 }
 
 // debugcom: custom_manhattan_distance
@@ -700,7 +698,7 @@ void parseWorld(const char *filename) {
     fread(&firstBaseIndex, 2, 1, diskFilePtr);
     fread(targetObjectTable, WORLDOBJECT_SIZE, mapObjTotal, diskFilePtr);
     fread(&mapPlanesNumber, 2, 1, diskFilePtr);
-    fread(mapPlaneInfo, FLIGHTUNIT_SIZE, mapPlanesNumber, diskFilePtr);
+    fread(mapPlaneList, FLIGHTUNIT_SIZE, mapPlanesNumber, diskFilePtr);
     fread(unitSideTable, BUF7SIZE, 1, diskFilePtr);
     fread(worldUnitFlags, BUF7SIZE, 1, diskFilePtr);
     fread(objKinds, BUF7SIZE, 1, diskFilePtr);
@@ -726,7 +724,7 @@ void exportWorldToComm(const char *filename) {
     writeToWorldBuf(&firstBaseIndex, 2, 1, diskFilePtr);
     writeToWorldBuf(targetObjectTable, 16, mapObjTotal, diskFilePtr);
     writeToWorldBuf(&mapPlanesNumber, 2, 1, diskFilePtr);
-    writeToWorldBuf(mapPlaneInfo, 36, mapPlanesNumber, diskFilePtr);
+    writeToWorldBuf(mapPlaneList, 36, mapPlanesNumber, diskFilePtr);
     writeToWorldBuf(unitSideTable, 100, 1, diskFilePtr);
     writeToWorldBuf(worldUnitFlags, 100, 1, diskFilePtr);
     writeToWorldBuf(worldStrBuf, 1, WORLD_BUFSZ, diskFilePtr);

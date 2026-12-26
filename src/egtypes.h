@@ -34,7 +34,7 @@
 #define OVL_HDR_FIRSTPTR 0x24
 #define UNIT_STATE_COUNT 100
 
-/* Bits in g_playerPlaneFlags. 0x10 and 0x200 have no name because nothing sets them:
+/* Bits in ownAircraftFlags. 0x10 and 0x200 have no name because nothing sets them:
  * 0x10 halves how fast enemy aircraft radar locks on, 0x200 draws a small white cross
  * in the HUD and is cleared every frame. */
 #define PLAYERF_GEAR_UP 0x01
@@ -63,30 +63,30 @@ typedef enum {
     VIEW_EJECT = 0x8c
 } ViewMode;
 
-/* g_viewTargetObj and scheduleEventCheck() say which object the camera follows. A plain
- * number is a g_projectiles[] slot; one of these bits makes it an index into g_simObjects[]
- * or g_mapTargets. */
+/* viewTargetObj and scheduleEventCheck() say which object the camera follows. A plain
+ * number is a g_projectiles[] slot; one of these bits makes it an index into mapPlaneList[]
+ * or targetObjectTable. */
 #define VIEWOBJ_AIRCRAFT 0x20
 #define VIEWOBJ_TARGET 0x40
 #define VIEWOBJ_AIRCRAFT_MASK 0x1f
 #define VIEWOBJ_TARGET_MASK 0x3f
 
-/* Values of g_detailLevel. */
+/* Values of g_currentDetailValue. */
 #define DETAIL_LOW 0
 #define DETAIL_MEDIUM 1
 #define DETAIL_HIGH 2
 #define DETAIL_VGA 3 /* DETAIL_HIGH plus a shaded sky; Alt-D only offers it in VGA mode */
 
-/* Values of g_mapMode: what the left cockpit display shows. */
+/* Values of g_leftMfdDisplayPage: what the left cockpit display shows. */
 #define MAPMODE_MAP 0
 #define MAPMODE_RADAR 1 /* never set; zooming changes the radar range instead */
 
-/* Values of g_currentWeaponType: what the selected weapon is aimed at. */
+/* Values of g_activeWeaponId: what the selected weapon is aimed at. */
 #define WEAPONTYPE_UNUSED 0 /* never set, though a few places check for it */
 #define WEAPONTYPE_AIR_TO_AIR 1
 #define WEAPONTYPE_AIR_TO_GROUND 2
 
-/* Values of g_activePanelMode: what the right cockpit display shows. */
+/* Values of g_infoDisplayKind: what the right cockpit display shows. */
 #define PANEL_TRACKCAM 0x13 /* the only one ever set */
 #define PANEL_WEAPONS 0x15  /* never set; would be redrawn when a weapon is fired */
 #define PANEL_DAMAGE 0x16   /* never set; would be redrawn when the plane is damaged */

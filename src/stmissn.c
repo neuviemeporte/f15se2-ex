@@ -90,8 +90,7 @@ int16 unusedPick = -1;
 #endif
 extern const int16 armSpriteIndex[] = {1, 2, 3, 4, 5, 6, 7};
 
-/* Where the arm points, and what it covers. The compiler orders static variables by
- * the sum of the letters in their names, see tools/link_hash.py. */
+/* Where the arm points, and what it covers */
 static int16 armPosition;
 static int16 prevArmX;
 static int16 prevArmY;

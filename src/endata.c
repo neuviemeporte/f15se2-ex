@@ -4079,9 +4079,7 @@ struct WeaponDataBlock weaponDataBlock = {
     {/* +0x0FA0 */
      0xFE, 0xFF, 0x00, 0x00, 0x00, 0x00}};
 
-/* The linker orders uninitialised variables by a hash of their names, see
- * tools/link_hash.py. These names give the order of the original, so check them
- * with verify-exact when changing one. The unused ones fill gaps in it. */
+/* Uninitialised globals */
 char stringBuffer[100];
 /* Loaded, but nothing reads it */
 int16 escortAircraftSlot;
@@ -4104,11 +4102,11 @@ int16 unusedIntMW;
 char mapCellSides[256];
 TargetBlock targetData;
 char reportString[512];
-int16 mcgaVgaFlag;
-int16 unusedIntNZ;
+int16 mcgaVgaDisplayOn;
+int16 unusedIntNW;
 /* Which of the flightRecords is shown */
-int16 flightEventNum;
-uint8 mapPlaneInfo[720];
+int16 trackReplayPosition;
+uint8 mapPlaneList[720];
 char hercMode;
 int16 unusedIntOX;
 int16 unusedIntPU;

@@ -1,7 +1,7 @@
 /*
  * eginput.c - DOS keyboard input for the egame C renderer (NO_ASM build).
  *
- * Functional C port of the hand-written keyboard IRQ handler in egseg3.asm
+ * Functional C port of the hand-written keyboard IRQ handler in egkbd.asm
  * (seg003: setInt9Handler / restoreInt9Handler / kbdInt9Handler). It hooks INT 09h
  * and turns the arrow / numeric-keypad keys into a virtual analog stick:
  * it writes the raw axes to g_joyRawX (pitch, up/down) and g_joyRawY (roll,
@@ -28,8 +28,11 @@
 #include "pointers.h"
 #include <dos.h>
 
-/* Keyboard scancode -> direction-key bitmask table (egslots.asm
- * g_kbdDirKeyTable). Indexed by (scancode & 0x7f) - 0x29, range 0..0x28.
+/* The virtual stick's raw axes, 80h in the middle */
+uint8 g_joyRawX = 0; /* pitch */
+uint8 g_joyRawY = 0; /* roll */
+
+/* Keyboard scancode -> direction-key bitmask table. Indexed by (scancode & 0x7f) - 0x29, range 0..0x28.
  * bit0 = Left, bit1 = Right, bit2 = Up, bit3 = Down (0x80 = centre key, no
  * direction). The non-zero entries are the numeric-keypad / arrow scancodes. */
 static uint8 kbdDirKeyTable[41] = {
@@ -38,7 +41,7 @@ static uint8 kbdDirKeyTable[41] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, /* 27 zero entries (idx 3..29) */
     5, 1, 9, 2, 4, 0x80, 8, 8, 6, 2, 0x0A};
 
-/* ISR-private state (egslots.asm globals in the ASM build). */
+/* ISR-private state. */
 static uint8 kbdActiveScan = 0;   /* direction mask of the held key */
 static uint16 kbdLastTick = 0;    /* BIOS tick at last press */
 static uint8 kbdPrevScan = 0;     /* previous raw scancode (E0/E1 prefix) */
@@ -65,7 +68,7 @@ static void interrupt FAR kbdInt9Handler(void) {
         goto processKey;
     }
     kbdPrevScan = scan;
-    /* E0/E1 are multi-byte-key prefixes. egseg3 routes both through a shared
+    /* E0/E1 are multi-byte-key prefixes. egkbd.asm routes both through a shared
      * @@delayKey that does `dec ah` BEFORE storing, so the E0 case (ah=1) leaves
      * the skip counter at 0 — it skips NOTHING; the prefix is remembered only via
      * kbdPrevScan so the following byte is processed as the real key. The E1 case
