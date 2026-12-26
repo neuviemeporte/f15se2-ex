@@ -31,6 +31,7 @@ jobs:
             os: macos-latest
             configure: cmake -S . -B build
             build: cmake --build build -j$(sysctl -n hw.ncpu)
+            test: ctest --test-dir build --output-on-failure
 
     steps:
       - name: Checkout repository
@@ -45,7 +46,8 @@ jobs:
             libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
             libxrandr-dev libxss-dev libxtst-dev \
             libwayland-dev wayland-protocols \
-            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libegl-mesa0 libgl1-mesa-dri
 
       - name: Configure CMake
         run: ${{ matrix.configure }}
@@ -55,6 +57,16 @@ jobs:
 
       - name: Test
         run: ${{ matrix.test }}
+
+      - name: Upload mismatching test images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images ${{ matrix.name }}
+          path: |
+            build/*.actual.*
+            build/*.diff.png
+          if-no-files-found: ignore
 
   sanitizers:
     name: Sanitizers (ASan + UBSan)
@@ -71,7 +83,8 @@ jobs:
             libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
             libxrandr-dev libxss-dev libxtst-dev \
             libwayland-dev wayland-protocols \
-            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libegl-mesa0 libgl1-mesa-dri
 
       - name: Configure CMake (sanitizers)
         run: cmake -S . -B build -DASAN=ON -DUBSAN=ON
@@ -86,6 +99,40 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0
           # UBSan only prints by default; make findings fail the test.
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+      - name: Upload mismatching test images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images sanitizers
+          path: |
+            build/*.actual.*
+            build/*.diff.png
+          if-no-files-found: ignore
+
+  # Build only: the tests aren't cross-built for DOS.
+  dos:
+    name: DOS (DJGPP)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libfl2
+
+      - name: Install DJGPP
+        uses: ./.github/actions/install-djgpp
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/i586-pc-msdosdjgpp.cmake
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
 
   coverage:
     name: Coverage
@@ -102,7 +149,8 @@ jobs:
             libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
             libxrandr-dev libxss-dev libxtst-dev \
             libwayland-dev wayland-protocols \
-            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libegl-mesa0 libgl1-mesa-dri
 
       - name: Configure CMake (coverage)
         run: cmake -S . -B build -DCOVERAGE=ON

@@ -632,6 +632,11 @@ add_behavior_test(gameplay_behavior_tests LINK_CORE)
 add_behavior_test(combat_behavior_tests LINK_CORE)
 add_behavior_test(input_behavior_tests LINK_CORE)
 add_behavior_test(gfx_render_behavior_tests LINK_CORE)
+if(ENABLE_OPENGL1 AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Needs Mesa's llvmpipe through EGL; skipped outside CI when another driver answers.
+    add_behavior_test(gl_render_behavior_tests LINK_CORE)
+    set_tests_properties(gl_render_behavior_tests PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 add_behavior_test(view_behavior_tests LINK_CORE)
 add_behavior_test(egsys_internal_behavior_tests LINK_CORE)
 add_behavior_test(start_runtime_behavior_tests SOURCES

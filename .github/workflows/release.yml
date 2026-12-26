@@ -65,7 +65,8 @@ jobs:
       # from the host's graphics stack.
       - name: Fetch linuxdeploy
         run: |
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" | sha256sum -c -
           chmod +x linuxdeploy-x86_64.AppImage
 
       - name: Create .desktop entry and icon
@@ -184,21 +185,15 @@ jobs:
       - name: Install llvm-mingw
         shell: pwsh
         run: |
-          # Resolve the latest llvm-mingw UCRT x86_64 build from the GitHub API so we
-          # don't rely on a hard-coded release tag that may be deleted/rotated.
-          $headers = @{ "User-Agent" = "f15se2-ex-ci" }
-          if ($env:GITHUB_TOKEN) { $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
-          $rel = Invoke-RestMethod -Headers $headers `
-            -Uri "https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest"
-          $asset = $rel.assets | Where-Object { $_.name -like "*ucrt-x86_64.zip" } | Select-Object -First 1
-          if (-not $asset) { throw "No ucrt-x86_64.zip asset found in latest llvm-mingw release" }
-          Write-Host "Downloading $($asset.name)"
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile llvm-mingw.zip
+          $tag = "20261215"
+          $sha256 = "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797"
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$tag/llvm-mingw-$tag-ucrt-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile llvm-mingw.zip
+          $actual = (Get-FileHash llvm-mingw.zip -Algorithm SHA256).Hash
+          if ($actual -ne $sha256) { throw "llvm-mingw checksum mismatch: $actual" }
           Expand-Archive -Path llvm-mingw.zip -DestinationPath C:\llvm-mingw
           $dir = (Get-ChildItem C:\llvm-mingw -Directory | Select-Object -First 1).FullName
           "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@v5
@@ -306,12 +301,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake ninja-build upx-ucl zip libfl2
 
       - name: Install DJGPP
-        run: |
-          curl -fsSL -o djgpp.tar.bz2 \
-            https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
-          echo "8464f17017d6ab1b2bb2df4ed82357b5bf692e6e2b7fee37e315638f3d505f00  djgpp.tar.bz2" | sha256sum -c -
-          sudo tar -xjf djgpp.tar.bz2 -C /opt
-          echo /opt/djgpp/bin >> "$GITHUB_PATH"
+        uses: ./.github/actions/install-djgpp
 
       - name: Configure
         run: |

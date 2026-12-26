@@ -1,0 +1,14 @@
+name: Install DJGPP
+description: Download the pinned DJGPP cross-compiler (Linux x86_64 host) and put it on PATH.
+
+runs:
+  using: composite
+  steps:
+    - name: Install DJGPP
+      shell: bash
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/djgpp.tar.bz2" \
+          https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
+        echo "8464f17017d6ab1b2bb2df4ed82357b5bf692e6e2b7fee37e315638f3d505f00  $RUNNER_TEMP/djgpp.tar.bz2" | sha256sum -c -
+        sudo tar -xjf "$RUNNER_TEMP/djgpp.tar.bz2" -C /opt
+        echo /opt/djgpp/bin >> "$GITHUB_PATH"
