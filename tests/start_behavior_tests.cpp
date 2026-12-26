@@ -23,6 +23,7 @@ int16 approxDistance(int16 dx, int16 dy);
 int16 calcBearing(int16 dx, int16 dy);
 int16 clampValue(int16 val, int16 lo, int16 hi);
 char *formatGridRef(int16 wx, int16 wy);
+void advanceCampaign(int16 missionFlown);
 
 namespace {
 
@@ -78,9 +79,52 @@ std::string gridRef(int16 wx, int16 wy, int theater, struct Game &game) {
     return std::string(formatGridRef(wx, wy));
 }
 
+void testCampaign() {
+    struct GameComm comm = {};
+    struct Game game = {};
+    commData = &comm;
+    gameData = &game;
+
+    game.theater = THEATER_LIBYA;
+    game.difficulty = DIFFICULTY_PILOT;
+    advanceCampaign(1);
+    require(game.theater == THEATER_PERSIAN_GULF && game.difficulty == DIFFICULTY_PILOT,
+            "a flown mission moves on to the next theater");
+
+    game.theater = THEATER_MIDDLE_EAST;
+    advanceCampaign(1);
+    require(game.theater == THEATER_LIBYA && game.difficulty == DIFFICULTY_VETERAN,
+            "the tour starts over at a higher difficulty");
+
+    game.theater = THEATER_MIDDLE_EAST;
+    game.difficulty = MAX_DIFFICULTY;
+    advanceCampaign(1);
+    require(game.theater == THEATER_LIBYA && game.difficulty == MAX_DIFFICULTY,
+            "the difficulty stops at the highest level");
+
+    game.theater = THEATER_DESERT_STORM;
+    game.difficulty = DIFFICULTY_PILOT;
+    advanceCampaign(1);
+    require(game.theater == THEATER_DESERT_STORM && game.difficulty == DIFFICULTY_PILOT,
+            "scenario disk theaters are not part of the tour");
+
+    game.theater = THEATER_VIETNAM;
+    advanceCampaign(0);
+    require(game.theater == THEATER_VIETNAM, "nothing changes when no mission was flown");
+    comm.trainingFlag = 1;
+    advanceCampaign(1);
+    require(game.theater == THEATER_VIETNAM, "a training mission does not advance the tour");
+    comm.trainingFlag = 0;
+    game.campaignProgress = 1;
+    advanceCampaign(1);
+    require(game.theater == THEATER_VIETNAM, "the tour stops when the career has ended");
+}
+
 } // namespace
 
 int main() {
+    testCampaign();
+
     // approxDistance: half the shorter axis plus the longer, capped at 0x7fff.
     require(approxDistance(30, 40) == 55 && approxDistance(40, 30) == 55,
             "approxDistance is symmetric in its axes");

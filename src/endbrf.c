@@ -11,6 +11,34 @@
 #include "enbrief.h"
 #include "endbrf.h"
 
+/* Private helpers for this translation unit. */
+void recordMissionResult(int32 score);
+
+/* Applies the mission to the pilot's record. Training missions don't count. */
+void recordMissionResult(int32 score) {
+    gameData->hallOfFameEligible = 0;
+
+    if (commData->trainingFlag == 0) {
+        gameData->hallOfFameEligible = score;
+
+        if (score > (int32)gameData->lastScore) {
+            gameData->lastScore = score;
+        }
+
+        gameData->totalScore += score;
+
+        if (commData->landingType == LANDING_CRASHED) {
+            gameData->campaignProgress = 2;
+        }
+
+        if (commData->landingType == LANDING_EJECTED && commData->bailoutSurvived == 0) {
+            if (++gameData->rankHigh >= 3) {
+                gameData->campaignProgress = 1;
+            }
+        }
+    }
+}
+
 void debriefMainLoop(void) {
     int16 a, b, c;
     int16 e;
@@ -132,28 +160,7 @@ open_dbicons:
     restoreTimerIrqHandler();
     gfx_waitRetrace();
     missionScore = calcMissionScore(totalFlightRecords);
-
-    gameData->hallOfFameEligible = 0;
-
-    if (commData->trainingFlag == 0) {
-        gameData->hallOfFameEligible = missionScore;
-
-        if ((uint32)gameData->lastScore < (uint32)missionScore) {
-            gameData->lastScore = missionScore;
-        }
-
-        gameData->totalScore += missionScore;
-
-        if (commData->landingType == 1) {
-            gameData->campaignProgress = 2;
-        }
-
-        if (commData->landingType == 2 && commData->bailoutSurvived == 0) {
-            if (++gameData->rankHigh >= 3) {
-                gameData->campaignProgress = 1;
-            }
-        }
-    }
+    recordMissionResult(missionScore);
 
     gfx_freeSpriteBuf(spriteBufSeg);
 }

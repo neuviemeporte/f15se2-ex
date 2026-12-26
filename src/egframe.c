@@ -39,107 +39,111 @@ void moveStuff();
 void moveNearFar(void *nearPtr, int16 count);
 int16 setCommWorldbufPtr();
 
-void updateFrame(void) {
-    int16 tmp;
-    uint16 val;
-    uint16 screenY;
-    int16 i, objIdx;
+/* Easy missions start in the air with targets ahead; most theaters add one fighter. */
+static void placeStartingAircraft(void) {
+    int16 i;
 
-    g_playerMapX = (int16)((g_playerWorldX + 0x10L) >> 5);
-    g_playerMapY = -((int16)((g_playerWorldY + 0x10L) >> 5) - 0x8000);
-
-    if (g_initPhase == 1) {
-        g_playerPlaneFlags = 0;
-        if (gameData->difficulty == DIFFICULTY_DEMO) {
-            gameData->difficulty = DIFFICULTY_VETERAN;
-            g_autopilotEngaged = 1;
-            g_playerPlaneFlags |= PLAYERF_TRAINING;
-            *(char far *)&commData->trainingFlag |= 1;
-        }
-        findWaypointFeatures();
-        g_threatActiveTimer = 0;
-        g_scopeSweepTimer = 1;
-        g_airTargetLock = g_groundTargetLock = -1;
-        g_fireCooldown = g_bombDamageMask = missileSpecIndex = g_autopilotAltitude = waypointIndex = g_unusedWaypointTail = 0;
-        g_landingBaseIndex = g_unusedEventHist0 = g_unusedEventHist1 = g_unusedEventHist2 = (int8)(g_halfScaleRender = 0);
-        g_threatRefX = g_threatRefY = g_threatRefZ = 0;
-        g_prevThreatIndex = g_smokeSourceIdx = -1;
-        g_fuelRemaining = 10000;
-        g_gunHits = 0;
-        waypointIndex = 1;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
-        drawWeaponSelectMarker(0);
-        g_frameTimingAccum = 12;
-        /* Render/sim decoupled: pin max sim precision instead of letting the
-         * governor ramp 4->15. The sim steps fixed-rate (gameMainLoop) and the
-         * mission clock stays 1 Hz at any scaling, so 15 is just the best
-         * physics resolution. ALT+A "ACCEL" now speeds the sim via the wall-clock
-         * step rate (egsys.c), not by lowering this. */
-        g_frameRateScaling = 15;
-        recalcTimeScale();
-        g_mapZoomLevel = 1;
-        g_radarScopeRange = 1;
-        tmp = g_takeoffNorthDir = (gameData->theater == THEATER_DESERT_STORM) ? 1 : (gameData->theater & 1) ? 1
-                                                                                                           : -1;
-
-        if (((g_mapTargets[g_targetSlots[0].viewIndex].flags) & TARGETF_CARRIER) != 0) {
-            g_playerWorldX -= (int32)(tmp * 0x80);
-            *(char *)&g_playerPlaneFlags |= PLAYERF_BRAKES;
-        } else {
-            g_playerWorldY -= (int32)(1800 * g_takeoffNorthDir);
-        }
-        initFrameRandom();
-        appendMapEvent(8, 0);
-        initTacMapView();
-        switchIndicatorColor(3, 10);
-        setActivePanel(PANEL_TRACKCAM);
-        g_groundTargetLock = g_airTargetLock = -1;
-        g_difficultyTier = 2;
-        g_difficulty = gameData->difficulty;
-        gameData->flightRealism = 1;
-        g_detailLevel = commData->setupDetail;
-        setupLodDistances();
-        commData->landingType = 1;
-        g_gunAmmo = 1000;
-        if (g_difficulty == DIFFICULTY_ROOKIE || g_autopilotEngaged != 0) {
-            g_takeoffNorthDir = ((uint16)(g_playerMapY - waypoints[1].mapY) < 0x8000u) ? 1 : -1;
-            g_altitude = 2000;
-            g_velocity = 8100;
-            g_setThrust = 100;
-            UpdateThrottleState();
-            *(char *)&g_playerPlaneFlags |= PLAYERF_GEAR_UP;
-            *(char *)&g_playerPlaneFlags &= ~PLAYERF_BRAKES;
-            if (gameData->totalScore == 0 && gameData->theater != THEATER_DESERT_STORM) {
-                for (i = 0; i < g_mapPlaneCount - 4; i++) {
-                    if ((i & 1) == 0) {
-                        g_simObjects[i].flags.b[0] |= AIRCRAFTF_PRESENT;
-                        g_simObjects[i].alt = 2200;
-                        g_simObjects[i].speed = 300;
-                        g_simObjects[i].posX = i * 12 + g_playerMapX - 36;
-                        g_simObjects[i].posY = g_playerMapY - (i * 0x20 + 150) * g_takeoffNorthDir;
-                        g_simObjects[i].worldX = (int32)g_simObjects[i].posX * 32;
-                        g_simObjects[i].worldY = (int32)g_simObjects[i].posY * 32;
-                        g_simObjects[i].heading.w = g_ourHead + 0x8000;
-                    }
+    if (g_difficulty == DIFFICULTY_ROOKIE || g_autopilotEngaged != 0) {
+        g_takeoffNorthDir = ((uint16)(g_playerMapY - waypoints[1].mapY) < 0x8000u) ? 1 : -1;
+        g_altitude = 2000;
+        g_velocity = 8100;
+        g_setThrust = 100;
+        UpdateThrottleState();
+        *(char *)&g_playerPlaneFlags |= PLAYERF_GEAR_UP;
+        *(char *)&g_playerPlaneFlags &= ~PLAYERF_BRAKES;
+        if (gameData->totalScore == 0 && gameData->theater != THEATER_DESERT_STORM) {
+            for (i = 0; i < g_mapPlaneCount - 4; i++) {
+                if ((i & 1) == 0) {
+                    g_simObjects[i].flags.b[0] |= AIRCRAFTF_PRESENT;
+                    g_simObjects[i].alt = 2200;
+                    g_simObjects[i].speed = 300;
+                    g_simObjects[i].posX = i * 12 + g_playerMapX - 36;
+                    g_simObjects[i].posY = g_playerMapY - (i * 0x20 + 150) * g_takeoffNorthDir;
+                    g_simObjects[i].worldX = (int32)g_simObjects[i].posX * 32;
+                    g_simObjects[i].worldY = (int32)g_simObjects[i].posY * 32;
+                    g_simObjects[i].heading.w = g_ourHead + 0x8000;
                 }
             }
         }
-        if (gameData->theater != THEATER_DESERT_STORM) {
-            g_simObjects[1].flags.b[0] |= AIRCRAFTF_PRESENT;
-            g_simObjects[1].alt = 2100;
-            g_simObjects[1].speed = 700;
-            g_simObjects[1].posX = g_playerMapX;
-            g_simObjects[1].posY = 80 * g_takeoffNorthDir + g_playerMapY;
-            g_simObjects[1].worldX = (int32)g_simObjects[1].posX * 32;
-            g_simObjects[1].worldY = (int32)g_simObjects[1].posY * 32;
-            g_simObjects[1].heading.w = g_ourHead;
-        }
-        g_takeoffNorthDir = tmp;
-        initWeaponLoadout();
-        g_initPhase = 2;
-        gfx_flipPage();
-        g_finalThreatScore = computeThreatScore();
     }
+    if (gameData->theater != THEATER_DESERT_STORM) {
+        g_simObjects[1].flags.b[0] |= AIRCRAFTF_PRESENT;
+        g_simObjects[1].alt = 2100;
+        g_simObjects[1].speed = 700;
+        g_simObjects[1].posX = g_playerMapX;
+        g_simObjects[1].posY = 80 * g_takeoffNorthDir + g_playerMapY;
+        g_simObjects[1].worldX = (int32)g_simObjects[1].posX * 32;
+        g_simObjects[1].worldY = (int32)g_simObjects[1].posY * 32;
+        g_simObjects[1].heading.w = g_ourHead;
+    }
+}
+
+/* Per-mission setup, run once on the first step after stepFlightModel() placed the aircraft. */
+static void initMissionState(void) {
+    int16 tmp;
+
+    g_playerPlaneFlags = 0;
+    if (gameData->difficulty == DIFFICULTY_DEMO) {
+        gameData->difficulty = DIFFICULTY_VETERAN;
+        g_autopilotEngaged = 1;
+        g_playerPlaneFlags |= PLAYERF_TRAINING;
+        *(char far *)&commData->trainingFlag |= 1;
+    }
+    findWaypointFeatures();
+    g_threatActiveTimer = 0;
+    g_scopeSweepTimer = 1;
+    g_airTargetLock = g_groundTargetLock = -1;
+    g_fireCooldown = g_bombDamageMask = missileSpecIndex = g_autopilotAltitude = waypointIndex = g_unusedWaypointTail = 0;
+    g_landingBaseIndex = g_unusedEventHist0 = g_unusedEventHist1 = g_unusedEventHist2 = (int8)(g_halfScaleRender = 0);
+    g_threatRefX = g_threatRefY = g_threatRefZ = 0;
+    g_prevThreatIndex = g_smokeSourceIdx = -1;
+    g_fuelRemaining = 10000;
+    g_gunHits = 0;
+    waypointIndex = 1;
+    g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+    drawWeaponSelectMarker(0);
+    g_frameTimingAccum = 12;
+    /* Render/sim decoupled: pin max sim precision instead of letting the
+     * governor ramp 4->15. The sim steps fixed-rate (gameMainLoop) and the
+     * mission clock stays 1 Hz at any scaling, so 15 is just the best
+     * physics resolution. ALT+A "ACCEL" now speeds the sim via the wall-clock
+     * step rate (egsys.c), not by lowering this. */
+    g_frameRateScaling = 15;
+    recalcTimeScale();
+    g_mapZoomLevel = 1;
+    g_radarScopeRange = 1;
+    tmp = g_takeoffNorthDir = (gameData->theater == THEATER_DESERT_STORM) ? 1 : (gameData->theater & 1) ? 1
+                                                                                                        : -1;
+
+    if (((g_mapTargets[g_targetSlots[0].viewIndex].flags) & TARGETF_CARRIER) != 0) {
+        g_playerWorldX -= (int32)(tmp * 0x80);
+        *(char *)&g_playerPlaneFlags |= PLAYERF_BRAKES;
+    } else {
+        g_playerWorldY -= (int32)(1800 * g_takeoffNorthDir);
+    }
+    initFrameRandom();
+    appendMapEvent(8, 0);
+    initTacMapView();
+    switchIndicatorColor(3, 10);
+    setActivePanel(PANEL_TRACKCAM);
+    g_groundTargetLock = g_airTargetLock = -1;
+    g_difficultyTier = 2;
+    g_difficulty = gameData->difficulty;
+    gameData->flightRealism = 1;
+    g_detailLevel = commData->setupDetail;
+    setupLodDistances();
+    commData->landingType = 1;
+    g_gunAmmo = 1000;
+    placeStartingAircraft();
+    g_takeoffNorthDir = tmp;
+    initWeaponLoadout();
+    g_initPhase = 2;
+    gfx_flipPage();
+    g_finalThreatScore = computeThreatScore();
+}
+
+static void keepPlayerOnMap(void) {
+    uint16 val;
 
     val = clampRange(g_playerMapX, 0x100, 0x7e00);
     if (val != g_playerMapX) {
@@ -151,14 +155,11 @@ void updateFrame(void) {
         g_playerMapY = val;
         g_playerWorldY = (int32)(0x8000 - g_playerMapY) << 5;
     }
+}
 
-    updateThreatSites();
-    updateObjects();
-    updateThreatTargeting();
-    tickMessageTimers();
-    updateBulletsAndFire();
-    updateTracerParticles();
-    applyGravityFall();
+static void updatePlayerMapMarker(void) {
+    uint16 val;
+    uint16 screenY;
 
     if (objectToScreen(g_playerMapX, g_playerMapY, (int16 *)&val, (int16 *)&screenY) != 0) {
         /* Software retained-page patch: erase last frame's player blip from the cached
@@ -176,25 +177,11 @@ void updateFrame(void) {
     } else {
         redrawTacMap(g_playerMapX, g_playerMapY);
     }
+}
 
-    g_unusedViewXSnap = g_playerMapX;
-    g_unusedViewYSnap = g_playerMapY;
-
-    if (frameTick == g_directorEventDeadline) {
-        if (g_autopilotEngaged == 0) {
-            g_viewMode = VIEW_COCKPIT;
-        }
-        g_directorEventDeadline = -1;
-    }
-    if (g_threatActiveTimer != 0) {
-        g_threatActiveTimer--;
-    }
-    if (g_destroyedCueDeadline != 0 && frameTick == g_destroyedCueDeadline) {
-        g_destroyedCueDeadline = 0;
-        playVoiceCue(2);
-    }
-
-    if ((frameTick & 7) != 0) goto skip_target_section;
+/* Pick the nearest friendly or neutral base as the landing waypoint. */
+static void findLandingBase(void) {
+    int16 tmp, i;
 
     g_prevThreatIndex = g_landingBaseIndex;
     g_friendlyBaseDistance = 0x7fff;
@@ -214,57 +201,129 @@ void updateFrame(void) {
         waypoints[3].mapX = g_mapTargets[g_landingBaseIndex].mapX;
         waypoints[3].mapY = g_mapTargets[g_landingBaseIndex].mapY;
     }
+}
 
-    if (g_prevThreatIndex != g_landingBaseIndex && (g_mapTargets[g_landingBaseIndex].flags & TARGETF_AIRSTRIP) == 0) {
-        for (i = 1; i <= 2; i++) {
-            g_simObjects[g_mapPlaneCount - i].flags.b[0] &= ~AIRCRAFTF_PRESENT;
-            g_simObjects[g_mapPlaneCount - i].spec = g_mapTargets[g_landingBaseIndex].flags & TARGETF_FRIENDLY ? 13 : 0;
-            if (g_mapTargets[g_landingBaseIndex].flags & TARGETF_NEUTRAL) {
-                g_simObjects[g_mapPlaneCount - i].spec = 18;
-            }
-            g_simObjects[g_mapPlaneCount - i].objType = g_landingBaseIndex;
+/* Populate a newly chosen landing base: two patrol slots and two parked aircraft. */
+static void parkBaseAircraft(void) {
+    int16 i, objIdx;
+
+    for (i = 1; i <= 2; i++) {
+        g_simObjects[g_mapPlaneCount - i].flags.b[0] &= ~AIRCRAFTF_PRESENT;
+        g_simObjects[g_mapPlaneCount - i].spec = g_mapTargets[g_landingBaseIndex].flags & TARGETF_FRIENDLY ? 13 : 0;
+        if (g_mapTargets[g_landingBaseIndex].flags & TARGETF_NEUTRAL) {
+            g_simObjects[g_mapPlaneCount - i].spec = 18;
         }
-        for (i = 3; i <= 4; i++) {
-            objIdx = g_mapPlaneCount - i;
-            g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_PRESENT;
-            g_simObjects[objIdx].posX = g_mapTargets[g_landingBaseIndex].mapX;
-            g_simObjects[objIdx].posY = g_mapTargets[g_landingBaseIndex].mapY;
-            if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER) != 0) {
-                g_simObjects[objIdx].posX += g_takeoffNorthDir * 5;
-                g_simObjects[objIdx].posY += (i & 1) * g_takeoffNorthDir * 0x10;
-                g_simObjects[objIdx].alt = 132;
+        g_simObjects[g_mapPlaneCount - i].objType = g_landingBaseIndex;
+    }
+    for (i = 3; i <= 4; i++) {
+        objIdx = g_mapPlaneCount - i;
+        g_simObjects[objIdx].flags.b[0] |= AIRCRAFTF_PRESENT;
+        g_simObjects[objIdx].posX = g_mapTargets[g_landingBaseIndex].mapX;
+        g_simObjects[objIdx].posY = g_mapTargets[g_landingBaseIndex].mapY;
+        if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER) != 0) {
+            g_simObjects[objIdx].posX += g_takeoffNorthDir * 5;
+            g_simObjects[objIdx].posY += (i & 1) * g_takeoffNorthDir * 0x10;
+            g_simObjects[objIdx].alt = 132;
+        } else {
+            g_simObjects[objIdx].posX += 10;
+            g_simObjects[objIdx].posY += ((i + g_landingBaseIndex) & 3) * 0x10;
+            g_simObjects[objIdx].alt = 4;
+        }
+        g_simObjects[objIdx].worldX = (int32)g_simObjects[objIdx].posX << 5;
+        g_simObjects[objIdx].worldY = (int32)g_simObjects[objIdx].posY << 5;
+        g_simObjects[objIdx].heading.w = -randomRange(0x4000);
+        g_simObjects[objIdx].spec = g_mapTargets[g_landingBaseIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
+        if (g_mapTargets[g_landingBaseIndex].flags & TARGETF_NEUTRAL) {
+            g_simObjects[objIdx].spec = 9;
+        }
+    }
+}
+
+/* Send up one of the landing base's patrol aircraft if its slot is free. */
+static void launchBaseAircraft(void) {
+    int16 objIdx;
+
+    if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_AIRSTRIP) == 0) {
+        objIdx = frameTick & 0x80 ? g_mapPlaneCount - 1 : g_mapPlaneCount - 2;
+        if ((g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PRESENT) == 0) {
+            spawnEnemyAircraft(objIdx, g_landingBaseIndex);
+            g_simObjects[objIdx].flags.w = AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
+            g_simObjects[objIdx].alt = 1000;
+            g_simObjects[objIdx].speed = 250;
+            g_simObjects[objIdx].worldY += g_takeoffNorthDir * 0x3000;
+        }
+    }
+}
+
+/* Stop the aircraft when it rolls over the wires on the carrier deck. */
+static void catchArrestorWire(void) {
+    if (g_playerViewAlt == 0x80 && g_knots > 0x50) {
+        if ((uint16)(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) * g_takeoffNorthDir >= 0x10 && (uint16)(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) * g_takeoffNorthDir <= 0x14) {
+            if (abs((int16)(g_ourHead - ((1 - g_takeoffNorthDir) << 0xe))) < 0x2000) {
+                g_autoCrashDive = 1;
+                makeSound(SOUND_DECOY, 2);
+            }
+        }
+    }
+}
+
+/* Stopped at a friendly base: end the mission if both targets are done, else rearm. */
+static void completeLanding(void) {
+    g_gearDownArmed = 1;
+    g_landingDoneFlag = 1;
+    if (g_landingTimer++ == 1) {
+        hudMessage("Safe Landing");
+        g_autopilotAltitude = 0;
+        g_autoLandingActive = 0;
+        playVoiceCue(4);
+    }
+    if ((g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) == (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
+        if (g_landingTimer > g_frameRateScaling) {
+            finalizeMission(0);
+        }
+    } else {
+        if (g_landingTimer == 2) {
+            g_resupplyCount++;
+            appendMapEvent(10, g_landingBaseIndex);
+        }
+        if (g_landingTimer > g_frameRateScaling) {
+            initWeaponLoadout();
+            if (frameTick & 8) {
+                hudMessage("Ready for takeoff");
             } else {
-                g_simObjects[objIdx].posX += 10;
-                g_simObjects[objIdx].posY += ((i + g_landingBaseIndex) & 3) * 0x10;
-                g_simObjects[objIdx].alt = 4;
-            }
-            g_simObjects[objIdx].worldX = (int32)g_simObjects[objIdx].posX << 5;
-            g_simObjects[objIdx].worldY = (int32)g_simObjects[objIdx].posY << 5;
-            g_simObjects[objIdx].heading.w = -randomRange(0x4000);
-            g_simObjects[objIdx].spec = g_mapTargets[g_landingBaseIndex].flags & TARGETF_FRIENDLY ? 8 : 11;
-            if (g_mapTargets[g_landingBaseIndex].flags & TARGETF_NEUTRAL) {
-                g_simObjects[objIdx].spec = 9;
+                hudMessage("Weapons replenished");
             }
         }
     }
+}
 
-    if ((frameTick & 0x7f) == 0) {
-        if ((g_mapTargets[g_landingBaseIndex].flags & TARGETF_AIRSTRIP) == 0) {
-            objIdx = frameTick & 0x80 ? g_mapPlaneCount - 1 : g_mapPlaneCount - 2;
-            if ((g_simObjects[objIdx].flags.b[0] & AIRCRAFTF_PRESENT) == 0) {
-                spawnEnemyAircraft(objIdx, g_landingBaseIndex);
-                g_simObjects[objIdx].flags.w = AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
-                g_simObjects[objIdx].alt = 1000;
-                g_simObjects[objIdx].speed = 250;
-                g_simObjects[objIdx].worldY += g_takeoffNorthDir * 0x3000;
-            }
+/* Rookie landing help: glide the aircraft onto the base. */
+static void flyAutomaticLanding(void) {
+    int16 i;
+
+    if (abs(g_playerMapX - g_mapTargets[g_landingBaseIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) < 0x10) {
+        g_setThrust = g_velocity = g_altitude = 0;
+        g_playerWorldX = (int32)g_mapTargets[g_landingBaseIndex].mapX << 5;
+        g_playerWorldY = (int32)(0x8000 - g_mapTargets[g_landingBaseIndex].mapY) << 5;
+    } else {
+        hudMessage("Automatic Landing Engaged");
+        g_autoLandingActive = 1;
+        i = g_frameRateScaling * 2;
+        if (i > 14) {
+            i = 14;
         }
-        g_unusedEventHist2 = g_unusedEventHist1;
-        g_unusedEventHist1 = g_unusedEventHist0;
-        g_unusedEventHist0 = 0;
+        g_velocity = 5400;
+        g_altitude -= (g_altitude - g_groundAltitude) / i;
+        if (g_altitude < (unsigned)(g_groundAltitude + 5)) {
+            g_altitude = g_groundAltitude + 5;
+        }
+        g_playerWorldX -= (g_playerWorldX - ((int32)g_mapTargets[g_landingBaseIndex].mapX << 5)) / (int32)i;
+        g_playerWorldY -= (g_playerWorldY - ((int32)(0x8000 - g_mapTargets[g_landingBaseIndex].mapY) << 5)) / (int32)i;
     }
+}
 
-skip_target_section:
+/* Runway or deck under the aircraft: ground height, landing corridor and landings. */
+static void updateLanding(void) {
     if (g_friendlyBaseDistance < 0x200 || g_groundAltitude == g_playerViewAlt) {
         g_groundAltitude = 0;
         g_attackRangeX = 0xa0;
@@ -276,14 +335,7 @@ skip_target_section:
             g_groundAltitude = 0x80;
             g_attackRangeX = 0x100;
             g_attackRangeY = 0x3c0;
-            if (g_playerViewAlt == 0x80 && g_knots > 0x50) {
-                if ((uint16)(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) * g_takeoffNorthDir >= 0x10 && (uint16)(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) * g_takeoffNorthDir <= 0x14) {
-                    if (abs((int16)(g_ourHead - ((1 - g_takeoffNorthDir) << 0xe))) < 0x2000) {
-                        g_autoCrashDive = 1;
-                        makeSound(SOUND_DECOY, 2);
-                    }
-                }
-            }
+            catchArrestorWire();
         }
         if (gameData->flightRealism == 1) {
             g_attackRangeX += 0x100;
@@ -296,62 +348,20 @@ skip_target_section:
         } else {
             g_inLandingCorridor = 1;
             if ((g_knots <= 1) && ((frameTick & 7) == 0) && g_mapTargets[g_landingBaseIndex].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY) && g_landingTimer != 0 && !(g_mapTargets[g_landingBaseIndex].flags & TARGETF_AIRSTRIP)) {
-                g_gearDownArmed = 1;
-                g_landingDoneFlag = 1;
-                if (g_landingTimer++ == 1) {
-                    hudMessage("Safe Landing");
-                    g_autopilotAltitude = 0;
-                    g_autoLandingActive = 0;
-                    playVoiceCue(4);
-                }
-                if ((g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) == (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
-                    if (g_landingTimer > g_frameRateScaling) {
-                        finalizeMission(0);
-                    }
-                } else {
-                    if (g_landingTimer == 2) {
-                        g_resupplyCount++;
-                        appendMapEvent(10, g_landingBaseIndex);
-                    }
-                    if (g_landingTimer > g_frameRateScaling) {
-                        initWeaponLoadout();
-                        if (frameTick & 8) {
-                            hudMessage("Ready for takeoff");
-                        } else {
-                            hudMessage("Weapons replenished");
-                        }
-                    }
-                }
+                completeLanding();
             }
         }
-    end_landing_check:
         if ((g_landingDoneFlag == 0) && (g_difficulty == DIFFICULTY_ROOKIE) && g_playerPlaneFlags & (PLAYERF_SECONDARY_DONE | PLAYERF_PRIMARY_DONE)) {
-            if (abs(g_playerMapX - g_mapTargets[g_landingBaseIndex].mapX) < 0x10 && abs(g_playerMapY - g_mapTargets[g_landingBaseIndex].mapY) < 0x10) {
-                g_setThrust = g_velocity = g_altitude = 0;
-                g_playerWorldX = (int32)g_mapTargets[g_landingBaseIndex].mapX << 5;
-                g_playerWorldY = (int32)(0x8000 - g_mapTargets[g_landingBaseIndex].mapY) << 5;
-            } else {
-                hudMessage("Automatic Landing Engaged");
-                g_autoLandingActive = 1;
-                i = g_frameRateScaling * 2;
-                if (i > 14) {
-                    i = 14;
-                }
-                g_velocity = 5400;
-                g_altitude -= (g_altitude - g_groundAltitude) / i;
-                if (g_altitude < (unsigned)(g_groundAltitude + 5)) {
-                    g_altitude = g_groundAltitude + 5;
-                }
-                g_playerWorldX -= (g_playerWorldX - ((int32)g_mapTargets[g_landingBaseIndex].mapX << 5)) / (int32)i;
-                g_playerWorldY -= (g_playerWorldY - ((int32)(0x8000 - g_mapTargets[g_landingBaseIndex].mapY) << 5)) / (int32)i;
-            }
+            flyAutomaticLanding();
         }
     } else {
         g_landingDoneFlag = 0;
         g_inLandingCorridor = 0;
     }
+}
 
-skip_autopilot:
+/* Hitting the ground outside a landing corridor. */
+static void checkGroundCrash(void) {
     if (g_inLandingCorridor == 0) {
         if (g_playerViewAlt == 0) {
             if ((gameData->flightRealism != 0 || g_gunHits > 4 || g_fuelRemaining == 0) &&
@@ -366,7 +376,10 @@ skip_autopilot:
             g_landingTimer = 1;
         }
     }
+}
 
+/* Flying into an object: a crash, or a bump upwards without realism. */
+static void checkObjectCollision(void) {
     if (g_savedPosVisible != 0 && (g_viewMode & VIEWF_EXTERNAL) == 0) {
         if (gameData->flightRealism != 0 && g_altitude != 0) {
             makeSound(SOUND_BIG_EXPLOSION, 2);
@@ -378,6 +391,84 @@ skip_autopilot:
             g_autopilotAltitude = 0;
         }
     }
+}
+
+/* Set g_enemyAlertFlag while a radar site or aircraft is about to fire. */
+static void updateEnemyAlert(void) {
+    int16 i;
+
+    g_enemyAlertFlag = 0;
+    for (i = 3; i < g_threatSiteCount; i++) {
+        if (g_mapTargets[i].alertLevel > 0xc0 &&
+            (g_mapTargets[i].flags & TARGETF_DESTROYED) == 0) {
+            g_enemyAlertFlag++;
+            break;
+        }
+    }
+    for (i = 0; i < g_mapPlaneCount; i++) {
+        if (g_simObjects[i].damage > 0xc0 &&
+            (g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) != 0) {
+            g_enemyAlertFlag++;
+            break;
+        }
+    }
+}
+
+void updateFrame(void) {
+    g_playerMapX = (int16)((g_playerWorldX + 0x10L) >> 5);
+    g_playerMapY = -((int16)((g_playerWorldY + 0x10L) >> 5) - 0x8000);
+
+    if (g_initPhase == 1) {
+        initMissionState();
+    }
+
+    keepPlayerOnMap();
+
+    updateThreatSites();
+    updateObjects();
+    updateThreatTargeting();
+    tickMessageTimers();
+    updateBulletsAndFire();
+    updateTracerParticles();
+    applyGravityFall();
+
+    updatePlayerMapMarker();
+
+    g_unusedViewXSnap = g_playerMapX;
+    g_unusedViewYSnap = g_playerMapY;
+
+    if (frameTick == g_directorEventDeadline) {
+        if (g_autopilotEngaged == 0) {
+            g_viewMode = VIEW_COCKPIT;
+        }
+        g_directorEventDeadline = -1;
+    }
+    if (g_threatActiveTimer != 0) {
+        g_threatActiveTimer--;
+    }
+    if (g_destroyedCueDeadline != 0 && frameTick == g_destroyedCueDeadline) {
+        g_destroyedCueDeadline = 0;
+        playVoiceCue(2);
+    }
+
+    if ((frameTick & 7) == 0) {
+        findLandingBase();
+
+        if (g_prevThreatIndex != g_landingBaseIndex && (g_mapTargets[g_landingBaseIndex].flags & TARGETF_AIRSTRIP) == 0) {
+            parkBaseAircraft();
+        }
+
+        if ((frameTick & 0x7f) == 0) {
+            launchBaseAircraft();
+            g_unusedEventHist2 = g_unusedEventHist1;
+            g_unusedEventHist1 = g_unusedEventHist0;
+            g_unusedEventHist0 = 0;
+        }
+    }
+
+    updateLanding();
+    checkGroundCrash();
+    checkObjectCollision();
 
     g_deckLandingAngle = (g_mapTargets[g_landingBaseIndex].flags & TARGETF_CARRIER && g_friendlyBaseDistance < 0x500) ? (((g_takeoffNorthDir << 8) / g_frameRateScaling) + g_deckLandingAngle) & 0xfff : 0;
 
@@ -403,21 +494,7 @@ skip_autopilot:
          * jiffies debug readout and the periodic enemy-alert scan. */
         g_jiffiesPerFrame = g_frameTimingAccum / g_frameRateScaling;
         g_frameRateAccum = g_frameTimingAccum = 0;
-        g_enemyAlertFlag = 0;
-        for (i = 3; i < g_threatSiteCount; i++) {
-            if (g_mapTargets[i].alertLevel > 0xc0 &&
-                (g_mapTargets[i].flags & TARGETF_DESTROYED) == 0) {
-                g_enemyAlertFlag++;
-                break;
-            }
-        }
-        for (i = 0; i < g_mapPlaneCount; i++) {
-            if (g_simObjects[i].damage > 0xc0 &&
-                (g_simObjects[i].flags.b[0] & AIRCRAFTF_PRESENT) != 0) {
-                g_enemyAlertFlag++;
-                break;
-            }
-        }
+        updateEnemyAlert();
     }
     dispatchKeyScancode();
 }

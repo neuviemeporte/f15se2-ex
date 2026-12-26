@@ -152,10 +152,335 @@ void spawnEnemyAircraft(int16 slot, int16 objType) {
     }
 }
 
+/* What one missile is steering at during the current step. */
+struct MissileTrack {
+    int16 spec, mode;    /* sams[] index and its weapon class */
+    int16 locked;        /* has a target; the fields below are only valid then */
+    int16 aimY;          /* bearing to the target */
+    int16 bestIdx, alt0; /* target index (player missiles) and altitude */
+    uint16 best;         /* range to the target */
+};
+
+/* Enemy missile: home on the player unless a flare or chaff draws it away, or the
+ * launcher stops tracking. */
+static void trackPlayer(int16 slot, int16 viewX, int16 viewY, struct MissileTrack *t) {
+    int16 scan, acq;
+
+    plotMapObject(g_projectiles[slot].mapX, g_projectiles[slot].mapY, g_projectiles[slot].targetLock, 0);
+    t->alt0 = g_playerViewAlt;
+    t->locked = samCanAcquireTarget(slot, viewX, viewY, g_playerViewAlt, t->mode);
+    t->best = g_acqRange;
+    t->aimY = g_acqAimY;
+    scan = 1;
+    do {
+        if ((mapEvents[scan].type == DECOY_FLARE && t->mode <= WCLASS_HEAT_REAR) ||
+            (mapEvents[scan].type == DECOY_CHAFF &&
+             (t->mode == WCLASS_RADAR_1 || t->mode == WCLASS_RADAR_2 ||
+              (t->mode == WCLASS_RADAR_3 &&
+               -(g_difficulty * 12 - 0x40) >
+                   abs(abs((int16)(t->aimY - g_ourHead) >> 8) - 0x40))))) {
+            acq = samCanAcquireTarget(slot, mapEvents[scan].mapX,
+                                      mapEvents[scan].mapY, g_playerViewAlt, t->mode);
+            if (acq != 0) {
+                t->aimY = acq;
+                t->locked = 0;
+            }
+        }
+        scan++;
+    } while (scan < 4);
+
+    if (t->best > 0x200) {
+        if (g_projectiles[slot].targetRef > 2 &&
+            !(g_mapTargets[g_projectiles[slot].targetRef].flags & TARGETF_TRACKING))
+            t->locked = 0;
+        if (g_projectiles[slot].targetRef <= 0 &&
+            !(g_simObjects[-g_projectiles[slot].targetRef].flags.b[0] & AIRCRAFTF_TRACKING))
+            t->locked = 0;
+    }
+    if (g_projectiles[slot].speed < (sams[t->spec].maxSpeed >> 6) && (frameTick & 1))
+        g_projectiles[slot].speed++;
+}
+
+/* Player air-to-air missile. */
+static void trackAircraft(int16 slot, struct MissileTrack *t) {
+    int16 scan, acq;
+
+    for (scan = 0; scan < g_mapPlaneCount; scan++) {
+        /* A2A: once the shot has a remembered launch target
+           (targetLock, a g_simObjects index) only that contact is
+           eligible, so the missile tracks the target that was
+           locked at fire time instead of re-acquiring the nearest
+           one each frame. targetLock == -1 (boresight shot) keeps
+           the original nearest-contact scan. */
+        if (g_projectiles[slot].targetLock != -1 &&
+            scan != g_projectiles[slot].targetLock)
+            continue;
+        if ((g_simObjects[scan].flags.b[0] & AIRCRAFTF_PRESENT) &&
+            g_simObjects[scan].speed != 0) {
+            acq = samCanAcquireTarget(slot, g_simObjects[scan].posX,
+                                      g_simObjects[scan].posY,
+                                      g_simObjects[scan].alt, t->mode);
+            if ((unsigned)g_acqRange < t->best && acq != 0) {
+                t->aimY = g_acqAimY;
+                t->best = g_acqRange;
+                t->bestIdx = scan;
+                t->alt0 = g_simObjects[scan].alt;
+                t->locked = 1;
+                if (t->best < 0x180) {
+                    g_simObjects[scan].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
+                    scheduleEventCheck(scan + VIEWOBJ_AIRCRAFT, 1);
+                }
+            }
+        }
+    }
+}
+
+/* Player air-to-ground weapon. */
+static void trackGroundTarget(int16 slot, struct MissileTrack *t) {
+    int16 scan, acq;
+
+    if (g_projectiles[slot].targetLock == -1) {
+        for (scan = 0; scan < g_mapTargetCount; scan++) {
+            if ((t->mode != WCLASS_ANTI_RADAR || g_mapTargets[scan].active != 0) &&
+                (((t->mode == WCLASS_ANTI_SHIP || t->mode == WCLASS_AIR_TO_GROUND) && (g_mapTargets[scan].flags & TARGETF_BOAT)) ||
+                 (t->mode != WCLASS_ANTI_SHIP && !(g_mapTargets[scan].flags & TARGETF_BOAT))) &&
+                (acq = samCanAcquireTarget(slot, g_mapTargets[scan].mapX,
+                                           g_mapTargets[scan].mapY, 0, t->mode),
+                 (unsigned)g_acqRange < t->best && acq != 0)) {
+                t->aimY = g_acqAimY;
+                t->best = g_acqRange;
+                t->bestIdx = scan;
+                t->alt0 = 0;
+                t->locked = 1;
+            }
+        }
+    } else {
+        scan = g_projectiles[slot].targetLock;
+        acq = samCanAcquireTarget(slot, g_mapTargets[scan].mapX,
+                                  g_mapTargets[scan].mapY, 0, t->mode);
+        if (acq != 0) {
+            t->aimY = g_acqAimY;
+            t->best = g_acqRange;
+            t->bestIdx = scan;
+            t->alt0 = 0;
+            t->locked = 1;
+            if (t->best < 0xc0)
+                scheduleEventCheck(scan + VIEWOBJ_TARGET, 1);
+        }
+    }
+}
+
+/* Cockpit warning lights and sound for an incoming missile. */
+static void warnMissileLock(int16 slot, const struct MissileTrack *t) {
+    if (t->locked != 0 && slot < 8 &&
+        abs16Compat((int16)(g_acqAimY - g_projectiles[slot].heading)) < 0x1000 && mapEvents[0].ttl == 0) {
+        if (t->mode <= 0 && (frameTick & 2))
+            switchIndicatorColor(1, 0xc);
+        if (t->mode != WCLASS_HEAT_REAR && !(frameTick & 2))
+            switchIndicatorColor(0, 0xe);
+        if ((frameTick & 3) == 0 && t->best < (uint16)(g_projectiles[slot].speed << 5)) {
+            makeSound(SOUND_MISSILE_CLOSE, 1);
+            scheduleEventCheck(slot, 2);
+        }
+    }
+}
+
+/* Turn towards the target, within the turn rate of the missile. */
+static void steerMissile(int16 slot, struct MissileTrack *t) {
+    int16 delta, bear;
+
+    /* Steer whenever a target is locked. aimY is the target *bearing*, and
+       0x0000 (due north) is a valid bearing — gating on aimY != 0 dropped
+       all guidance for a target lying due north, so a shot at a contact
+       spawned directly ahead (mission start puts you dead astern of the
+       locked target, bearing exactly 0) flew its launch attitude (pitched
+       down 0x1000) ballistically into the ground. locked is the real
+       have-a-target flag. */
+    if (t->locked != 0) {
+        delta = t->aimY - g_projectiles[slot].heading;
+        if (slot < 8)
+            delta = clampRange(delta, -(g_difficulty + 1) << 8,
+                               (g_difficulty + 1) << 8);
+        delta = clampRange(delta, -(sams[t->spec].turnRate * 0x80),
+                           sams[t->spec].turnRate * 0x80);
+        g_projectiles[slot].heading += (delta << 2) / g_frameRateScaling;
+        g_projectiles[slot].bank = delta << 1;
+        if (slot < 8 && t->best < 0x400) {
+            t->aimY = computeBearing((t->alt0 - g_projectiles[slot].alt) >> 4, abs((int16)t->best));
+        } else {
+            t->aimY = computeBearing(((t->alt0 - g_projectiles[slot].alt) >> 5) +
+                                         (abs((int16)t->best) > 0x140 ? abs((int16)t->best) >> 3 : 0),
+                                     abs((int16)t->best));
+        }
+        bear = t->aimY - g_projectiles[slot].pitch;
+        bear = clampRange(bear, -(sams[t->spec].turnRate << 0xb),
+                          sams[t->spec].turnRate << 9);
+        g_projectiles[slot].pitch += (bear << 2) / g_frameRateScaling;
+    } else {
+        if (g_projectiles[slot].pitch > 0 && t->mode != WCLASS_FREE_FALL_BOMB)
+            g_projectiles[slot].pitch -=
+                (signOf(g_projectiles[slot].pitch) << 0xc) / g_frameRateScaling;
+    }
+}
+
+/* Pitch bombs down as they fall. */
+static void dropBomb(int16 slot, const struct MissileTrack *t) {
+    if (t->mode == WCLASS_GUIDED_BOMB && g_projectiles[slot].pitch > -0x800)
+        g_projectiles[slot].pitch = -0x800;
+    if (t->mode == WCLASS_FREE_FALL_BOMB || g_projectiles[slot].alt == 1) {
+        if ((g_projectiles[slot].pitch -= 0x800 / g_frameRateScaling) <
+            g_projectiles[slot].targetRef)
+            g_projectiles[slot].pitch = g_projectiles[slot].targetRef;
+    }
+}
+
+static void moveMissile(int16 slot, const struct MissileTrack *t) {
+    int16 step;
+
+    /* Advance the position at fine (mapX<<5) scale, keeping the fraction
+     * the original truncated twice per step (step's <<3/scaling divide and
+     * sinMul's whole-map-unit result) — slow or oblique flight otherwise
+     * stair-steps a map unit at a time. mapX/mapY are derived (fine>>5). */
+    step = (int)(((long)cosMul(g_projectiles[slot].pitch, g_projectiles[slot].speed) << 8) / g_frameRateScaling);
+    if (t->mode == 30) {
+        step /= 2;
+        g_projectiles[slot].alt += sinMul(g_projectiles[slot].pitch,
+                                          (g_projectiles[slot].speed << 7) / g_frameRateScaling);
+    } else {
+        g_projectiles[slot].alt += sinMul(g_projectiles[slot].pitch,
+                                          (int16)(*(uint8 *)&g_projectiles[slot].speed << 8) / g_frameRateScaling);
+    }
+    g_projectiles[slot].fineX = (g_projectiles[slot].fineX +
+                                 (int32)(((int64)sine(g_projectiles[slot].heading) * step) >> 15)) & 0x1FFFFF;
+    g_projectiles[slot].fineY = (g_projectiles[slot].fineY -
+                                 (int32)(((int64)cosine(g_projectiles[slot].heading) * step) >> 15)) & 0x1FFFFF;
+    g_projectiles[slot].mapX = (uint16)(g_projectiles[slot].fineX >> 5);
+    g_projectiles[slot].mapY = (uint16)(g_projectiles[slot].fineY >> 5);
+    (g_projectiles + slot)->ttl--;
+}
+
+/* Hit the ground or an object. Bombs still destroy a target close enough to the impact. */
+static void missileGroundImpact(int16 slot, const struct MissileTrack *t) {
+    int16 wpX, wpY, wp;
+    uint16 dist;
+
+    g_hitMapX = g_projectiles[slot].mapX;
+    g_hitMapY = g_projectiles[slot].mapY;
+    g_hitAlt = g_projectiles[slot].alt;
+    /* -3 (DOS wrote 0xfffd into a 16-bit int; as a 32-bit int that
+     * is +65533 and the impact burst lingers for ~65k frames). */
+    g_hitEffectTimer = -3;
+    g_savedSamTtl = g_projectiles[slot].ttl;
+    (g_projectiles + slot)->ttl = 0;
+    msgSet(missiles[g_projectiles[slot].weaponIdx].longName);
+    if (t->mode == WCLASS_FREE_FALL_BOMB || t->mode == WCLASS_RETARDED_BOMB || t->mode == WCLASS_GUIDED_BOMB) {
+        scheduleTimedEvent(VIEW_COCKPIT, 1);
+        makeSound(SOUND_EXPLOSION, 2);
+        msgAdd(" misses ");
+        dist = rangeApprox(g_hitMapX - g_mapTargets[g_loftTargetIdx].mapX,
+                           g_hitMapY - g_mapTargets[g_loftTargetIdx].mapY);
+        if (dist < (uint16)(0x100 / (g_difficulty + 1))) {
+            destroyGroundTarget(g_loftTargetIdx);
+            msgAdd(" destroyed by ");
+            msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
+            g_hitEffectTimer = 8;
+            g_hitAlt = 0;
+        } else {
+            wp = findWaypointEntry(g_hitMapX, g_hitMapY);
+            if (wp == -1 || (g_mapTargets[wp].flags & TARGETF_DESTROYED))
+                goto msg_done;
+            wpX = (int16)(g_nearestTileObj->x >> 5);
+            wpY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
+            dist = rangeApprox(g_hitMapX - wpX, g_hitMapY - wpY);
+            if (dist >= (uint16)(0x180 / (g_difficulty + 2)))
+                goto msg_done;
+            destroyGroundTarget(wp);
+            msgAdd(" destroyed by ");
+            msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
+            g_hitEffectTimer = 8;
+            g_hitAlt = 0;
+        }
+    msg_done:
+        hudMessage(strBuf);
+    } else if (slot >= 8 && g_projectiles[slot].ttl > g_frameRateScaling * 2) {
+        msgAdd(" ground impact");
+        hudMessage(strBuf);
+    }
+}
+
+/* Distance at which the missile counts as a hit, from its speed and the target's size. */
+static long missileDetonationRadius(int16 slot, const struct MissileTrack *t) {
+    long baseDetR = (long)(g_projectiles[slot].speed << 4) / g_frameRateScaling;
+    long detR = baseDetR;
+    if (t->locked != 0 && slot >= 8) {
+        int tr = 0;
+        detR = (baseDetR * MISSILE_PROX_SCALE_Q8) >> 8;
+        if (t->mode == 7)
+            tr = aircraftModelRadius(g_simObjects[t->bestIdx].spec) >> 4;
+        else if (t->mode == 4 || t->mode == 5 || t->mode == 6 || t->mode == 28)
+            tr = groundModelRadius(g_mapTargets[t->bestIdx].nameIndex) >> 4;
+        if (detR < tr) detR = tr;
+    }
+    return detR;
+}
+
+static void missileHit(int16 slot, const struct MissileTrack *t) {
+    int16 ring;
+
+    g_hitMapX = g_projectiles[slot].mapX;
+    g_hitMapY = g_projectiles[slot].mapY;
+    g_hitAlt = g_projectiles[slot].alt;
+    g_hitEffectTimer = 8;
+    if (g_projectiles[slot].ttl != 0)
+        g_savedSamTtl = g_projectiles[slot].ttl;
+    g_projectiles[slot].ttl = 0;
+    if (slot < 8) {
+        if (mapEvents[0].ttl == 0) {
+            msgSet("Hit by ");
+            msgAdd(sams[t->spec].name);
+            hudMessage(strBuf);
+            bombTarget();
+            ring = (frameTick >> 1) & 7;
+            g_particles[ring].posX = g_hitMapX;
+            g_particles[ring].posY = g_hitMapY;
+            g_particles[ring].alt = g_hitAlt;
+            if (!(g_playerPlaneFlags & PLAYERF_TRAINING))
+                appendMapEvent(5, t->spec);
+        }
+    } else {
+        if (t->mode == WCLASS_AIR_TO_AIR) {
+            destroyAircraft(t->bestIdx);
+            ring = (frameTick >> 1) & 7;
+            g_particles[ring].posX = g_hitMapX =
+                g_simObjects[t->bestIdx].posX;
+            g_particles[ring].posY = g_hitMapY =
+                g_simObjects[t->bestIdx].posY;
+            g_particles[ring].alt = g_hitAlt =
+                g_simObjects[t->bestIdx].alt;
+        } else {
+            if (missileTargetCompat(g_projectiles[slot].weaponIdx, t->bestIdx) >
+                    randomRange(4) ||
+                (uint16)(g_frameRateScaling * 10) <= g_savedSamTtl) {
+                destroyGroundTarget(t->bestIdx);
+            } else {
+                msgSet("Ineffective");
+            }
+            g_projectiles[slot].ttl = 0;
+            g_threatActiveTimer = g_threatTimerInit;
+            g_threatRefX = g_hitMapX;
+            g_threatRefY = g_hitMapY;
+            g_threatRefZ = 3000;
+        }
+        msgAdd(" hit by ");
+        msgAdd(sams[t->spec].name);
+        hudMessage(strBuf);
+    }
+}
+
 void updateThreatTargeting(void) {
-    int16 slot, scan, mode, spec, locked, aimY, bestIdx, step, delta;
-    int16 viewX, viewY, alt0, bear, wpX, wpY, ring, acq, wp;
-    uint16 best, dist;
+    int16 slot;
+    int16 viewX, viewY;
+    struct MissileTrack t = {};
 
     switchIndicatorColor(0, 8);
     switchIndicatorColor(1, 8);
@@ -169,189 +494,33 @@ void updateThreatTargeting(void) {
 
     for (slot = 0; slot < 12; slot++) {
         if (g_projectiles[slot].ttl != 0) {
-            spec = g_projectiles[slot].specIdx;
-            locked = 0;
-            aimY = 0;
-            mode = sams[spec].weaponClass;
+            t.spec = g_projectiles[slot].specIdx;
+            t.locked = 0;
+            t.aimY = 0;
+            t.mode = sams[t.spec].weaponClass;
 
             if (slot < 8) {
-                plotMapObject(g_projectiles[slot].mapX, g_projectiles[slot].mapY, g_projectiles[slot].targetLock, 0);
-                alt0 = g_playerViewAlt;
-                locked = samCanAcquireTarget(slot, viewX, viewY, g_playerViewAlt, mode);
-                best = g_acqRange;
-                aimY = g_acqAimY;
-                scan = 1;
-                do {
-                    if ((mapEvents[scan].type == DECOY_FLARE && mode <= WCLASS_HEAT_REAR) ||
-                        (mapEvents[scan].type == DECOY_CHAFF &&
-                         (mode == WCLASS_RADAR_1 || mode == WCLASS_RADAR_2 ||
-                          (mode == WCLASS_RADAR_3 &&
-                           -(g_difficulty * 12 - 0x40) >
-                               abs(abs((int16)(aimY - g_ourHead) >> 8) - 0x40))))) {
-                        acq = samCanAcquireTarget(slot, mapEvents[scan].mapX,
-                                                  mapEvents[scan].mapY, g_playerViewAlt, mode);
-                        if (acq != 0) {
-                            aimY = acq;
-                            locked = 0;
-                        }
-                    }
-                    scan++;
-                } while (scan < 4);
-
-                if (best > 0x200) {
-                    if (g_projectiles[slot].targetRef > 2 &&
-                        !(g_mapTargets[g_projectiles[slot].targetRef].flags & TARGETF_TRACKING))
-                        locked = 0;
-                    if (g_projectiles[slot].targetRef <= 0 &&
-                        !(g_simObjects[-g_projectiles[slot].targetRef].flags.b[0] & AIRCRAFTF_TRACKING))
-                        locked = 0;
+                trackPlayer(slot, viewX, viewY, &t);
+            } else {
+                t.best = 0x7fff;
+                if (t.mode == WCLASS_AIR_TO_AIR) {
+                    trackAircraft(slot, &t);
                 }
-                if (g_projectiles[slot].speed < (sams[spec].maxSpeed >> 6) && (frameTick & 1))
+                if (g_projectiles[slot].speed < (sams[t.spec].maxSpeed >> 6) && (frameTick & 1)) {
                     g_projectiles[slot].speed++;
-            } else {
-                best = 0x7fff;
-                if (mode == WCLASS_AIR_TO_AIR) {
-                    for (scan = 0; scan < g_mapPlaneCount; scan++) {
-                        /* A2A: once the shot has a remembered launch target
-                           (targetLock, a g_simObjects index) only that contact is
-                           eligible, so the missile tracks the target that was
-                           locked at fire time instead of re-acquiring the nearest
-                           one each frame. targetLock == -1 (boresight shot) keeps
-                           the original nearest-contact scan. */
-                        if (g_projectiles[slot].targetLock != -1 &&
-                            scan != g_projectiles[slot].targetLock)
-                            continue;
-                        if ((g_simObjects[scan].flags.b[0] & AIRCRAFTF_PRESENT) &&
-                            g_simObjects[scan].speed != 0) {
-                            acq = samCanAcquireTarget(slot, g_simObjects[scan].posX,
-                                                      g_simObjects[scan].posY,
-                                                      g_simObjects[scan].alt, mode);
-                            if ((unsigned)g_acqRange < best && acq != 0) {
-                                aimY = g_acqAimY;
-                                best = g_acqRange;
-                                bestIdx = scan;
-                                alt0 = g_simObjects[scan].alt;
-                                locked = 1;
-                                if (best < 0x180) {
-                                    g_simObjects[scan].flags.b[0] |= AIRCRAFTF_NEAR_MISS;
-                                    scheduleEventCheck(scan + VIEWOBJ_AIRCRAFT, 1);
-                                }
-                            }
-                        }
-                    }
+                    t.aimY = g_projectiles[slot].heading;
                 }
-                if (g_projectiles[slot].speed < (sams[spec].maxSpeed >> 6) && (frameTick & 1)) {
-                    g_projectiles[slot].speed++;
-                    aimY = g_projectiles[slot].heading;
-                }
-                if (mode == WCLASS_ANTI_RADAR || mode == WCLASS_AIR_TO_GROUND || mode == WCLASS_ANTI_SHIP || mode == WCLASS_GUIDED_BOMB) {
-                    if (g_projectiles[slot].targetLock == -1) {
-                        for (scan = 0; scan < g_mapTargetCount; scan++) {
-                            if ((mode != WCLASS_ANTI_RADAR || g_mapTargets[scan].active != 0) &&
-                                (((mode == WCLASS_ANTI_SHIP || mode == WCLASS_AIR_TO_GROUND) && (g_mapTargets[scan].flags & TARGETF_BOAT)) ||
-                                 (mode != WCLASS_ANTI_SHIP && !(g_mapTargets[scan].flags & TARGETF_BOAT))) &&
-                                (acq = samCanAcquireTarget(slot, g_mapTargets[scan].mapX,
-                                                           g_mapTargets[scan].mapY, 0, mode),
-                                 (unsigned)g_acqRange < best && acq != 0)) {
-                                aimY = g_acqAimY;
-                                best = g_acqRange;
-                                bestIdx = scan;
-                                alt0 = 0;
-                                locked = 1;
-                            }
-                        }
-                    } else {
-                        scan = g_projectiles[slot].targetLock;
-                        acq = samCanAcquireTarget(slot, g_mapTargets[scan].mapX,
-                                                  g_mapTargets[scan].mapY, 0, mode);
-                        if (acq != 0) {
-                            aimY = g_acqAimY;
-                            best = g_acqRange;
-                            bestIdx = scan;
-                            alt0 = 0;
-                            locked = 1;
-                            if (best < 0xc0)
-                                scheduleEventCheck(scan + VIEWOBJ_TARGET, 1);
-                        }
-                    }
+                if (t.mode == WCLASS_ANTI_RADAR || t.mode == WCLASS_AIR_TO_GROUND || t.mode == WCLASS_ANTI_SHIP || t.mode == WCLASS_GUIDED_BOMB) {
+                    trackGroundTarget(slot, &t);
                 }
             }
 
-            if (locked != 0 && slot < 8 &&
-                abs16Compat((int16)(g_acqAimY - g_projectiles[slot].heading)) < 0x1000 && mapEvents[0].ttl == 0) {
-                if (mode <= 0 && (frameTick & 2))
-                    switchIndicatorColor(1, 0xc);
-                if (mode != WCLASS_HEAT_REAR && !(frameTick & 2))
-                    switchIndicatorColor(0, 0xe);
-                if ((frameTick & 3) == 0 && best < (uint16)(g_projectiles[slot].speed << 5)) {
-                    makeSound(SOUND_MISSILE_CLOSE, 1);
-                    scheduleEventCheck(slot, 2);
-                }
-            }
-
-            /* Steer whenever a target is locked. aimY is the target *bearing*, and
-               0x0000 (due north) is a valid bearing — gating on aimY != 0 dropped
-               all guidance for a target lying due north, so a shot at a contact
-               spawned directly ahead (mission start puts you dead astern of the
-               locked target, bearing exactly 0) flew its launch attitude (pitched
-               down 0x1000) ballistically into the ground. locked is the real
-               have-a-target flag. */
-            if (locked != 0) {
-                delta = aimY - g_projectiles[slot].heading;
-                if (slot < 8)
-                    delta = clampRange(delta, -(g_difficulty + 1) << 8,
-                                       (g_difficulty + 1) << 8);
-                delta = clampRange(delta, -(sams[spec].turnRate * 0x80),
-                                   sams[spec].turnRate * 0x80);
-                g_projectiles[slot].heading += (delta << 2) / g_frameRateScaling;
-                g_projectiles[slot].bank = delta << 1;
-                if (slot < 8 && best < 0x400) {
-                    aimY = computeBearing((alt0 - g_projectiles[slot].alt) >> 4, abs((int16)best));
-                } else {
-                    aimY = computeBearing(((alt0 - g_projectiles[slot].alt) >> 5) +
-                                              (abs((int16)best) > 0x140 ? abs((int16)best) >> 3 : 0),
-                                          abs((int16)best));
-                }
-                bear = aimY - g_projectiles[slot].pitch;
-                bear = clampRange(bear, -(sams[spec].turnRate << 0xb),
-                                  sams[spec].turnRate << 9);
-                g_projectiles[slot].pitch += (bear << 2) / g_frameRateScaling;
-            } else {
-                if (g_projectiles[slot].pitch > 0 && mode != WCLASS_FREE_FALL_BOMB)
-                    g_projectiles[slot].pitch -=
-                        (signOf(g_projectiles[slot].pitch) << 0xc) / g_frameRateScaling;
-            }
-
-            if (mode == WCLASS_GUIDED_BOMB && g_projectiles[slot].pitch > -0x800)
-                g_projectiles[slot].pitch = -0x800;
-            if (mode == WCLASS_FREE_FALL_BOMB || g_projectiles[slot].alt == 1) {
-                if ((g_projectiles[slot].pitch -= 0x800 / g_frameRateScaling) <
-                    g_projectiles[slot].targetRef)
-                    g_projectiles[slot].pitch = g_projectiles[slot].targetRef;
-            }
-
-            /* Advance the position at fine (mapX<<5) scale, keeping the fraction
-             * the original truncated twice per step (step's <<3/scaling divide and
-             * sinMul's whole-map-unit result) — slow or oblique flight otherwise
-             * stair-steps a map unit at a time. mapX/mapY are derived (fine>>5). */
-            step = (int)(((long)cosMul(g_projectiles[slot].pitch, g_projectiles[slot].speed) << 8) / g_frameRateScaling);
-            if (mode == 30) {
-                step /= 2;
-                g_projectiles[slot].alt += sinMul(g_projectiles[slot].pitch,
-                                                  (g_projectiles[slot].speed << 7) / g_frameRateScaling);
-            } else {
-                g_projectiles[slot].alt += sinMul(g_projectiles[slot].pitch,
-                                                  (int16)(*(uint8 *)&g_projectiles[slot].speed << 8) / g_frameRateScaling);
-            }
-            g_projectiles[slot].fineX = (g_projectiles[slot].fineX +
-                                         (int32)(((int64)sine(g_projectiles[slot].heading) * step) >> 15)) & 0x1FFFFF;
-            g_projectiles[slot].fineY = (g_projectiles[slot].fineY -
-                                         (int32)(((int64)cosine(g_projectiles[slot].heading) * step) >> 15)) & 0x1FFFFF;
-            g_projectiles[slot].mapX = (uint16)(g_projectiles[slot].fineX >> 5);
-            g_projectiles[slot].mapY = (uint16)(g_projectiles[slot].fineY >> 5);
-            (g_projectiles + slot)->ttl--;
+            warnMissileLock(slot, &t);
+            steerMissile(slot, &t);
+            dropBomb(slot, &t);
+            moveMissile(slot, &t);
             if (slot < 8) {
-                if (locked == 0)
+                if (t.locked == 0)
                     *(uint8 *)&g_projectiles[slot].alt &= 0xfe;
                 else
                     *(uint8 *)&g_projectiles[slot].alt |= 1;
@@ -361,112 +530,12 @@ void updateThreatTargeting(void) {
                 testWorldPosVisible(g_projectiles[slot].mapX, g_projectiles[slot].mapY, g_projectiles[slot].alt);
 
             if (g_projectiles[slot].alt < 0 || *(int8 *)&g_posVisibleFlag != 0) {
-                g_hitMapX = g_projectiles[slot].mapX;
-                g_hitMapY = g_projectiles[slot].mapY;
-                g_hitAlt = g_projectiles[slot].alt;
-                /* -3 (DOS wrote 0xfffd into a 16-bit int; as a 32-bit int that
-                 * is +65533 and the impact burst lingers for ~65k frames). */
-                g_hitEffectTimer = -3;
-                g_savedSamTtl = g_projectiles[slot].ttl;
-                (g_projectiles + slot)->ttl = 0;
-                msgSet(missiles[g_projectiles[slot].weaponIdx].longName);
-                if (mode == WCLASS_FREE_FALL_BOMB || mode == WCLASS_RETARDED_BOMB || mode == WCLASS_GUIDED_BOMB) {
-                    scheduleTimedEvent(VIEW_COCKPIT, 1);
-                    makeSound(SOUND_EXPLOSION, 2);
-                    msgAdd(" misses ");
-                    dist = rangeApprox(g_hitMapX - g_mapTargets[g_loftTargetIdx].mapX,
-                                       g_hitMapY - g_mapTargets[g_loftTargetIdx].mapY);
-                    if (dist < (uint16)(0x100 / (g_difficulty + 1))) {
-                        destroyGroundTarget(g_loftTargetIdx);
-                        msgAdd(" destroyed by ");
-                        msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
-                        g_hitEffectTimer = 8;
-                        g_hitAlt = 0;
-                    } else {
-                        wp = findWaypointEntry(g_hitMapX, g_hitMapY);
-                        if (wp == -1 || (g_mapTargets[wp].flags & TARGETF_DESTROYED))
-                            goto msg_done;
-                        wpX = (int16)(g_nearestTileObj->x >> 5);
-                        wpY = -((int16)(g_nearestTileObj->y >> 5) - 0x8000);
-                        dist = rangeApprox(g_hitMapX - wpX, g_hitMapY - wpY);
-                        if (dist >= (uint16)(0x180 / (g_difficulty + 2)))
-                            goto msg_done;
-                        destroyGroundTarget(wp);
-                        msgAdd(" destroyed by ");
-                        msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
-                        g_hitEffectTimer = 8;
-                        g_hitAlt = 0;
-                    }
-                msg_done:
-                    hudMessage(strBuf);
-                } else if (slot >= 8 && g_projectiles[slot].ttl > g_frameRateScaling * 2) {
-                    msgAdd(" ground impact");
-                    hudMessage(strBuf);
-                }
+                missileGroundImpact(slot, &t);
             }
 
-            long baseDetR = (long)(g_projectiles[slot].speed << 4) / g_frameRateScaling;
-            long detR = baseDetR;
-            if (locked != 0 && slot >= 8) {
-                int tr = 0;
-                detR = (baseDetR * MISSILE_PROX_SCALE_Q8) >> 8;
-                if (mode == 7)
-                    tr = aircraftModelRadius(g_simObjects[bestIdx].spec) >> 4;
-                else if (mode == 4 || mode == 5 || mode == 6 || mode == 28)
-                    tr = groundModelRadius(g_mapTargets[bestIdx].nameIndex) >> 4;
-                if (detR < tr) detR = tr;
-            }
-
-            if ((uint16)((abs(alt0 - g_projectiles[slot].alt) >> 5) + best) < (uint16)detR &&
-                locked != 0) {
-                g_hitMapX = g_projectiles[slot].mapX;
-                g_hitMapY = g_projectiles[slot].mapY;
-                g_hitAlt = g_projectiles[slot].alt;
-                g_hitEffectTimer = 8;
-                if (g_projectiles[slot].ttl != 0)
-                    g_savedSamTtl = g_projectiles[slot].ttl;
-                g_projectiles[slot].ttl = 0;
-                if (slot < 8) {
-                    if (mapEvents[0].ttl == 0) {
-                        msgSet("Hit by ");
-                        msgAdd(sams[spec].name);
-                        hudMessage(strBuf);
-                        bombTarget();
-                        ring = (frameTick >> 1) & 7;
-                        g_particles[ring].posX = g_hitMapX;
-                        g_particles[ring].posY = g_hitMapY;
-                        g_particles[ring].alt = g_hitAlt;
-                        if (!(g_playerPlaneFlags & PLAYERF_TRAINING))
-                            appendMapEvent(5, spec);
-                    }
-                } else {
-                    if (mode == WCLASS_AIR_TO_AIR) {
-                        destroyAircraft(bestIdx);
-                        ring = (frameTick >> 1) & 7;
-                        g_particles[ring].posX = g_hitMapX =
-                            g_simObjects[bestIdx].posX;
-                        g_particles[ring].posY = g_hitMapY =
-                            g_simObjects[bestIdx].posY;
-                        g_particles[ring].alt = g_hitAlt =
-                            g_simObjects[bestIdx].alt;
-                    } else {
-                        if (missileTargetCompat(g_projectiles[slot].weaponIdx, bestIdx) >
-                                randomRange(4) ||
-                            (uint16)(g_frameRateScaling * 10) <= g_savedSamTtl) {
-                            destroyGroundTarget(bestIdx);
-                        } else {
-                            msgSet("Ineffective");
-                        }
-                        g_projectiles[slot].ttl = 0;
-                        g_threatActiveTimer = g_threatTimerInit;
-                        g_threatRefX = g_hitMapX;
-                        g_threatRefY = g_hitMapY;
-                        g_threatRefZ = 3000;
-                    }
-                    msgAdd(" hit by ");
-                    msgAdd(sams[spec].name);
-                    hudMessage(strBuf);
-                }
+            if ((uint16)((abs(t.alt0 - g_projectiles[slot].alt) >> 5) + t.best) < (uint16)missileDetonationRadius(slot, &t) &&
+                t.locked != 0) {
+                missileHit(slot, &t);
             }
 
             if (slot < 8 && g_projectiles[slot].ttl != 0) {

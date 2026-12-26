@@ -18,6 +18,21 @@
 
 #include <dos.h>
 
+/* Private helpers for this translation unit. */
+void advanceCampaign(int16 missionFlown);
+
+/* A flown mission moves the pilot on to the next theater. After the last one the
+ * tour starts over at a higher difficulty. */
+void advanceCampaign(int16 missionFlown) {
+    if (missionFlown != 0 && commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
+        ++(gameData->theater) == NUM_THEATERS) {
+        gameData->theater = THEATER_LIBYA;
+        if (gameData->difficulty < MAX_DIFFICULTY) {
+            gameData->difficulty++;
+        }
+    }
+}
+
 int start_main(void) {
     uint8 introStage;
     uint16 difficulty;
@@ -99,13 +114,7 @@ int start_main(void) {
 #else
     difficulty = gameData->difficulty;
     theater = gameData->theater;
-    if (missionFlown != 0 && commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
-        ++(gameData->theater) == NUM_THEATERS) {
-        gameData->theater = THEATER_LIBYA;
-        if (gameData->difficulty < MAX_DIFFICULTY) {
-            gameData->difficulty++;
-        }
-    }
+    advanceCampaign(missionFlown);
 
     clearKeybuf();
     if (commData->setupUseJoy == 1) {

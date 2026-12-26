@@ -223,54 +223,37 @@ void FAR setupInstrumentLayoutFar(void) {
     }
 }
 
-/* ===== drawInstrumentGauges ===== */
-static void drawInstrumentGauges(void) {
-    int16 disp;
-    int16 di, si;
+static void drawSpeedTape(void) {
+    int16 di;
     int8 dl;
-    int16 cl, ch;
-    int16 bxY; /* ladder Y coordinate accumulator (asm BX) */
-
-    /* the gauge frame / pitch ladder use the page-relative blit origin; the
-     * tapes and compass draw at absolute coords. Reset the origin so the frame
-     * lands where the original (which assumed offset 0) put it. */
-    gfx_setBlitOffset(0);
-
-    disp = 0; /* single back buffer */
-    g_tapeText0[0] = g_tapeText1[0] = g_tapeText2[0] = g_tapeText3[0] = disp;
-    g_tapeSprite0[3] = g_tapeSprite1[3] = g_tapeSprite2[3] = g_tapeSprite3[3] = disp;
-
-    /* ---- speed tape ---- */
-    {
-        uint16 knots = g_knots;
-        uint8 al;
-        dl = (int8)((knots / 50) - 1);
-        knots = (uint16)((knots % 50) << g_tapeScaleShift);
-        al = (uint8)((knots / 5) + g_tapeOriginX);
-        LOB(g_tapeText0[5]) = al; /* g_tapeText0Y */
-        g_tapeRenderMode = (uint8)dl;
-        al = (uint8)(al - g_tapeCursorBackShift);
-        LOB(g_tapeRenderX) = al;
-        di = ((uint8)dl) * 2;
-        g_tapePageCounter = 4;
-        for (;;) {
-            LOB(g_tapeText0[5]) = (uint8)(LOB(g_tapeText0[5]) - (uint8)g_tapeTickPitch);
-            g_tapeText0[4] = g_speedTapeTickStep;
-            if (di >= 40) {
-                di = 0;
-                g_tapeRenderX -= g_tapeTickPitch;
-                /* from 900 to 949 knots this is the last label; the original runs on */
-                if (--g_tapePageCounter == 0) break;
-                continue;
-            }
-            W16W(g_speedLabelBuf, W16(g_tapeDigitStrip + di + 8));
-            W16W(g_speedLabelBuf + 2, W16(g_tapeDigitStrip + di + 0x58));
-            drawTapeStr(g_tapeText0, g_speedLabelBuf, 0x01);
-            di += 2;
+    uint16 knots = g_knots;
+    uint8 al;
+    dl = (int8)((knots / 50) - 1);
+    knots = (uint16)((knots % 50) << g_tapeScaleShift);
+    al = (uint8)((knots / 5) + g_tapeOriginX);
+    LOB(g_tapeText0[5]) = al; /* g_tapeText0Y */
+    g_tapeRenderMode = (uint8)dl;
+    al = (uint8)(al - g_tapeCursorBackShift);
+    LOB(g_tapeRenderX) = al;
+    di = ((uint8)dl) * 2;
+    g_tapePageCounter = 4;
+    for (;;) {
+        LOB(g_tapeText0[5]) = (uint8)(LOB(g_tapeText0[5]) - (uint8)g_tapeTickPitch);
+        g_tapeText0[4] = g_speedTapeTickStep;
+        if (di >= 40) {
+            di = 0;
+            g_tapeRenderX -= g_tapeTickPitch;
+            /* from 900 to 949 knots this is the last label; the original runs on */
             if (--g_tapePageCounter == 0) break;
+            continue;
         }
-        hudComplex(g_tapeRenderX, g_tapeRenderMode, g_halfScaleRender, 0);
+        W16W(g_speedLabelBuf, W16(g_tapeDigitStrip + di + 8));
+        W16W(g_speedLabelBuf + 2, W16(g_tapeDigitStrip + di + 0x58));
+        drawTapeStr(g_tapeText0, g_speedLabelBuf, 0x01);
+        di += 2;
+        if (--g_tapePageCounter == 0) break;
     }
+    hudComplex(g_tapeRenderX, g_tapeRenderMode, g_halfScaleRender, 0);
 
     /* speed-indicator tick marks (colour 0x0f) */
     setFill(0x0f);
@@ -283,119 +266,121 @@ static void drawInstrumentGauges(void) {
         drawLine(243, 56, 246, 56);
         drawLine(159, 20, 159, 22);
     }
+}
 
-    /* ---- altitude tape ---- */
-    {
-        uint16 alt = g_altitude;
-        int16 thousands = (int16)(alt / 1000) - 1;
-        uint16 rem = (uint16)(alt % 1000);
-        uint16 hundredsPix;
-        g_altRemainder = rem;
-        hundredsPix = (uint16)((rem << g_tapeScaleShift) / 100);
-        di = thousands * 2;
-        g_tapePageCounter = 4;
-        if (di < 0) {
-            /* altitude < 1000 ft: build the hundreds tape */
-            uint8 al;
-            dl = (int8)((g_altRemainder / 100) - 1);
-            rem = (uint16)((g_altRemainder % 100) << g_tapeScaleShift);
-            al = (uint8)((rem / 10) + g_tapeOriginX);
-            LOB(g_tapeText0[5]) = al;
-            g_tapeRenderMode = (uint8)dl;
-            al = (uint8)(al - g_tapeCursorBackShift);
-            LOB(g_tapeRenderX) = al;
-            di = ((uint8)dl) * 2;
-            for (;;) {
-                LOB(g_tapeText0[5]) = (uint8)(LOB(g_tapeText0[5]) - (uint8)g_tapeTickPitch);
-                g_tapeText0[4] = g_altTapeTickStep;
-                if (di >= 40) {
-                    di = 0;
-                    g_tapePageCounter--;
-                    g_tapeRenderX -= g_tapeTickPitch;
-                    continue;
-                }
-                g_tapeDigitStrip[0] = g_tapeDigitStrip[di + 0xa9];
-                drawTapeStr(g_tapeText0, g_tapeDigitStrip, 0x01);
-                di += 2;
-                if (--g_tapePageCounter == 0) goto alt_done;
-                if (di >= 20) {
-                    di = 2;
-                    break;
-                } /* jump into the thousands loop */
-            }
-        } else {
-            /* altitude >= 1000 ft */
-            g_tapeText0[5] = hundredsPix + g_tapeOriginX;
-            g_tapeRenderMode = 2;
-            LOB(g_tapeRenderX) = (uint8)((hundredsPix + g_tapeOriginX) - g_tapeCursorBackShift);
-        }
-        /* thousands tape (shared tail, also entered from the hundreds loop) */
+static void drawAltitudeTape(void) {
+    int16 di;
+    int8 dl;
+    uint16 alt = g_altitude;
+    int16 thousands = (int16)(alt / 1000) - 1;
+    uint16 rem = (uint16)(alt % 1000);
+    uint16 hundredsPix;
+    g_altRemainder = rem;
+    hundredsPix = (uint16)((rem << g_tapeScaleShift) / 100);
+    di = thousands * 2;
+    g_tapePageCounter = 4;
+    if (di < 0) {
+        /* altitude < 1000 ft: build the hundreds tape */
+        uint8 al;
+        dl = (int8)((g_altRemainder / 100) - 1);
+        rem = (uint16)((g_altRemainder % 100) << g_tapeScaleShift);
+        al = (uint8)((rem / 10) + g_tapeOriginX);
+        LOB(g_tapeText0[5]) = al;
+        g_tapeRenderMode = (uint8)dl;
+        al = (uint8)(al - g_tapeCursorBackShift);
+        LOB(g_tapeRenderX) = al;
+        di = ((uint8)dl) * 2;
         for (;;) {
             LOB(g_tapeText0[5]) = (uint8)(LOB(g_tapeText0[5]) - (uint8)g_tapeTickPitch);
             g_tapeText0[4] = g_altTapeTickStep;
-            if (di == 0) {
-                drawTapeStr(g_tapeText0, g_tapeDigitStrip + 4, 0x01);
-            } else {
-                W16W(g_altLabelBuf, W16(g_tapeDigitStrip + di + 0xa8));
-                drawTapeStr(g_tapeText0, g_altLabelBuf, 0x01);
+            if (di >= 40) {
+                di = 0;
+                g_tapePageCounter--;
+                g_tapeRenderX -= g_tapeTickPitch;
+                continue;
             }
+            g_tapeDigitStrip[0] = g_tapeDigitStrip[di + 0xa9];
+            drawTapeStr(g_tapeText0, g_tapeDigitStrip, 0x01);
             di += 2;
-            if (--g_tapePageCounter == 0) break;
+            if (--g_tapePageCounter == 0) goto alt_done;
+            if (di >= 20) {
+                di = 2;
+                break;
+            } /* jump into the thousands loop */
         }
-    alt_done:
-        hudComplex(g_tapeRenderX, g_tapeRenderMode, g_halfScaleRender, 2);
+    } else {
+        /* altitude >= 1000 ft */
+        g_tapeText0[5] = hundredsPix + g_tapeOriginX;
+        g_tapeRenderMode = 2;
+        LOB(g_tapeRenderX) = (uint8)((hundredsPix + g_tapeOriginX) - g_tapeCursorBackShift);
     }
+    /* thousands tape (shared tail, also entered from the hundreds loop) */
+    for (;;) {
+        LOB(g_tapeText0[5]) = (uint8)(LOB(g_tapeText0[5]) - (uint8)g_tapeTickPitch);
+        g_tapeText0[4] = g_altTapeTickStep;
+        if (di == 0) {
+            drawTapeStr(g_tapeText0, g_tapeDigitStrip + 4, 0x01);
+        } else {
+            W16W(g_altLabelBuf, W16(g_tapeDigitStrip + di + 0xa8));
+            drawTapeStr(g_tapeText0, g_altLabelBuf, 0x01);
+        }
+        di += 2;
+        if (--g_tapePageCounter == 0) break;
+    }
+alt_done:
+    hudComplex(g_tapeRenderX, g_tapeRenderMode, g_halfScaleRender, 2);
+}
 
-    /* ---- compass strip ---- */
-    {
-        uint16 head = (uint16)(g_ourHead - 0x2000);
-        uint8 head_hi = (uint8)((head >> 8) & 0xff);
-        uint16 s = (uint16)((head & 0x1f80) << 1);
-        uint16 prod = (uint16)((s >> 8) & 0xff) * (uint16)(uint8)g_headingPixPerDeg;
-        uint16 p6 = (uint16)(prod >> 6);
-        int16 idx;
-        g_compassMarkerPhase = (uint8)(p6 & 0xff);
-        g_compassDrawX = (uint8)((uint8)g_headingBase - (uint8)((p6 >> 8) & 0xff));
-        g_tapeText1[4] = g_compassDrawX;
-        g_compassScrollIdx = (head_hi >> 2) & 0x38;
+static void drawCompassStrip(void) {
+    int16 di;
+    uint16 head = (uint16)(g_ourHead - 0x2000);
+    uint8 head_hi = (uint8)((head >> 8) & 0xff);
+    uint16 s = (uint16)((head & 0x1f80) << 1);
+    uint16 prod = (uint16)((s >> 8) & 0xff) * (uint16)(uint8)g_headingPixPerDeg;
+    uint16 p6 = (uint16)(prod >> 6);
+    int16 idx;
+    g_compassMarkerPhase = (uint8)(p6 & 0xff);
+    g_compassDrawX = (uint8)((uint8)g_headingBase - (uint8)((p6 >> 8) & 0xff));
+    g_tapeText1[4] = g_compassDrawX;
+    g_compassScrollIdx = (head_hi >> 2) & 0x38;
 
-        drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x02);
+    drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x02);
 
+    g_compassScrollIdx = (g_compassScrollIdx + 8) & 0x3f;
+    g_compassDrawX += g_headingPixPerDeg;
+    g_tapeText1[4] = g_compassDrawX;
+    drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x04);
+
+    g_compassScrollIdx = (g_compassScrollIdx + 8) & 0x3f;
+    g_compassDrawX += g_headingPixPerDeg;
+    g_tapeText1[4] = g_compassDrawX;
+    drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x04);
+
+    if ((uint16)g_compassDrawX < (uint16)g_compassWrapLimit) {
+        uint8 *bx;
         g_compassScrollIdx = (g_compassScrollIdx + 8) & 0x3f;
+        bx = g_compassTapeBuf + 132 + g_compassScrollIdx;
+        W16W(bx + 4, W16(bx));
+        W16W(bx + 6, W16(bx + 2));
+        bx += 4;
         g_compassDrawX += g_headingPixPerDeg;
         g_tapeText1[4] = g_compassDrawX;
-        drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x04);
+        drawTapeStr(g_tapeText1, bx, 0x03);
 
-        g_compassScrollIdx = (g_compassScrollIdx + 8) & 0x3f;
-        g_compassDrawX += g_headingPixPerDeg;
-        g_tapeText1[4] = g_compassDrawX;
-        drawTapeStr(g_tapeText1, g_compassTapeBuf + 132 + g_compassScrollIdx, 0x04);
-
-        if ((uint16)g_compassDrawX < (uint16)g_compassWrapLimit) {
-            uint8 *bx;
-            g_compassScrollIdx = (g_compassScrollIdx + 8) & 0x3f;
-            bx = g_compassTapeBuf + 132 + g_compassScrollIdx;
-            W16W(bx + 4, W16(bx));
-            W16W(bx + 6, W16(bx + 2));
-            bx += 4;
-            g_compassDrawX += g_headingPixPerDeg;
-            g_tapeText1[4] = g_compassDrawX;
-            drawTapeStr(g_tapeText1, bx, 0x03);
-
-            /* directional marker sprite (selected by heading modulo) */
-            idx = g_compassMarkerPhase % (uint8)g_headingModulus;
-            if (g_ourHead & 0x2000) idx += g_headingWrapOffset;
-            if (idx >= g_headingModulus) idx -= g_headingModulus;
-            di = idx * 2;
-            if (g_halfScaleRender == 1)
-                g_tapeSprite0[2] = W16(g_compassTapeBuf + 0xd8 + di);
-            else
-                g_tapeSprite0[2] = W16(g_compassTapeBuf + 0xc4 + di);
-            gfx_blitSprite((struct SpriteParams *)g_tapeSprite0);
-        }
+        /* directional marker sprite (selected by heading modulo) */
+        idx = g_compassMarkerPhase % (uint8)g_headingModulus;
+        if (g_ourHead & 0x2000) idx += g_headingWrapOffset;
+        if (idx >= g_headingModulus) idx -= g_headingModulus;
+        di = idx * 2;
+        if (g_halfScaleRender == 1)
+            g_tapeSprite0[2] = W16(g_compassTapeBuf + 0xd8 + di);
+        else
+            g_tapeSprite0[2] = W16(g_compassTapeBuf + 0xc4 + di);
+        gfx_blitSprite((struct SpriteParams *)g_tapeSprite0);
     }
+}
 
-    /* ---- gauge frame ---- */
+static void drawGaugeFrame(void) {
     if (g_halfScaleRender == 0) {
         drawLine(46, 96, 46, 15);
         drawLine(274, 96, 274, 15);
@@ -415,6 +400,333 @@ static void drawInstrumentGauges(void) {
         drawLine(196, 57, 124, 57);
         drawLine(124, 57, 103, 63);
     }
+}
+
+/* Fill g_compassTapeBuf with the unrotated line vertices of the five visible pitch
+ * rungs, the first at row bxY. Returns the byte offset of the last vertex. */
+static int16 buildPitchRungs(int16 bxY) {
+    int16 di, si;
+    int8 dl;
+    int16 cl, ch;
+
+    dl = (int8)(g_tapeCursorX & 0xff);
+    cl = 5;
+    di = 0;
+    si = 0;
+    ch = 0;
+
+    for (;;) {
+        int16 d = dl;
+        if (d == 9) { /* single short rung */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            g_compassTapeBuf[0x1cc + si] = 1;
+            g_compassTapeBuf[0x1cd + si] = 0;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 2;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 1;
+        } else if (d > 9) { /* 3-segment rung, shifted -5 */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            W16W(g_compassTapeBuf + 0x160 + di, bxY);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY - 5);
+            W16W(g_compassTapeBuf + 0x162 + di, bxY - 5);
+            g_compassTapeBuf[0x1cc + si] = 3;
+            g_compassTapeBuf[0x1cd + si] = 0;
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 4;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 3;
+        } else if (d == -9 || d == 0) { /* full 4-vertex rung */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX1);
+            W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX2);
+            W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            W16W(g_compassTapeBuf + 0x160 + di, bxY);
+            W16W(g_compassTapeBuf + 0x162 + di, bxY);
+            g_compassTapeBuf[0x1cc + si] = 1;
+            g_compassTapeBuf[0x1cd + si] = 1;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 6;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 2;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 2;
+        } else if (d < -9) { /* 4-segment rung, shifted +5 */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX1);
+            W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX2);
+            W16W(g_compassTapeBuf + 0xf4 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0xf6 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            W16W(g_compassTapeBuf + 0x160 + di, bxY);
+            W16W(g_compassTapeBuf + 0x162 + di, bxY);
+            W16W(g_compassTapeBuf + 0x164 + di, bxY);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY + 5);
+            W16W(g_compassTapeBuf + 0x166 + di, bxY + 5);
+            g_compassTapeBuf[0x1cc + si] = 2;
+            g_compassTapeBuf[0x1cd + si] = 2;
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 6;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 4;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 4;
+        } else if (d > 0) { /* 1..8: 3-segment rung, +5 */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            W16W(g_compassTapeBuf + 0x160 + di, bxY);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY + 5);
+            W16W(g_compassTapeBuf + 0x162 + di, bxY + 5);
+            g_compassTapeBuf[0x1cc + si] = 3;
+            g_compassTapeBuf[0x1cd + si] = 0;
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 4;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 3;
+        } else { /* -8..-1: 4-segment rung, -5 */
+            W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
+            W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX1);
+            W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX2);
+            W16W(g_compassTapeBuf + 0xf4 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0xf6 + di, g_pitchVtxX3);
+            W16W(g_compassTapeBuf + 0x15e + di, bxY);
+            W16W(g_compassTapeBuf + 0x160 + di, bxY);
+            W16W(g_compassTapeBuf + 0x162 + di, bxY);
+            W16W(g_compassTapeBuf + 0x164 + di, bxY);
+            W16W(g_compassTapeBuf + 0x15c + di, bxY - 5);
+            W16W(g_compassTapeBuf + 0x166 + di, bxY - 5);
+            g_compassTapeBuf[0x1cc + si] = 2;
+            g_compassTapeBuf[0x1cd + si] = 2;
+            di += 2;
+            W16W(g_compassTapeBuf + 0x1e8 + si, di);
+            di += 6;
+            W16W(g_compassTapeBuf + 0x1e9 + si, di);
+            di += 4;
+            si += 2;
+            bxY -= g_pitchRungVStep;
+            ch += 4;
+        }
+        dl = (int8)(dl + 1);
+        if (--cl == 0) break;
+    }
+    g_tapeChar = (uint8)ch;
+    di -= 2;
+    return di;
+}
+
+static void drawPitchRungs(int vectorLadder) {
+    int16 di, si;
+
+    di = 0;
+    si = 0;
+    g_tapeColumn = 0;
+    for (;;) {
+        if (vectorLadder) {
+            /* sub-pixel native-res rung (di>>1 = current vertex index) */
+            submitPitchRungF(g_ladderFx[di >> 1], g_ladderFy[di >> 1],
+                             g_ladderFx[(di >> 1) + 1], g_ladderFy[(di >> 1) + 1]);
+        } else {
+            g_lineX1 = W16(g_compassTapeBuf + 0xec + di) + g_pitchDrawX;
+            g_lineY1 = W16(g_compassTapeBuf + 0x15c + di) + g_pitchDrawY;
+            g_lineX2 = W16(g_compassTapeBuf + 0xee + di) + g_pitchDrawX;
+            g_lineY2 = W16(g_compassTapeBuf + 0x15e + di) + g_pitchDrawY;
+            drawClipLineGlobal();
+        }
+        di += 2;
+        g_tapeColumn++;
+        if (--g_compassTapeBuf[0x1cc + si] != 0) continue;
+        di += 2;
+        si++;
+        if (g_compassTapeBuf[0x1cc + si] == 0) si++;
+        if ((int16)g_tapeColumn < (int8)g_tapeChar) continue;
+        break;
+    }
+}
+
+/* rung labels (rolled into position via the timerTickByte curves) */
+static void drawPitchLabels(int vectorLadder) {
+    int16 di, si;
+
+    si = 0;
+    g_tapeCursorX += 11;
+    {
+        int16 rollIdx = (((uint16)g_ourRoll >> 8) >> 2) & 0xff;
+        di = rollIdx * 2;
+        g_tapeRollOfsA0 = W16(g_timerTickByte + 0x1a + di);
+        g_tapeRollOfsA1 = W16(g_timerTickByte + 0x9a + di);
+        g_tapeRollOfsA2 = W16(g_timerTickByte + 0x11a + di);
+        g_tapeRollOfsA3 = W16(g_timerTickByte + 0x19a + di);
+        /* +0x80 wraps in the original's 8-bit register before the >>2,
+         * keeping rollIdx in 0..63 (one curve); mask the byte sum, not
+         * the shifted result, or di overruns g_timerTickByte. */
+        rollIdx = ((((uint16)g_ourRoll >> 8) + 0x80) & 0xff) >> 2;
+        di = rollIdx * 2;
+        g_tapeRollOfsB0 = W16(g_timerTickByte + 0x1a + di);
+        g_tapeRollOfsB1 = W16(g_timerTickByte + 0x9a + di);
+        g_tapeRollOfsB2 = W16(g_timerTickByte + 0x11a + di);
+        g_tapeRollOfsB3 = W16(g_timerTickByte + 0x19a + di);
+    }
+    {
+        /* Rotated sub-grid label geometry (GL native-res path): the roll
+         * basis so labels rotate with the rungs, and the glyph clip window
+         * (g_tapeText2's two X / two Y bounds, normalised half-open). */
+        float exX = 1.0f, exY = 0.0f, eyX = 0.0f, eyY = 1.0f;
+        int lcx0, lcy0, lcx1, lcy1;
+        int16 seg = 5;
+        if (vectorLadder) hudLabelBasis(&exX, &exY, &eyX, &eyY);
+        lcx0 = (g_tapeText2[9] < g_tapeText2[10]) ? g_tapeText2[9] : g_tapeText2[10];
+        lcx1 = ((g_tapeText2[9] > g_tapeText2[10]) ? g_tapeText2[9] : g_tapeText2[10]) + 1;
+        lcy0 = (g_tapeText2[7] < g_tapeText2[8]) ? g_tapeText2[7] : g_tapeText2[8];
+        lcy1 = ((g_tapeText2[7] > g_tapeText2[8]) ? g_tapeText2[7] : g_tapeText2[8]) + 1;
+        for (;;) {
+            int16 idx4, vi, ax;
+            /* first (B) label */
+            idx4 = g_tapeCursorX * 4;
+            if (idx4 >= 0 && idx4 + 3 < (int16)sizeof(g_pitchLabelTable)) {
+                W16W(g_tapeDrawStr, W16(g_pitchLabelTable + idx4));
+                W16W(g_tapeDrawStr + 2, W16(g_pitchLabelTable + idx4 + 2));
+            } else {
+                g_tapeDrawStr[0] = 0;
+            }
+            vi = W16(g_compassTapeBuf + 0x1e8 + si) & 0xff;
+            if (vectorLadder) {
+                /* left rung end: rotated label, right-aligned before it */
+                drawPitchLabelRot(g_tapeDrawStr, g_ladderFx[vi >> 1], g_ladderFy[vi >> 1],
+                                  exX, exY, eyX, eyY, -1, lcx0, lcy0, lcx1, lcy1);
+            } else {
+                ax = W16(g_compassTapeBuf + 0xec + vi);
+                ax += (idx4 >= 0x2c) ? g_tapeRollOfsB0 : g_tapeRollOfsB2;
+                g_tapeText2[4] = ax + g_pitchLabelX;
+                ax = W16(g_compassTapeBuf + 0x15c + vi);
+                ax += (vi >= 0x2c) ? g_tapeRollOfsB1 : g_tapeRollOfsB3;
+                g_tapeText2[5] = ax + g_pitchLabelY;
+                drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
+            }
+            si++;
+            /* second (A) label */
+            idx4 = g_tapeCursorX * 4;
+            if (idx4 >= 0 && idx4 + 3 < (int16)sizeof(g_pitchLabelTable)) {
+                W16W(g_tapeDrawStr, W16(g_pitchLabelTable + idx4));
+                W16W(g_tapeDrawStr + 2, W16(g_pitchLabelTable + idx4 + 2));
+            } else {
+                g_tapeDrawStr[0] = 0;
+            }
+            vi = W16(g_compassTapeBuf + 0x1e8 + si) & 0xff;
+            if (vectorLadder) {
+                /* right rung end: rotated label, a gap past it */
+                drawPitchLabelRot(g_tapeDrawStr, g_ladderFx[vi >> 1], g_ladderFy[vi >> 1],
+                                  exX, exY, eyX, eyY, 1, lcx0, lcy0, lcx1, lcy1);
+            } else {
+                ax = W16(g_compassTapeBuf + 0xec + vi);
+                ax += (idx4 >= 0x2c) ? g_tapeRollOfsA0 : g_tapeRollOfsA2;
+                g_tapeText2[4] = ax + g_pitchLabelX;
+                ax = W16(g_compassTapeBuf + 0x15c + vi);
+                ax += (vi >= 0x2c) ? g_tapeRollOfsA1 : g_tapeRollOfsA3;
+                g_tapeText2[5] = ax + g_pitchLabelY;
+                drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
+            }
+            si++;
+            g_tapeCursorX++;
+            if (--seg == 0) break;
+        }
+    }
+}
+
+static void drawPitchLadder(void) {
+    int16 di, ch;
+    int16 pitch = g_ourPitch;
+    uint16 apFull = (uint16)(pitch < 0 ? -pitch : pitch); /* full-precision |pitch| */
+    uint16 ap = apFull >> 6;
+    uint16 tScale = (uint16)hudPitchScale(ap);
+    uint16 t;
+    int16 subY;
+    int vectorLadder = r2d_vectorActive();
+    /* Sub-pixel vertical-scroll offset the DOS integer path drops to the >>6 /
+     * >>8 / /40 truncations, folded into the native-res rungs so the steep
+     * climb/dive ladder glides instead of snapping in ~2px steps (same
+     * sub-pixel-vector fix as the target box / scope lines). tScale untruncated
+     * is |pitch|*360/16384; the scroll slope within a rung is rungVStep/40. */
+    float dyFrac = ((float)((uint32)apFull * 360u) / 16384.0f - (float)tScale) *
+                   ((float)g_pitchRungVStep / 40.0f);
+    if (pitch < 0) dyFrac = -dyFrac;
+    ch = (tScale / 40) & 0xff; /* centre rung index */
+    t = (uint16)((tScale % 40) * (uint8)g_pitchRungVStep);
+    subY = (int16)(t / 40);
+    if (pitch < 0) subY = (uint8)g_pitchRungVStep - subY;
+    subY = (uint8)(subY + g_pitchCenterY);
+    if (pitch < 0) ch = (int8)(-(int8)ch - 1);
+    g_tapeCursorX = (int8)ch - 2;
+
+    di = buildPitchRungs(subY);
+
+    /* rotate the built ladder vertices by roll (32-bit math, so done in the
+     * _TEXT helper hudRotateLadder where the C runtime helpers are near). The
+     * float companion (native-res overlay) rotates the UN-rotated buffer, so it
+     * must run first. */
+    if (vectorLadder) hudRotateLadderF(di, dyFrac, g_ladderFx, g_ladderFy);
+    hudRotateLadder(di);
+
+    /* draw the rotated segments (unless the high-G blackout is active) */
+    if (g_highGeeFlag[0] != 0) {
+        int16 savedMaxX = g_clipMaxX;
+        int16 savedMaxY = g_clipMaxY;
+        setFill(7);
+        gfx_setBlitOffset(g_pitchBlitOfs);
+        g_clipMaxX = g_pitchClipMaxX;
+        g_clipMaxY = g_pitchClipMaxY;
+        drawPitchRungs(vectorLadder);
+        drawPitchLabels(vectorLadder);
+        g_clipMaxY = savedMaxY;
+        g_clipMaxX = savedMaxX;
+        gfx_setBlitOffset(0);
+    }
+}
+
+/* ===== drawInstrumentGauges ===== */
+static void drawInstrumentGauges(void) {
+    int16 disp;
+
+    /* the gauge frame / pitch ladder use the page-relative blit origin; the
+     * tapes and compass draw at absolute coords. Reset the origin so the frame
+     * lands where the original (which assumed offset 0) put it. */
+    gfx_setBlitOffset(0);
+
+    disp = 0; /* single back buffer */
+    g_tapeText0[0] = g_tapeText1[0] = g_tapeText2[0] = g_tapeText3[0] = disp;
+    g_tapeSprite0[3] = g_tapeSprite1[3] = g_tapeSprite2[3] = g_tapeSprite3[3] = disp;
+
+    drawSpeedTape();
+    drawAltitudeTape();
+    drawCompassStrip();
+    drawGaugeFrame();
 
     /* ---- HUD gun-sight ---- */
     if (g_hudDrawnFlag != 0)
@@ -424,291 +736,7 @@ static void drawInstrumentGauges(void) {
     g_tapeText3[4] = g_geeReadoutX;
     drawTapeStr(g_tapeText3, (const uint8 *)g_geeStringBuf, 0x04);
 
-    /* ---- pitch ladder ---- */
-    {
-        int16 pitch = g_ourPitch;
-        uint16 apFull = (uint16)(pitch < 0 ? -pitch : pitch); /* full-precision |pitch| */
-        uint16 ap = apFull >> 6;
-        uint16 tScale = (uint16)hudPitchScale(ap);
-        uint16 t;
-        int16 subY;
-        int vectorLadder = r2d_vectorActive();
-        /* Sub-pixel vertical-scroll offset the DOS integer path drops to the >>6 /
-         * >>8 / /40 truncations, folded into the native-res rungs so the steep
-         * climb/dive ladder glides instead of snapping in ~2px steps (same
-         * sub-pixel-vector fix as the target box / scope lines). tScale untruncated
-         * is |pitch|*360/16384; the scroll slope within a rung is rungVStep/40. */
-        float dyFrac = ((float)((uint32)apFull * 360u) / 16384.0f - (float)tScale) *
-                       ((float)g_pitchRungVStep / 40.0f);
-        if (pitch < 0) dyFrac = -dyFrac;
-        ch = (tScale / 40) & 0xff; /* centre rung index */
-        t = (uint16)((tScale % 40) * (uint8)g_pitchRungVStep);
-        subY = (int16)(t / 40);
-        if (pitch < 0) subY = (uint8)g_pitchRungVStep - subY;
-        subY = (uint8)(subY + g_pitchCenterY);
-        if (pitch < 0) ch = (int8)(-(int8)ch - 1);
-        g_tapeCursorX = (int8)ch - 2;
-        bxY = subY;
-        dl = (int8)(g_tapeCursorX & 0xff);
-        cl = 5;
-        di = 0;
-        si = 0;
-        ch = 0;
-
-        for (;;) {
-            int16 d = dl;
-            if (d == 9) { /* single short rung */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                g_compassTapeBuf[0x1cc + si] = 1;
-                g_compassTapeBuf[0x1cd + si] = 0;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 2;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 1;
-            } else if (d > 9) { /* 3-segment rung, shifted -5 */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                W16W(g_compassTapeBuf + 0x160 + di, bxY);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY - 5);
-                W16W(g_compassTapeBuf + 0x162 + di, bxY - 5);
-                g_compassTapeBuf[0x1cc + si] = 3;
-                g_compassTapeBuf[0x1cd + si] = 0;
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 4;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 3;
-            } else if (d == -9 || d == 0) { /* full 4-vertex rung */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX1);
-                W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX2);
-                W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                W16W(g_compassTapeBuf + 0x160 + di, bxY);
-                W16W(g_compassTapeBuf + 0x162 + di, bxY);
-                g_compassTapeBuf[0x1cc + si] = 1;
-                g_compassTapeBuf[0x1cd + si] = 1;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 6;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 2;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 2;
-            } else if (d < -9) { /* 4-segment rung, shifted +5 */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX1);
-                W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX2);
-                W16W(g_compassTapeBuf + 0xf4 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0xf6 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                W16W(g_compassTapeBuf + 0x160 + di, bxY);
-                W16W(g_compassTapeBuf + 0x162 + di, bxY);
-                W16W(g_compassTapeBuf + 0x164 + di, bxY);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY + 5);
-                W16W(g_compassTapeBuf + 0x166 + di, bxY + 5);
-                g_compassTapeBuf[0x1cc + si] = 2;
-                g_compassTapeBuf[0x1cd + si] = 2;
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 6;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 4;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 4;
-            } else if (d > 0) { /* 1..8: 3-segment rung, +5 */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                W16W(g_compassTapeBuf + 0x160 + di, bxY);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY + 5);
-                W16W(g_compassTapeBuf + 0x162 + di, bxY + 5);
-                g_compassTapeBuf[0x1cc + si] = 3;
-                g_compassTapeBuf[0x1cd + si] = 0;
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 4;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 3;
-            } else { /* -8..-1: 4-segment rung, -5 */
-                W16W(g_compassTapeBuf + 0xec + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xee + di, g_pitchVtxX0);
-                W16W(g_compassTapeBuf + 0xf0 + di, g_pitchVtxX1);
-                W16W(g_compassTapeBuf + 0xf2 + di, g_pitchVtxX2);
-                W16W(g_compassTapeBuf + 0xf4 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0xf6 + di, g_pitchVtxX3);
-                W16W(g_compassTapeBuf + 0x15e + di, bxY);
-                W16W(g_compassTapeBuf + 0x160 + di, bxY);
-                W16W(g_compassTapeBuf + 0x162 + di, bxY);
-                W16W(g_compassTapeBuf + 0x164 + di, bxY);
-                W16W(g_compassTapeBuf + 0x15c + di, bxY - 5);
-                W16W(g_compassTapeBuf + 0x166 + di, bxY - 5);
-                g_compassTapeBuf[0x1cc + si] = 2;
-                g_compassTapeBuf[0x1cd + si] = 2;
-                di += 2;
-                W16W(g_compassTapeBuf + 0x1e8 + si, di);
-                di += 6;
-                W16W(g_compassTapeBuf + 0x1e9 + si, di);
-                di += 4;
-                si += 2;
-                bxY -= g_pitchRungVStep;
-                ch += 4;
-            }
-            dl = (int8)(dl + 1);
-            if (--cl == 0) break;
-        }
-        g_tapeChar = (uint8)ch;
-        di -= 2;
-
-        /* rotate the built ladder vertices by roll (32-bit math, so done in the
-         * _TEXT helper hudRotateLadder where the C runtime helpers are near). The
-         * float companion (native-res overlay) rotates the UN-rotated buffer, so it
-         * must run first. */
-        if (vectorLadder) hudRotateLadderF(di, dyFrac, g_ladderFx, g_ladderFy);
-        hudRotateLadder(di);
-
-        /* draw the rotated segments (unless the high-G blackout is active) */
-        if (g_highGeeFlag[0] != 0) {
-            int16 savedMaxX = g_clipMaxX;
-            int16 savedMaxY = g_clipMaxY;
-            setFill(7);
-            gfx_setBlitOffset(g_pitchBlitOfs);
-            g_clipMaxX = g_pitchClipMaxX;
-            g_clipMaxY = g_pitchClipMaxY;
-            di = 0;
-            si = 0;
-            g_tapeColumn = 0;
-            for (;;) {
-                if (vectorLadder) {
-                    /* sub-pixel native-res rung (di>>1 = current vertex index) */
-                    submitPitchRungF(g_ladderFx[di >> 1], g_ladderFy[di >> 1],
-                                     g_ladderFx[(di >> 1) + 1], g_ladderFy[(di >> 1) + 1]);
-                } else {
-                    g_lineX1 = W16(g_compassTapeBuf + 0xec + di) + g_pitchDrawX;
-                    g_lineY1 = W16(g_compassTapeBuf + 0x15c + di) + g_pitchDrawY;
-                    g_lineX2 = W16(g_compassTapeBuf + 0xee + di) + g_pitchDrawX;
-                    g_lineY2 = W16(g_compassTapeBuf + 0x15e + di) + g_pitchDrawY;
-                    drawClipLineGlobal();
-                }
-                di += 2;
-                g_tapeColumn++;
-                if (--g_compassTapeBuf[0x1cc + si] != 0) continue;
-                di += 2;
-                si++;
-                if (g_compassTapeBuf[0x1cc + si] == 0) si++;
-                if ((int16)g_tapeColumn < (int8)g_tapeChar) continue;
-                break;
-            }
-
-            /* rung labels (rolled into position via the timerTickByte curves) */
-            si = 0;
-            g_tapeCursorX += 11;
-            {
-                int16 rollIdx = (((uint16)g_ourRoll >> 8) >> 2) & 0xff;
-                di = rollIdx * 2;
-                g_tapeRollOfsA0 = W16(g_timerTickByte + 0x1a + di);
-                g_tapeRollOfsA1 = W16(g_timerTickByte + 0x9a + di);
-                g_tapeRollOfsA2 = W16(g_timerTickByte + 0x11a + di);
-                g_tapeRollOfsA3 = W16(g_timerTickByte + 0x19a + di);
-                /* +0x80 wraps in the original's 8-bit register before the >>2,
-                 * keeping rollIdx in 0..63 (one curve); mask the byte sum, not
-                 * the shifted result, or di overruns g_timerTickByte. */
-                rollIdx = ((((uint16)g_ourRoll >> 8) + 0x80) & 0xff) >> 2;
-                di = rollIdx * 2;
-                g_tapeRollOfsB0 = W16(g_timerTickByte + 0x1a + di);
-                g_tapeRollOfsB1 = W16(g_timerTickByte + 0x9a + di);
-                g_tapeRollOfsB2 = W16(g_timerTickByte + 0x11a + di);
-                g_tapeRollOfsB3 = W16(g_timerTickByte + 0x19a + di);
-            }
-            {
-                /* Rotated sub-grid label geometry (GL native-res path): the roll
-                 * basis so labels rotate with the rungs, and the glyph clip window
-                 * (g_tapeText2's two X / two Y bounds, normalised half-open). */
-                float exX = 1.0f, exY = 0.0f, eyX = 0.0f, eyY = 1.0f;
-                int lcx0, lcy0, lcx1, lcy1;
-                int16 seg = 5;
-                if (vectorLadder) hudLabelBasis(&exX, &exY, &eyX, &eyY);
-                lcx0 = (g_tapeText2[9] < g_tapeText2[10]) ? g_tapeText2[9] : g_tapeText2[10];
-                lcx1 = ((g_tapeText2[9] > g_tapeText2[10]) ? g_tapeText2[9] : g_tapeText2[10]) + 1;
-                lcy0 = (g_tapeText2[7] < g_tapeText2[8]) ? g_tapeText2[7] : g_tapeText2[8];
-                lcy1 = ((g_tapeText2[7] > g_tapeText2[8]) ? g_tapeText2[7] : g_tapeText2[8]) + 1;
-                for (;;) {
-                    int16 idx4, vi, ax;
-                    /* first (B) label */
-                    idx4 = g_tapeCursorX * 4;
-                    if (idx4 >= 0 && idx4 + 3 < (int16)sizeof(g_pitchLabelTable)) {
-                        W16W(g_tapeDrawStr, W16(g_pitchLabelTable + idx4));
-                        W16W(g_tapeDrawStr + 2, W16(g_pitchLabelTable + idx4 + 2));
-                    } else {
-                        g_tapeDrawStr[0] = 0;
-                    }
-                    vi = W16(g_compassTapeBuf + 0x1e8 + si) & 0xff;
-                    if (vectorLadder) {
-                        /* left rung end: rotated label, right-aligned before it */
-                        drawPitchLabelRot(g_tapeDrawStr, g_ladderFx[vi >> 1], g_ladderFy[vi >> 1],
-                                          exX, exY, eyX, eyY, -1, lcx0, lcy0, lcx1, lcy1);
-                    } else {
-                        ax = W16(g_compassTapeBuf + 0xec + vi);
-                        ax += (idx4 >= 0x2c) ? g_tapeRollOfsB0 : g_tapeRollOfsB2;
-                        g_tapeText2[4] = ax + g_pitchLabelX;
-                        ax = W16(g_compassTapeBuf + 0x15c + vi);
-                        ax += (vi >= 0x2c) ? g_tapeRollOfsB1 : g_tapeRollOfsB3;
-                        g_tapeText2[5] = ax + g_pitchLabelY;
-                        drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
-                    }
-                    si++;
-                    /* second (A) label */
-                    idx4 = g_tapeCursorX * 4;
-                    if (idx4 >= 0 && idx4 + 3 < (int16)sizeof(g_pitchLabelTable)) {
-                        W16W(g_tapeDrawStr, W16(g_pitchLabelTable + idx4));
-                        W16W(g_tapeDrawStr + 2, W16(g_pitchLabelTable + idx4 + 2));
-                    } else {
-                        g_tapeDrawStr[0] = 0;
-                    }
-                    vi = W16(g_compassTapeBuf + 0x1e8 + si) & 0xff;
-                    if (vectorLadder) {
-                        /* right rung end: rotated label, a gap past it */
-                        drawPitchLabelRot(g_tapeDrawStr, g_ladderFx[vi >> 1], g_ladderFy[vi >> 1],
-                                          exX, exY, eyX, eyY, 1, lcx0, lcy0, lcx1, lcy1);
-                    } else {
-                        ax = W16(g_compassTapeBuf + 0xec + vi);
-                        ax += (idx4 >= 0x2c) ? g_tapeRollOfsA0 : g_tapeRollOfsA2;
-                        g_tapeText2[4] = ax + g_pitchLabelX;
-                        ax = W16(g_compassTapeBuf + 0x15c + vi);
-                        ax += (vi >= 0x2c) ? g_tapeRollOfsA1 : g_tapeRollOfsA3;
-                        g_tapeText2[5] = ax + g_pitchLabelY;
-                        drawTapeStr(g_tapeText2, g_tapeDrawStr, 0x06);
-                    }
-                    si++;
-                    g_tapeCursorX++;
-                    if (--seg == 0) break;
-                }
-            }
-            g_clipMaxY = savedMaxY;
-            g_clipMaxX = savedMaxX;
-            gfx_setBlitOffset(0);
-        }
-    }
+    drawPitchLadder();
 }
 
 void FAR drawInstrumentGaugesFar(void) {

@@ -30,6 +30,7 @@ extern int mapToScreenY(unsigned char mapCoord);
 extern void computeMissionResult(void);
 extern int isPointInRect(const MenuItem *p);
 extern long calcMissionScore(int param);
+extern void recordMissionResult(int32 score);
 
 /* START / shared and EGAME globals touched by the worldxfer seams (not exposed
  * by endata.h; declared as in worldxfer.c). */
@@ -315,6 +316,49 @@ int main() {
     require(secondaryHit == 1 && enemyObjectsKilled == 1 && friendlyObjectsKilled == 1 && enemyPlanesDowned == 1 &&
                 enemySurfaceLost == 1 && alliedSurfaceLost == 1,
             "calcMissionScore preserves secondary/slot-miss/normal-SAM/ground-miss classifications");
+
+    // --- recordMissionResult: pilot record and end of career -------------------
+    resetDebriefState(comm, game);
+    comm.landingType = LANDING_SAFE;
+    game.lastScore = 500;
+    game.totalScore = 1000;
+    recordMissionResult(300);
+    require(game.lastScore == 500 && game.totalScore == 1300 && game.hallOfFameEligible == 300,
+            "a lower score adds to the total but keeps the best score");
+    recordMissionResult(800);
+    require(game.lastScore == 800 && game.totalScore == 2100, "a higher score becomes the best score");
+    recordMissionResult(-200);
+    require(game.lastScore == 800, "a negative score does not replace the best score");
+    require(game.totalScore == 1900, "a negative score is taken off the total");
+    require(game.campaignProgress == 0 && game.rankHigh == 0, "a safe landing continues the career");
+
+    resetDebriefState(comm, game);
+    comm.trainingFlag = 1;
+    comm.landingType = LANDING_CRASHED;
+    game.lastScore = 500;
+    game.totalScore = 1000;
+    game.hallOfFameEligible = 7;
+    recordMissionResult(800);
+    require(game.lastScore == 500 && game.totalScore == 1000 && game.hallOfFameEligible == 0 &&
+                game.campaignProgress == 0,
+            "a training mission leaves the pilot's record alone");
+
+    resetDebriefState(comm, game);
+    comm.landingType = LANDING_CRASHED;
+    recordMissionResult(100);
+    require(game.campaignProgress == 2, "a crash ends the career");
+
+    resetDebriefState(comm, game);
+    comm.landingType = LANDING_EJECTED;
+    comm.bailoutSurvived = 1;
+    recordMissionResult(100);
+    require(game.rankHigh == 0 && game.campaignProgress == 0, "a bailout with bailoutSurvived set is not counted");
+    comm.bailoutSurvived = 0;
+    recordMissionResult(100);
+    recordMissionResult(100);
+    require(game.rankHigh == 2 && game.campaignProgress == 0, "two counted bailouts continue the career");
+    recordMissionResult(100);
+    require(game.rankHigh == 3 && game.campaignProgress == 1, "the third counted bailout ends the career");
 
     // --- worldxfer round-trip (replaces the deleted worldBuf byte cursor) ----
     // START/shared globals -> EGAME g_* (worldImportToEgame) -> END globals
