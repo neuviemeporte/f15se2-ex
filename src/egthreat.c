@@ -4,6 +4,7 @@
 #include "egframe.h"
 #include "egkeys.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
@@ -142,8 +143,8 @@ void fireGroundThreat(int16 targetIdx) {
                                         g_projectiles[slot].targetRef = targetIdx;
 
                                         placeString(targetIdx);
-                                        strcat(strBuf, " firing ");
-                                        strcat(strBuf, (char *)&sams[threatType]);
+                                        msgAdd(" firing ");
+                                        msgAdd(sams[threatType].name);
                                         hudMessage(strBuf);
                                         makeSound(SOUND_ENEMY_LAUNCH, 2);
                                         scheduleEventCheck(targetIdx + VIEWOBJ_TARGET, 2);

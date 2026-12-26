@@ -474,7 +474,13 @@ if(
         $<$<CXX_COMPILER_ID:Clang>:-ferror-limit=1000>
         $<$<CXX_COMPILER_ID:AppleClang>:-ferror-limit=1000>
         $<$<CXX_COMPILER_ID:GNU>:-fmax-errors=1000>
-        -Wno-narrowing
+    )
+    # Tables with 16-bit angles and offsets written as unsigned values.
+    set_source_files_properties(${SRC_DIR}/egdata.c PROPERTIES COMPILE_OPTIONS "-Wno-narrowing")
+    # Files that are clean of implicit integer truncation; add more as they are converted.
+    set_source_files_properties(
+        ${SRC_DIR}/egmath.c
+        PROPERTIES COMPILE_OPTIONS "-Wconversion;-Wno-sign-conversion"
     )
 elseif(
     MSVC

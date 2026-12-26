@@ -153,7 +153,7 @@ extern int16 flt15HeaderWord;
 extern uint8 flt15_buf1[0x40];
 extern size_t flt15_size;
 extern int16 g_unusedFrameVal;
-extern char strBuf[];
+extern char strBuf[78];
 extern int16 g_rollPitchTrim;
 extern int16 g_sphereTiltZ;
 extern int16 g_scopeCenterX;
@@ -247,7 +247,6 @@ extern int32 g_viewTargetY;
 extern int16 g_crashCamX;
 extern uint8 g_landTargetId[];
 extern int16 g_viewTargetAlt;
-extern char g_itoaScratch[];
 extern int16 g_crashCamY;
 extern int16 g_prevScopeRange;
 extern int16 g_crashCamZ;
@@ -411,6 +410,9 @@ extern uint8 g_tapeRenderMode;
 extern uint8 g_speedLabelBuf[6];
 extern uint8 g_altLabelBuf[4];
 extern uint8 g_tapeDrawStr[4];
+extern uint8 g_tapeColumn;
+extern uint8 g_tapeChar;
+extern int16 g_tapeCursorX;
 
 /* VGA DAC palette tables. */
 extern const uint8 dacValues1[];
@@ -427,5 +429,25 @@ union vtxSignMask_t
   };
   int32 Value;
 };
+extern vtxSignMask_t g_vtxSignMask;
+
+/* Rasterizer scratch. */
+extern int16 g_dirtyRectMinY, g_dirtyRectMaxY;
+extern int16 g_clipP1xLo, g_clipP1xHi, g_clipP1yLo, g_clipP1yHi;
+extern int16 g_clipP2xLo, g_clipP2xHi, g_clipP2yLo, g_clipP2yHi;
+extern int16 g_clipMidxLo, g_clipMidxHi, g_clipMidyLo, g_clipMidyHi;
+extern uint8 g_clipOutcode1, g_clipOutcode2, g_clipNeedsSubdiv;
+extern int16 g_clipSavedxLo, g_clipSavedxHi, g_clipSavedyLo, g_clipSavedyHi;
+extern int16 g_clipSaved2xLo, g_clipSaved2xHi, g_clipSaved2yLo, g_clipSaved2yHi;
+extern int16 g_rleRowBase;
+extern int16 g_horizonNegPitch, g_horizonSideFlag, g_horizonEdgeX;
+extern uint8 g_horizonSkyColor;
+extern int16 g_rotSinYaw, g_rotCosYaw;
+extern int16 g_primCoordPtr, g_primCountPtr, g_primDataBase;
+extern uint8 g_primRunCount, g_faceVtxCount, g_vtxSlotPhase, g_unusedClipFlag, g_edgeRunCount;
+/* g_camTransX/g_camTransY are the lo/hi words of the object-origin camera-space
+ * accumulators; g_objDir the rotated object facing; g_rotInputX a per-point scratch. */
+extern int16 g_camTransXLo, g_camTransXHi, g_camTransYLo, g_camTransYHi;
+extern int16 g_objDirX, g_objDirY, g_objDirZ, g_rotInputX;
 
 #endif /* F15_SE2_EGDATA */

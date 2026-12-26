@@ -3,10 +3,9 @@
  */
 
 #include "common.h"
+#include "gfx.h"
 
 #include <dos.h>
-
-extern void far gfx_drawString(int16 *pageNum, const char *string);
 
 void (*g_textRecorder)(const char *str, int x, int y, int color, int font) = 0;
 

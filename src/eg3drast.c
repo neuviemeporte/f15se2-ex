@@ -45,29 +45,6 @@ enum ModelDisplayListConstant {
 #define SHADOW_COLOR_INDEX 0 /* COLOR_BLACK */
 static int g_shadowDraw = 0;
 
-/* ---- scratch globals defined in egdata.c but not declared in a header ---- */
-extern int16 g_dirtyRectMinY, g_dirtyRectMaxY;
-extern int16 g_clipP1xLo, g_clipP1xHi, g_clipP1yLo, g_clipP1yHi;
-extern int16 g_clipP2xLo, g_clipP2xHi, g_clipP2yLo, g_clipP2yHi;
-extern int16 g_clipMidxLo, g_clipMidxHi, g_clipMidyLo, g_clipMidyHi;
-extern uint8 g_clipOutcode1, g_clipOutcode2, g_clipNeedsSubdiv;
-extern int16 g_clipSavedxLo, g_clipSavedxHi, g_clipSavedyLo, g_clipSavedyHi;
-extern int16 g_clipSaved2xLo, g_clipSaved2xHi, g_clipSaved2yLo, g_clipSaved2yHi;
-extern int16 g_rleRowBase;
-/* horizon (drawFlatHorizon/renderHorizonSky) scratch + rotation-matrix yaw terms,
- * all defined in egdata.c. g_horizonGroundColor is in egdata.h. */
-extern int16 g_horizonNegPitch, g_horizonSideFlag, g_horizonEdgeX;
-extern uint8 g_horizonSkyColor;
-extern int16 g_rotSinYaw, g_rotCosYaw;
-extern int16 g_primCoordPtr, g_primCountPtr, g_primDataBase;
-extern uint8 g_primRunCount, g_faceVtxCount, g_vtxSlotPhase, g_unusedClipFlag, g_edgeRunCount;
-/* Scene-pipeline globals (defined in egdata.c). g_camTransX/g_camTransY are the
- * lo/hi words of the object-origin camera-space accumulators; g_objDir the
- * rotated object facing; g_rotInputX a per-point scratch. */
-extern int16 g_camTransXLo, g_camTransXHi, g_camTransYLo, g_camTransYHi;
-extern int16 g_objDirX, g_objDirY, g_objDirZ, g_rotInputX;
-extern vtxSignMask_t g_vtxSignMask;
-
 /* ---- this TU's own scratch ---- */
 struct SpanBuffers g_spanBuf;   /* g_spanMinX / g_spanMaxX (contiguous) */
 static uint8 byte_36BAE[0x100]; /* RLE edge work buffer */

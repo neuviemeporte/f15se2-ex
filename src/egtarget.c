@@ -7,6 +7,7 @@
 #include "egflight.h"
 #include "egframe.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egtarget.h"
 #include "egthreat.h"
@@ -495,7 +496,7 @@ void drawWorldEffects(void) {
 
                             if (d2 * 4 < r2) {
                                 destroyAircraft(objIdx);
-                                strcat(strBuf, " destroyed by gunfire");
+                                msgAdd(" destroyed by gunfire");
                                 hudMessage(strBuf);
                                 g_hitEffectTimer = 8;
                                 bulletTracks[idx].posX = 0;
@@ -541,7 +542,7 @@ void drawWorldEffects(void) {
                         groundHitRadiusMap(g_mapTargets[wpEntry].nameIndex) &&
                     (g_mapTargets[wpEntry].nameIndex & 0x7f) != *(uint8 *)g_landTargetId) {
                     destroyGroundTarget(wpEntry);
-                    strcat(strBuf, " destroyed by gunfire");
+                    msgAdd(" destroyed by gunfire");
                     hudMessage(strBuf);
                     g_hitEffectTimer = 8;
                     g_hitAlt = 0;
@@ -690,13 +691,12 @@ void drawHudWorldOverlay(void) {
                 buildRangeString(computeMapTargetRange(wpIdx));
                 drawStringActivePage(strBuf, 244, 170, 0x0f);
 
-                strcpy(strBuf, g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]);
+                msgSet(g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]);
                 drawStringActivePage(strBuf, -((int16)strlen(strBuf) * 2 - 268), 130, 0x0f);
 
                 if ((int16)strlen(g_targetNameTable[g_mapTargets[wpIdx].placeIndex]) != 0) {
-                    strcpy(strBuf,
-                           strlen(g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]) != 0 ? " at " : "");
-                    strcat(strBuf, g_targetNameTable[g_mapTargets[wpIdx].placeIndex]);
+                    msgSet(strlen(g_targetNameTable[g_mapTargets[wpIdx].nameIndex & 0x7f]) != 0 ? " at " : "");
+                    msgAdd(g_targetNameTable[g_mapTargets[wpIdx].placeIndex]);
                     drawStringActivePage(strBuf, -((int16)strlen(strBuf) * 2 - 268), 136, 0x0f);
                 }
 
@@ -779,8 +779,8 @@ void drawHudWorldOverlay(void) {
         drawStringActivePage(strBuf, 244, 170, 0x0f);
 
         idx = g_simObjects[wpIdx].spec;
-        strcpy(strBuf, aircraftTypes[idx].name);
-        strcat(strBuf, aircraftTypes[idx].altName);
+        msgSet(aircraftTypes[idx].name);
+        msgAdd(aircraftTypes[idx].altName);
         drawStringActivePage(strBuf, 248, 134, 0x0f);
 
         if (aircraftTypes[idx].modelId == -1 && !(frameTick & 1)) {
@@ -963,9 +963,9 @@ void drawTargetLabel(const char *text, int16 color, int16 size) {
 }
 
 void buildRangeString(int16 rangeRaw) {
-    strcpy(strBuf, "Range ");
-    strcat(strBuf, itoa(rangeRaw >> 6, g_itoaScratch, 10));
-    strcat(strBuf, ".");
-    strcat(strBuf, itoa((rangeRaw & 0x3f) * 2 / 13, g_itoaScratch, 10));
-    strcat(strBuf, " km");
+    msgSet("Range ");
+    msgAddInt(rangeRaw >> 6);
+    msgAdd(".");
+    msgAddInt((rangeRaw & 0x3f) * 2 / 13);
+    msgAdd(" km");
 }

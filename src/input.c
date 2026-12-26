@@ -16,21 +16,12 @@
 #include "input.h"
 #include "inttype.h"
 #include "const.h"
+#include "egdata.h"
 #include "gfx.h"
 #include "joystick.h"
 #include "xr.h"
+#include "shared/common.h"
 #include <SDL3/SDL.h>
-
-/* Game tick clock (timer.c); pumped here so the window stays responsive and the
- * clock advances even on a frame that does nothing but poll keys. */
-extern void timerPump(void);
-
-/* Virtual stick from held keys (egdata.c, egame globals; 0x80 = centre). Only
- * the flight mode touches them. */
-extern uint8 g_joyRawX, g_joyRawY;
-
-/* joyAxes[0]=roll, [1]=pitch (stdata.c); centred at 0x80. */
-extern uint8 joyAxes[];
 
 static InputMode g_mode = INPUT_MODE_MENU;
 static bool g_quitRequested = false;

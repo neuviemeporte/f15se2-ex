@@ -18,26 +18,10 @@
 #include <dos.h>
 #include <string.h>
 
-/* --- C-defined egame globals not surfaced in a header --- */
-extern uint8 g_tapeColumn;
-extern uint8 g_tapeChar;
-extern int16 g_tapeCursorX;
-
-/* --- long-math helpers kept in _TEXT (eghudm.c); see the file header for why.
- * This TU (EGHUD_TEXT) far-calls them. --- */
-extern int FAR CDECL hudPitchScale(int ap);
-extern void FAR CDECL hudComplex(int16 bx, int16 dx, int16 cx, int16 si);
-extern void FAR CDECL hudRotateLadder(int16 di);
-extern void FAR hudRotateLadderF(int16 di, float dyFrac, float *outX, float *outY);
-extern void FAR hudLabelBasis(float *exX, float *exY, float *eyX, float *eyY);
-
 /* Sub-pixel rotated pitch-ladder vertices for the native-res overlay path (filled
  * by hudRotateLadderF; indexed by vertex, di>>1). ~30 vertices max (5 rungs x <=6). */
 static float g_ladderFx[64];
 static float g_ladderFy[64];
-
-/* Clipped glyph engine. The slot index picks the clip mode. */
-extern void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot);
 
 /* fillSpanRect — solid-rectangle fill of one page (fillRectBoth's
  * primitive). pageDesc[0] = page number, (uint8)pageDesc[2] =

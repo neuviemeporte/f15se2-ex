@@ -62,6 +62,12 @@ int far resetScanlineSpans();
 int far clipAndRasterizeEdge();
 void __far setupInstrumentLayoutFar();
 void __far drawInstrumentGaugesFar();
+/* HUD pitch-ladder maths - eghudm.c */
+int FAR CDECL hudPitchScale(int ap);
+void FAR CDECL hudComplex(int16 bx, int16 dx, int16 cx, int16 si);
+void FAR CDECL hudRotateLadder(int16 di);
+void FAR hudRotateLadderF(int16 di, float dyFrac, float *outX, float *outY);
+void FAR hudLabelBasis(float *exX, float *exY, float *eyX, float *eyY);
 int far initJoystickCalibration();
 int far readCalibratedJoystick();
 int far restoreJoystickData(uint8 FAR *ptr);

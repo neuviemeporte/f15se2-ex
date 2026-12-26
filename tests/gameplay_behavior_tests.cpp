@@ -220,6 +220,15 @@ int main() {
     require(computeBearing32(0x20000, 0x10000) ==
                 computeBearing(0x2000, 0x1000),
             "computeBearing32 equally scales vectors that exceed int16");
+
+    // An object at the player while the tracked target is far away: the unclamped
+    // scale is 0x10000. The bearing is far off the view, so nothing is drawn.
+    g_playerWorldX = g_playerWorldY = 0;
+    g_playerViewAlt = 0;
+    g_trkRange = 0x800;
+    g_trkBearing = g_trkPitch = 0;
+    drawTargetView(0, 10, 0, 0, 0, 0, 0, 0, 0);
+    require(g_trkScale == 0x100, "drawTargetView clamps a close object's scale to the maximum");
     require(rangeApprox32(-0x20000, -0x10000) == 0x28000,
             "rangeApprox32 preserves full-width negative deltas");
     require(rangeApprox32(-0x10000, -0x20000) == 0x28000,

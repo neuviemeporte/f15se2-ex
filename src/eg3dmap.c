@@ -19,7 +19,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern vtxSignMask_t g_vtxSignMask;
 /* Private helpers for this translation unit. */
 void drawMapTiles(int16 originX, int16 originY, int16 zoomShift);
 void computeTileBounds(int16 *, int16 *, int16 *, int16 *);

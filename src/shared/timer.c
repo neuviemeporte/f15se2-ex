@@ -13,16 +13,10 @@
  * so every wait loop that polls a counter advances time as it spins.
  */
 
-#include "inttype.h"
+#include "common.h"
 #include <dos.h>
 #include <SDL3/SDL.h>
 #include "xr.h"
-
-extern uint8 timerCounter;
-extern uint8 timerCounter2;
-extern uint8 timerCounter3;
-extern uint8 timerCounter4;
-extern uint8 timerHandlerInstalled;
 
 #define TIMER_HZ 60
 #define TICK_NS (SDL_NS_PER_SECOND / TIMER_HZ)

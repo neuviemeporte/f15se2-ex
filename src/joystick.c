@@ -32,11 +32,11 @@
 #include "inttype.h"
 #include "comm.h"
 #include "log.h"
+#include "stdata.h"
 #include <dos.h>
 
 /* joyAxes[0] = X (roll), joyAxes[1] = Y (pitch); 0x80 = centred. Defined in
  * stdata.c, shared by all three former programs. */
-extern uint8 joyAxes[];
 
 /* At most one device is active at a time. A mapped controller opens as a
  * gamepad; anything else opens as a raw joystick (g_joy). */

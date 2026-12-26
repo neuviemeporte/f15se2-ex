@@ -11,8 +11,6 @@
 #include "enbrief.h"
 #include "endbrf.h"
 
-extern uint8 animExitFlag;
-
 void debriefMainLoop(void) {
     int16 a, b, c;
     int16 e;

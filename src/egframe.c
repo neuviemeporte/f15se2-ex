@@ -8,6 +8,7 @@
 #include "worldxfer.h"
 #include "egkeys.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
@@ -452,12 +453,12 @@ void countermeasures(int16 eventType) {
                 name = "Chaff";
                 break;
             }
-            strcpy(strBuf, name);
-            strcat(strBuf, " released");
+            msgSet(name);
+            msgAdd(" released");
             hudMessage(strBuf);
-            strcpy(strBuf, name);
-            strcat(strBuf, ":");
-            strcat(strBuf, itoa(g_decoyCount[eventType], g_itoaScratch, 10));
+            msgSet(name);
+            msgAdd(":");
+            msgAddInt(g_decoyCount[eventType]);
             setTimedMessage(strBuf);
         }
         makeSound(SOUND_DECOY, 2);
@@ -515,8 +516,8 @@ no_fire:
     g_gunFiredFlag = 0;
 done_fire:
     if (firing) {
-        strcpy(strBuf, "GUN:");
-        strcat(strBuf, itoa(g_gunAmmo, g_itoaScratch, 10));
+        msgSet("GUN:");
+        msgAddInt(g_gunAmmo);
         setTimedMessage(strBuf);
     }
 }
@@ -674,8 +675,8 @@ void generateRandomRadioMessage(void) {
         } while (g_simObjects[idx].speed == 0);
         g_viewTargetObj = idx + VIEWOBJ_AIRCRAFT;
         g_viewMode = VIEW_MISSILE;
-        strcpy(strBuf, aircraftTypes[g_simObjects[idx].spec].name);
-        strcat(strBuf, " on patrol");
+        msgSet(aircraftTypes[g_simObjects[idx].spec].name);
+        msgAdd(" on patrol");
         hudMessage(strBuf);
         break;
     case 2:
@@ -699,12 +700,12 @@ void appendMapEvent(int16 eventType, int16 eventArg) {
 }
 
 void placeString(int16 waypointIdx) {
-    strcpy(strBuf, g_targetNameTable[(g_mapTargets[waypointIdx].nameIndex) & 0x7f]);
+    msgSet(g_targetNameTable[(g_mapTargets[waypointIdx].nameIndex) & 0x7f]);
     if (strlen(g_targetNameTable[g_mapTargets[waypointIdx].placeIndex])) {
         if (strlen(g_targetNameTable[(g_mapTargets[waypointIdx].nameIndex) & 0x7f])) {
-            strcat(strBuf, " at ");
+            msgAdd(" at ");
         }
-        strcat(strBuf, g_targetNameTable[g_mapTargets[waypointIdx].placeIndex]);
+        msgAdd(g_targetNameTable[g_mapTargets[waypointIdx].placeIndex]);
     }
     if ((int16)strlen(strBuf) > 25) {
         strBuf[24] = '.';

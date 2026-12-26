@@ -93,7 +93,6 @@ These are things that are broken or missing from the original, and which we plan
 Problems with the game that were introduces by the port, and to the best of our knowledge are *not* present in the original.
 
 1. There seem to be some kind of gimbal lock problems with the input; pointing the plane straight up or straight down, then rolling 90 degrees to either side and pulling on the stick seems to have little to no effect sometimes.
-1. The bearing (`BRG`) value on the airborne target screen is broken, mostly stuck on one value even though target is visibly turning.
 1. There's sometimes flickering beneath and above the left display (map) in the cockpit.
 1. Shaking in the cockpit after getting hit is too long.
 1. The font color at the bottom of the pilot select screen is sometimes wrong, should be red like the score text.

@@ -1809,7 +1809,7 @@ int16 g_rngSeed = 0;
    counts ((p & 0xF) << 8); written but never read (dead). */
 int16 g_unusedFrameVal;
 /* strBuf: scratch buffer for building status/event message strings (assembled
-   with strcpy/strcat/itoa, then drawn or queued). 24 labelled bytes plus the
+   with the egmsg.h helpers, then drawn or queued). 24 labelled bytes plus the
    slack run up to g_sphereTiltZ give it 78 bytes of capacity. */
 char strBuf[78];
 
@@ -1925,8 +1925,6 @@ int32 g_viewTargetY;
 int16 g_crashCamX;
 uint8 g_landTargetId[2];
 int16 g_viewTargetAlt;
-/* g_itoaScratch: itoa scratch buffer for assembling HUD/MFD numeric strings. */
-char g_itoaScratch[12];
 char string_3C04A[80];
 int16 g_crashCamY;
 int16 g_prevScopeRange;

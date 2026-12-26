@@ -10,9 +10,6 @@
 #include <dos.h>
 #include <SDL3/SDL.h>
 
-extern int16 exitCode;
-extern int16 fileHandle;
-
 /* --- SDL keyboard input ----------------------------------------------------
  * The original MISC.EXE slots read the BIOS keyboard (INT 16h) directly. The
  * single SDL event pump and the BIOS-style key ring now live in input.c; these

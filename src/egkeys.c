@@ -4,6 +4,7 @@
 #include "egframe.h"
 #include "egkeys.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egtypes.h"
 #include "offsets.h"
@@ -22,7 +23,6 @@
 void selectMissile();
 
 void keyDispatch(uint16 scanCode) {
-    char memStr[14]; /* local buffer at BP-0e, used by itoa for memory display */
 
     g_axisInputAccum[0] = g_axisInputAccum[1] = 0;
 
@@ -36,16 +36,16 @@ void keyDispatch(uint16 scanCode) {
             g_radarScopeRange = 0;
         switch (g_radarScopeRange) {
         case 0:
-            strcpy(strBuf, "Long");
+            msgSet("Long");
             break;
         case 1:
-            strcpy(strBuf, "Medium");
+            msgSet("Medium");
             break;
         case 2:
-            strcpy(strBuf, "Short");
+            msgSet("Short");
             break;
         }
-        strcat(strBuf, " range radar");
+        msgAdd(" range radar");
         hudMessage(strBuf);
         break;
     case SCAN_Z:
@@ -77,8 +77,8 @@ void keyDispatch(uint16 scanCode) {
                long-range terrain/object draw distance (eg3dproj dense walk). */
             g_detailLevel = gfx_getModecode() == 3 ? 4 : 2;
         }
-        strcpy(strBuf, "Detail Level ");
-        strcat(strBuf, itoa(g_detailLevel, g_itoaScratch, 10));
+        msgSet("Detail Level ");
+        msgAddInt(g_detailLevel);
         hudMessage(strBuf);
         setupLodDistances();
         break;
@@ -86,18 +86,18 @@ void keyDispatch(uint16 scanCode) {
         g_kbdSensitivity++;
         if (g_kbdSensitivity > 2)
             g_kbdSensitivity = 0;
-        strcpy(strBuf, "Kybd Sensitivity");
-        strcat(strBuf, itoa(g_kbdSensitivity + 1, g_itoaScratch, 10));
+        msgSet("Kybd Sensitivity");
+        msgAddInt(g_kbdSensitivity + 1);
         hudMessage(strBuf);
         break;
     case SCAN_ALT_M:
-        strcpy(strBuf, "Memory Available:");
-        strcat(strBuf, itoa(allocSize, memStr, 10));
+        msgSet("Memory Available:");
+        msgAddInt(allocSize);
         hudMessage(strBuf);
         break;
     case SCAN_ALT_F:
-        strcpy(strBuf, "Jiffies/Frame ");
-        strcat(strBuf, itoa(g_jiffiesPerFrame, g_itoaScratch, 10));
+        msgSet("Jiffies/Frame ");
+        msgAddInt(g_jiffiesPerFrame);
         hudMessage(strBuf);
         break;
     case SCAN_ALT_A:
@@ -116,8 +116,8 @@ void keyDispatch(uint16 scanCode) {
         /* Original pre-increments in place (`inc [mem]`); the well-defined
          * equivalent stores the same final value, (old+1)&3. */
         g_axisInputAccum[2] = (g_axisInputAccum[2] + 1) & 3;
-        strcpy(strBuf, "Sounds ");
-        strcat(strBuf, itoa(3 - g_axisInputAccum[2], g_itoaScratch, 10));
+        msgSet("Sounds ");
+        msgAddInt(3 - g_axisInputAccum[2]);
         hudMessage(strBuf);
         updateEngineSound();
         break;
@@ -155,11 +155,11 @@ void keyDispatch(uint16 scanCode) {
         g_directorMode++;
         if (g_directorMode > 2)
             g_directorMode = 0;
-        strcpy(strBuf, "Director ");
+        msgSet("Director ");
         if (g_directorMode != 0) {
-            strcat(strBuf, itoa(g_directorMode, g_itoaScratch, 10));
+            msgAddInt(g_directorMode);
         } else {
-            strcat(strBuf, "off");
+            msgAdd("off");
         }
         hudMessage(strBuf);
         break;
@@ -300,8 +300,8 @@ end_dispatch:
 }
 
 void selectMissile() {
-    strcpy(strBuf, missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
-    strcat(strBuf, missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
+    msgSet(missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
+    msgAdd(missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
     drawWeaponSelectMarker(missileSpecIndex);
     hudMessage(strBuf);
 }

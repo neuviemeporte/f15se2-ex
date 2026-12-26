@@ -8,6 +8,7 @@
 // target-symbol category remap, and viewport setup. Golden values were
 // hand-checked against the current source.
 #include "egdata.h"
+#include "egmsg.h"
 #include "egtypes.h"
 #include "inttype.h"
 #include "struct.h"
@@ -18,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <string>
 #include <tuple>
 
 extern uint32 scaleCoordToLod(int16 level, uint32 coord);
@@ -551,6 +553,19 @@ int main() {
     require(std::strcmp(string_3C04A, "director") == 0 &&
                 g_dirMsgTimer == kTimedMessageFrames,
             "setTimedMessage copies director text and sets the original three-second timer");
+
+    const std::string longText(200, 'x');
+    msgSet("Range ");
+    msgAddInt(-12);
+    require(std::strcmp(strBuf, "Range -12") == 0, "message helpers build text and numbers");
+    msgAdd(longText.c_str());
+    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgAdd cuts off text that does not fit");
+    msgAddInt(7);
+    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgAddInt leaves a full buffer alone");
+    msgSet(longText.c_str());
+    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgSet cuts off text that does not fit");
+    hudMessage(longText.c_str());
+    require(std::strlen(tempString) == sizeof(tempString) - 1, "hudMessage cuts off text that does not fit");
 
     // --- rotateVectorComponent X,Z,Y column access (egtgt2) -----------------
     for (int i = 0; i < 9; ++i) {

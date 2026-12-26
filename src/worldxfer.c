@@ -13,65 +13,10 @@
 #include "inttype.h"
 #include "struct.h"
 #include "endtypes.h"
-
-/* ---- START / shared source globals (defined in stdata.c) ---- */
-extern struct WorldObject worldObjects[]; /* shared START/END plane block */
-extern struct FlightUnit flightUnits[];
-extern struct Target targets[];
-extern char terrainGrid[256];
-extern uint8 wldReadBuf1[];
-extern uint8 wldReadBuf7[];
-extern uint8 wldReadBuf8[];
-extern char wldReadBuf11[];
-extern int readItemSize;
-extern int16 groundUnitCount;
-extern uint16 worldObjectCount; /* shared START/END */
-extern int flightUnitCount;
-extern int16 missionDistAccum;
-extern int16 escortMissionFlag;
-extern int16 missionMidX;
-extern int16 missionMidY;
-extern unsigned int missionTargetX;
-extern unsigned int missionTargetY;
-extern int16 missionTarget2X;
-extern int16 missionTarget2Y;
-extern int16 missionBase2X;
-extern int16 missionBase2Y;
-
-/* ---- EGAME live gameplay globals (defined in egdata.c) ---- */
-extern uint8 g_landTargetId[];
-extern uint8 g_waterTargetId[];
-extern int16 g_mapTargetCount;
-extern int16 g_threatSiteCount;
-extern int16 g_firstBaseIndex;
-extern struct MapTarget g_mapTargets[75];
-extern int16 g_mapPlaneCount;
-extern struct SimObject g_simObjects[];
-extern uint8 g_unitSideTable[];
-extern uint8 g_tileKillTally[];
-extern char g_stringPool[];
-extern uint8 g_mapCellFlags[];
-extern int16 g_unusedSavedWord;
-extern int16 g_padlockAircraft;
-extern struct Waypoint waypoints[];
-extern struct TargetSlot g_targetSlots[];
-extern struct ReplayLog g_replayLog;
-
-/* ---- END debrief globals (defined in endata.c) ---- */
-extern int16 worldWaypointCount;
-extern uint8 worldRouteTable[];
-extern int16 worldRouteCount;
-extern uint16 worldSamCount;
-extern uint8 worldSamTable[];
-extern char unitTypeTable[];
-extern uint8 worldUnitFlags[];
-extern char worldStringBuf[];
-extern uint8 gridFlags[];
-extern int16 worldGridSize;
-extern uint8 worldMiscHeader[];
-extern struct WeaponDataBlock weaponDataBlock;
-extern TargetBlock targetBlock;
-extern uint8 flightDataBuf[0x600];
+#include "stdata.h" /* START / shared source globals */
+#include "egdata.h" /* EGAME live gameplay globals */
+#include "endata.h" /* END debrief globals */
+#include "worldxfer.h"
 
 #define CATEGORY_BYTES 100 /* BUF7SIZE */
 #define KILLTALLY_BYTES 100

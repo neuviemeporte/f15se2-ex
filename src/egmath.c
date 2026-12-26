@@ -6,6 +6,7 @@
 #include "egdata.h"
 #include "egframe.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "r3dmesh.h"
 #include "egtacmap.h"
 #include "egthreat.h"
@@ -136,7 +137,7 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
     }
     if ((long)(int16)labs(relX) < (long)0x7FFF) {
         if ((long)(int16)labs(relY) < (long)0x7FFF) {
-            setViewPosition(0, 0, -altDiff);
+            setViewPosition(0, 0, (int16)-altDiff);
             setViewPositionFrac(vfx, vfy, vfz);
             g_curLod = 1;
             {
@@ -231,7 +232,7 @@ int16 computeBearing32(int32 deltaX, int32 deltaY) {
     int32 m = (deltaX < 0 ? -deltaX : deltaX) | (deltaY < 0 ? -deltaY : deltaY);
     int sh = 0;
     while ((m >> sh) > 0x3fff) sh++;
-    return computeBearing((int)(deltaX >> sh), (int)(deltaY >> sh));
+    return computeBearing((int16)(deltaX >> sh), (int16)(deltaY >> sh));
 }
 
 /* worldX/worldY are the target's FINE world position (mapX<<5 scale, matching
@@ -279,20 +280,16 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
         range = rangeApprox(relZ, rangeApprox(relX, relY));
 
         if (mode == 1) {
-            g_trkRange = range;
-            g_trkSize = (range >> 4) + 400;
-            g_trkScale = (g_trkSize << 5) / (range + 1);
+            g_trkRange = (int16)range;
+            g_trkSize = (int16)((range >> 4) + 400);
+            g_trkScale = (int16)((g_trkSize << 5) / (range + 1));
             range = g_trkSize << 2;
-            g_trkBearing = bearing;
-            g_trkPitch = pitch;
+            g_trkBearing = (int16)bearing;
+            g_trkPitch = (int16)pitch;
         } else {
-            g_trkScale = (g_trkRange << 5) / (range + 1);
-            if (g_trkScale > 0x100) {
-                g_trkScale = 0x100;
-            }
-            if (g_trkScale < 4) {
-                g_trkScale = 4;
-            }
+            /* Clamp before narrowing: an object much closer than the tracked one
+             * has a scale that does not fit int16. */
+            g_trkScale = (int16)egClampValue((g_trkRange << 5) / (range + 1), 4, 0x100);
             bearingDelta = ((int16)(bearing - g_trkBearing) >> 5) * g_trkScale;
             pitchDelta = ((pitch - g_trkPitch) >> 5) * g_trkScale;
             if (abs(bearingDelta) > 0x1000) {
@@ -319,19 +316,19 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
          * remainder to the transform as the Q8 viewer fraction — the model then
          * tracks the quantized camera exactly and sits still. */
         {
-            float radiusF = (float)cosine(pitch) * (float)range * (1.0f / 32768.0f);
+            float radiusF = (float)cosine((int16)pitch) * (float)range * (1.0f / 32768.0f);
             float div = (float)(1 << (char)shift);
-            float relXf = (float)sine(bearing) * radiusF * (1.0f / 32768.0f) / div;
-            float relYf = -((float)cosine(bearing) * radiusF * (1.0f / 32768.0f)) / div;
-            float relZf = (float)sine(pitch) * (float)range * (1.0f / 32768.0f) / div;
+            float relXf = (float)sine((int16)bearing) * radiusF * (1.0f / 32768.0f) / div;
+            float relYf = -((float)cosine((int16)bearing) * radiusF * (1.0f / 32768.0f)) / div;
+            float relZf = (float)sine((int16)pitch) * (float)range * (1.0f / 32768.0f) / div;
             relX = roundToInt(relXf);
             relY = roundToInt(relYf);
             relZ = roundToInt(relZf);
             /* transformAndCullObject folds `true rel = rel - frac/256`; the Y axis
              * is submitted negated (see the R3DSubmit below). */
-            fracX = roundToInt((relX - relXf) * 256.0f);
-            fracY = roundToInt((relYf - relY) * 256.0f);
-            fracZ = roundToInt((relZ - relZf) * 256.0f);
+            fracX = roundToInt(((float)relX - relXf) * 256.0f);
+            fracY = roundToInt((relYf - (float)relY) * 256.0f);
+            fracZ = roundToInt(((float)relZ - relZf) * 256.0f);
         }
     } else {
         relX = (int)(dxFine >> 5) << 4;
@@ -383,11 +380,11 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
     g_offscreenRender = 0;
 
     if (mode == 1) {
-        strcpy(strBuf, "BRG ");
+        msgSet("BRG ");
         /* DOS `unsigned int` was 16-bit: a negative bearing wrapped into 0-359°.
          * Truncate to uint16 before the divide so the native 32-bit unsigned cast
          * doesn't blow a small negative up into millions. */
-        strcat(strBuf, itoa((uint16)g_trkBearing / 0xb6, g_itoaScratch, 10));
+        msgAddInt((uint16)g_trkBearing / 0xb6);
         drawStringActivePage(strBuf, 248, 176, 0xf);
     }
     g_extraScaleShift = 0;
@@ -440,29 +437,30 @@ int rangeApprox(int deltaX, int deltaY) { /* Original: xydist(x,y). Fast 2D dist
 }
 
 int16 computeBearing(int16 deltaX, int16 deltaY) {
-    int16 angle, result;
+    int angle, result;
     int32 numer;
-    int16 denom, swapped, ratio;
+    int denom, swapped;
+    int16 ratio;
 
     if (deltaX == 0) {
         if (deltaY > 0) return 0;
-        return BEARING_SOUTH;
+        return (int16)BEARING_SOUTH;
     }
     if (deltaY == 0) {
         if (deltaX > 0) return BEARING_EAST;
-        return BEARING_WEST;
+        return (int16)BEARING_WEST;
     }
     if (abs16Compat(deltaX) > abs16Compat(deltaY)) {
-        numer = (long)abs16Compat(deltaY) << 0xe;
+        numer = (int32)abs16Compat(deltaY) << 0xe;
         denom = abs16Compat(deltaX);
         swapped = 1;
     } else {
-        numer = (long)abs16Compat(deltaX) << 0xe;
+        numer = (int32)abs16Compat(deltaX) << 0xe;
         denom = abs16Compat(deltaY);
         swapped = 0;
     }
-    ratio = numer / (int32)denom;
-    angle = ((0x2800L - (((int32)abs(0x1333 - ratio) * 0xB00L) >> 0xe)) * (int32)ratio) >> 0xe;
+    ratio = (int16)(numer / denom);
+    angle = ((0x2800 - ((abs(0x1333 - ratio) * 0xB00) >> 0xe)) * ratio) >> 0xe;
     if (deltaX > 0) {
         if (deltaY > 0)
             result = swapped ? BEARING_EAST - angle : angle;
@@ -474,24 +472,24 @@ int16 computeBearing(int16 deltaX, int16 deltaY) {
         else
             result = swapped ? BEARING_WEST - angle : angle + BEARING_SOUTH;
     }
-    return result;
+    return (int16)result;
 }
 
 int16 sinMul(int16 angle, int16 value) { /* Original: sinX(angle,x). Fixed-point sine lookup multiplied by value. */
     /* Sine table values are fixed-point; fixedMulQ14 applies the scale. */
-    return fixedMulQ14(sine(angle), value);
+    return (int16)fixedMulQ14(sine(angle), value);
 }
 
 int16 cosMul(int16 angle, int16 value) { /* Original: cosX(angle,x). Cosine via sine phase shift. */
     enum { WORD_DEGREES_QUARTER_TURN = 0x4000 };
-    return sinMul(angle + WORD_DEGREES_QUARTER_TURN, value);
+    return sinMul((int16)(angle + WORD_DEGREES_QUARTER_TURN), value);
 }
 
 /* sinMul/cosMul keeping 8 fractional bits (result = sinMul<<8 without the Q15
  * truncation) — for the external camera eye, where a whole-unit result makes
  * the view lurch as the offset rotates. */
 long sinMulQ8(int angle, int value) {
-    return ((long)sine(angle) * value) >> 7;
+    return ((long)sine((int16)angle) * value) >> 7;
 }
 
 long cosMulQ8(int angle, int value) {
@@ -510,7 +508,7 @@ int16 signOf(int16 value) { /* Original: sgn(x). Return -1, 0, or 1. */
 
 void seedRng(void) {
     if (g_inputDisabled == 0) {
-        g_rngSeed = getTimeOfDay();
+        g_rngSeed = (int16)getTimeOfDay();
     }
     srand(g_rngSeed);
 }
@@ -534,7 +532,7 @@ int16 readAxisInput(int16 axisIdx) {
     if (g_inputDisabled) {
         value = 0;
     } else {
-        value = ((commData->setupUseJoy) ? misc_readJoystick(axisIdx) : 0) + g_axisInputAccum[axisIdx];
+        value = (int16)(((commData->setupUseJoy) ? misc_readJoystick(axisIdx) : 0) + g_axisInputAccum[axisIdx]);
     }
     return value;
 }

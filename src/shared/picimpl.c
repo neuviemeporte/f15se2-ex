@@ -4,24 +4,10 @@
  * Two-phase decode: LZW produces raw bytes, then RLE (0x90 escape) is applied.
  */
 
-#include "inttype.h"
+#include "common.h"
+#include "gfx.h"
+#include "gfx_impl.h"
 #include <SDL3/SDL.h>
-
-/* Page backbuffers (gfx_impl.c): the decoder writes palette indices into these
- * 320x200 8-bit surfaces instead of the old fake DOS page segments. */
-extern SDL_Surface *gfx_getCurPageSurface(void);
-extern SDL_Surface *gfx_getPageSurface(int page);
-extern SDL_Surface *gfx_getSpriteSurface(int handle);
-
-/* SDL-backed raw read from a file handle (file_io.c). */
-extern int fileReadRaw(SDL_IOStream *handle, void *dst, int count);
-
-/* Hi-res title surface + present (gfx_impl.c). */
-extern SDL_Surface *gfx_getHiResSurface(void);
-extern void gfx_presentHiRes(void);
-
-/* Pic decode work data */
-extern uint8 picDecodedRowBuf[320];
 
 /* File I/O state */
 static uint8 picFileReadBuf[512];

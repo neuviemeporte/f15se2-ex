@@ -44,6 +44,11 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle);
 void setSavePath(const char *path);
 bool readSaveFile(const char *filename, void *dst, size_t size, bool fromGameDir);
 bool writeSaveFile(const char *filename, const void *data, size_t size);
+/* SDL-backed raw read; a negative count reads the rest of the stream. */
+int fileReadRaw(SDL_IOStream *handle, void *dst, int count);
+
+/* picimpl.c work data */
+extern uint8 picDecodedRowBuf[320];
 
 /* functions provided by miscimpl.c */
 void intDispatch(int16 intNum, uint8 *inRegs, uint8 *outRegs);
@@ -52,6 +57,11 @@ void installCBreakHandler(void);
 int getTimeOfDay(void);
 
 /* functions provided by timer.c */
+extern uint8 timerCounter;
+extern uint8 timerCounter2;
+extern uint8 timerCounter3;
+extern uint8 timerCounter4;
+extern uint8 timerHandlerInstalled;
 void setTimerIrqHandler(void);
 void restoreTimerIrqHandler(void);
 /* Advance the 60 Hz tick counters from the monotonic clock (call while polling

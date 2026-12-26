@@ -83,6 +83,8 @@ void FAR CDECL gfx_blitVariant(int16 *params, const char *string);            /*
 void FAR CDECL gfx_copyBlock(int16 *params, const char *string);              /* glyph blit core (no clip) */
 void FAR CDECL gfx_drawString(int16 *pageNum, const char *string);            /* draw clipped string */
 void FAR CDECL gfx_drawStringUnclipped(int16 *params, const char *string);    /* draw string (both clip windows) */
+/* Clipped glyph engine. The slot index picks the clip mode. */
+void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot);
 /* Rotated, sub-grid HUD label for the GL native-res overlay (no-op on software).
  * (ax,ay) float anchor = string top-left in absolute 320-space; (exX,exY)/(eyX,eyY)
  * are the per-column / per-row 320-space basis vectors (rotation + aspect); scissored

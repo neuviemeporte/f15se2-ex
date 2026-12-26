@@ -46,6 +46,7 @@ extern int colorAnimEnabled;
 extern uint8 joyRepeatFlag;
 extern char spriteToggle;
 extern char animDone;
+extern uint8 animExitFlag;
 extern uint8 timerCounter2;
 extern uint8 timerCounter3;
 extern char enterPressed;

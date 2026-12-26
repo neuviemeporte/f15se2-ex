@@ -5,6 +5,7 @@
 #include "egframe.h"
 #include "egkeys.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egtarget.h"
 #include "egthreat.h"
@@ -88,9 +89,9 @@ void fireAirThreat(int16 objIdx) {
                                 g_projectiles[slot].specIdx = idx;
                                 g_projectiles[slot].targetRef = -objIdx;
 
-                                strcpy(strBuf, sams[idx].name);
-                                strcat(strBuf, " fired by ");
-                                strcat(strBuf, aircraftTypes[g_threatSpec].name);
+                                msgSet(sams[idx].name);
+                                msgAdd(" fired by ");
+                                msgAdd(aircraftTypes[g_threatSpec].name);
                                 hudMessage(strBuf);
 
                                 makeSound(SOUND_ENEMY_LAUNCH, 2);
@@ -143,9 +144,9 @@ void spawnEnemyAircraft(int16 slot, int16 objType) {
         g_simObjects[slot].flags.b[1] &= ~(AIRCRAFTF_ESCORT >> 8);
     }
     placeString(objType);
-    strcat(strBuf, " - ");
-    strcat(strBuf, aircraftTypes[g_simObjects[slot].spec].name);
-    strcat(strBuf, " taking off");
+    msgAdd(" - ");
+    msgAdd(aircraftTypes[g_simObjects[slot].spec].name);
+    msgAdd(" taking off");
     if (slot < g_mapPlaneCount - 4) {
         hudMessage(strBuf);
     }
@@ -368,19 +369,17 @@ void updateThreatTargeting(void) {
                 g_hitEffectTimer = -3;
                 g_savedSamTtl = g_projectiles[slot].ttl;
                 (g_projectiles + slot)->ttl = 0;
-                strcpy(strBuf,
-                       missiles[g_projectiles[slot].weaponIdx].longName);
+                msgSet(missiles[g_projectiles[slot].weaponIdx].longName);
                 if (mode == WCLASS_FREE_FALL_BOMB || mode == WCLASS_RETARDED_BOMB || mode == WCLASS_GUIDED_BOMB) {
                     scheduleTimedEvent(VIEW_COCKPIT, 1);
                     makeSound(SOUND_EXPLOSION, 2);
-                    strcat(strBuf, " misses ");
+                    msgAdd(" misses ");
                     dist = rangeApprox(g_hitMapX - g_mapTargets[g_loftTargetIdx].mapX,
                                        g_hitMapY - g_mapTargets[g_loftTargetIdx].mapY);
                     if (dist < (uint16)(0x100 / (g_difficulty + 1))) {
                         destroyGroundTarget(g_loftTargetIdx);
-                        strcat(strBuf, " destroyed by ");
-                        strcat(strBuf,
-                               missiles[g_projectiles[slot].weaponIdx].longName);
+                        msgAdd(" destroyed by ");
+                        msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
                         g_hitEffectTimer = 8;
                         g_hitAlt = 0;
                     } else {
@@ -393,16 +392,15 @@ void updateThreatTargeting(void) {
                         if (dist >= (uint16)(0x180 / (g_difficulty + 2)))
                             goto msg_done;
                         destroyGroundTarget(wp);
-                        strcat(strBuf, " destroyed by ");
-                        strcat(strBuf,
-                               missiles[g_projectiles[slot].weaponIdx].longName);
+                        msgAdd(" destroyed by ");
+                        msgAdd(missiles[g_projectiles[slot].weaponIdx].longName);
                         g_hitEffectTimer = 8;
                         g_hitAlt = 0;
                     }
                 msg_done:
                     hudMessage(strBuf);
                 } else if (slot >= 8 && g_projectiles[slot].ttl > g_frameRateScaling * 2) {
-                    strcat(strBuf, " ground impact");
+                    msgAdd(" ground impact");
                     hudMessage(strBuf);
                 }
             }
@@ -430,8 +428,8 @@ void updateThreatTargeting(void) {
                 g_projectiles[slot].ttl = 0;
                 if (slot < 8) {
                     if (mapEvents[0].ttl == 0) {
-                        strcpy(strBuf, "Hit by ");
-                        strcat(strBuf, sams[spec].name);
+                        msgSet("Hit by ");
+                        msgAdd(sams[spec].name);
                         hudMessage(strBuf);
                         bombTarget();
                         ring = (frameTick >> 1) & 7;
@@ -457,7 +455,7 @@ void updateThreatTargeting(void) {
                             (uint16)(g_frameRateScaling * 10) <= g_savedSamTtl) {
                             destroyGroundTarget(bestIdx);
                         } else {
-                            strcpy(strBuf, "Ineffective");
+                            msgSet("Ineffective");
                         }
                         g_projectiles[slot].ttl = 0;
                         g_threatActiveTimer = g_threatTimerInit;
@@ -465,8 +463,8 @@ void updateThreatTargeting(void) {
                         g_threatRefY = g_hitMapY;
                         g_threatRefZ = 3000;
                     }
-                    strcat(strBuf, " hit by ");
-                    strcat(strBuf, sams[spec].name);
+                    msgAdd(" hit by ");
+                    msgAdd(sams[spec].name);
                     hudMessage(strBuf);
                 }
             }
@@ -541,7 +539,7 @@ void destroyAircraft(int16 objIdx) {
         g_simObjects[objIdx].flags.w &= AIRCRAFTF_PERSISTENT;
     done:;
     }
-    strcpy(strBuf, aircraftTypes[g_simObjects[objIdx].spec].name);
+    msgSet(aircraftTypes[g_simObjects[objIdx].spec].name);
     makeSound(SOUND_EXPLOSION, 2);
     if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && objIdx == g_airTargetLock) {
         g_lockedTargetKilled = 1;
@@ -618,11 +616,11 @@ int16 markTargetReached(int16 targetIdx) {
         appendMapEvent((targetIdx != 0 ? 0x40 : 0x80) + 0x0b, 0);
     }
     if (targetIdx != 0) {
-        strcpy(strBuf, "Second. target");
+        msgSet("Second. target");
         waypointIndex = 1;
         g_playerPlaneFlags |= PLAYERF_SECONDARY_DONE;
     } else {
-        strcpy(strBuf, "Primary target");
+        msgSet("Primary target");
         waypointIndex = 2;
         g_playerPlaneFlags |= PLAYERF_PRIMARY_DONE;
     }
@@ -632,7 +630,6 @@ int16 markTargetReached(int16 targetIdx) {
     return 1;
 }
 
-extern int16 randomRange(int16);
 void bombTarget(void) {
     int16 hit;
     if (!(g_playerPlaneFlags & PLAYERF_TRAINING) && g_autopilotEngaged != -1) {
@@ -661,8 +658,8 @@ void fireMissile() {
     spec = missiles[weaponIdx].specIndex;
 
     if (missleSpec[missileSpecIndex].ammo == 0) {
-        strcpy(strBuf, missiles[weaponIdx].longName);
-        strcat(strBuf, ":0");
+        msgSet(missiles[weaponIdx].longName);
+        msgAdd(":0");
         setTimedMessage(strBuf);
         goto end;
     }
@@ -677,9 +674,9 @@ void fireMissile() {
         tmp = ammoNumX[missileSpecIndex];
         fillRectBoth(tmp - 1, 190, tmp + 2, 194);
         drawNumber(missleSpec[missileSpecIndex].ammo, tmp, 190, 0x0c);
-        strcpy(strBuf, missiles[weaponIdx].longName);
-        strcat(strBuf, ":");
-        strcat(strBuf, itoa(missleSpec[missileSpecIndex].ammo, g_itoaScratch, 10));
+        msgSet(missiles[weaponIdx].longName);
+        msgAdd(":");
+        msgAddInt(missleSpec[missileSpecIndex].ammo);
         setTimedMessage(strBuf);
     }
 
@@ -748,8 +745,8 @@ void fireMissile() {
     }
 
     g_lastMissileSlot = slot;
-    strcpy(strBuf, missiles[weaponIdx].longName);
-    strcat(strBuf, " fired");
+    msgSet(missiles[weaponIdx].longName);
+    msgAdd(" fired");
     hudMessage(strBuf);
 
     makeSound(sams[spec].lockRange != 0 ? SOUND_MISSILE_FIRED : SOUND_BOMB_RELEASED, 2);

@@ -5,6 +5,7 @@
 #include "egdata.h"
 #include "egframe.h"
 #include "egmath.h"
+#include "egmsg.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
@@ -25,8 +26,8 @@
 /* Private helpers for this translation unit. */
 void egDrawStringCentered(int16 *, const char *, int, int, int);
 void renderHudFrame();
-int mapXToScreen();
-int mapYToScreen();
+int mapXToScreen(int mapX);
+int mapYToScreen(int mapY);
 void drawMapLine(int x1, int y1, int x2, int y2);
 void drawColorPoint(int, int, int);
 void drawPanelText(int, const char *, int);
@@ -174,19 +175,19 @@ void setActivePanel(int panelId) {
     }
     switch (panelId) {
     case PANEL_TRACKCAM:
-        strcpy(strBuf, "TrackCam ");
+        msgSet("TrackCam ");
         switch (g_viewHeadingOffset) {
         case 0:
-            strcat(strBuf, "Ahead");
+            msgAdd("Ahead");
             break;
         case (int16)0x8000:
-            strcat(strBuf, "Rear");
+            msgAdd("Rear");
             break;
         case 0x4000:
-            strcat(strBuf, "Right");
+            msgAdd("Right");
             break;
         case (int16)0xC000:
-            strcat(strBuf, "Left");
+            msgAdd("Left");
             break;
         }
         drawPanelText(2, strBuf, 3);
@@ -349,9 +350,6 @@ int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScreenY) {
         return 0;
     }
 }
-
-extern int mapXToScreen(int);
-extern int mapYToScreen(int);
 
 int readMapPixelColor(int mapX, int mapY) {
     int screenX;
@@ -572,12 +570,12 @@ int readScreenPixel(int screenX, int screenY) {
 }
 
 void hudMessage(const char *src) {
-    strcpy(tempString, src);
+    SDL_strlcpy(tempString, src, sizeof(tempString));
     g_hudMsgTimer = g_frameRateScaling * 3;
 }
 
 void setTimedMessage(char *message) {
-    strcpy(string_3C04A, message);
+    SDL_strlcpy(string_3C04A, message, sizeof(string_3C04A));
     g_dirMsgTimer = g_frameRateScaling * 3;
 }
 

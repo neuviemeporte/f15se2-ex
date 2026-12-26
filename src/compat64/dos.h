@@ -96,7 +96,7 @@ inline char *itoa(int value, char *str, int base) {
 }
 
 inline char *strupr(char *s) {
-    for (char *p = s; *p; p++) *p = toupper((unsigned char)*p);
+    for (char *p = s; *p; p++) *p = (char)toupper((unsigned char)*p);
     return s;
 }
 

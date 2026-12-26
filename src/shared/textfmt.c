@@ -3,10 +3,9 @@
  */
 
 #include "common.h"
+#include "gfx.h"
 
 #include <dos.h>
-
-extern int FAR gfx_setFont(uint16 ch, uint16 font);
 
 void drawStringCentered(int16 *page, const char *str, int16 startx, int16 y, int16 endx) {
     int16 width;

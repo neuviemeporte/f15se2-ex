@@ -9,6 +9,7 @@
 #include "r2d.h"
 #include "r3d.h"
 #include "struct.h"
+#include "stdata.h"
 #include "log.h"
 #include "version.h"
 #include <dos.h>
@@ -1439,7 +1440,6 @@ void FAR CDECL gfx_drawLine(uint16 ux1, uint16 uy1, uint16 ux2, uint16 uy2) {
 /* drawLineWrapper - draw a line from the lineX1..lineY2 globals. gfx_drawLine
  * does the Cohen-Sutherland clipping itself, so this just marshals the globals
  * into its by-value args. */
-extern int16 lineX1, lineY1, lineX2, lineY2;
 void drawLineWrapper(void) {
     gfx_drawLine((uint16)lineX1, (uint16)lineY1, (uint16)lineX2, (uint16)lineY2);
 }
