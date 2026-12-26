@@ -32,10 +32,10 @@ void saveHallfame();
 int getJoyKey();
 int readInputKey();
 
-void pilotSelect(int16 needSplash) {
+void pilotSelect(int16 missionFlown) {
     gfx_waitRetrace();
     loadHallfame();
-    if (needSplash == 0) {
+    if (missionFlown != 0) {
         updateHallfame();
     }
     gfx_setFadeSteps(4);

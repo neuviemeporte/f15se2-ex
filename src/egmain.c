@@ -64,8 +64,7 @@ int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
     setupInstrumentLayoutFar();
     if (drawCockpit()) {
         runGameSession();
-    } else {
-        commData->missionAborted = 1;
+        commData->missionFlown = 1;
     }
     if (commData->setupUseJoy == 1) {
         restoreJoystickData(commData->joyData);

@@ -23,9 +23,9 @@ int start_main(void) {
     uint16 difficulty;
     int16 theater;
     int16 titleFadeDac;
-    int16 missionAborted = commData->missionAborted;
+    int16 missionFlown = commData->missionFlown;
 
-    commData->missionAborted = 0;
+    commData->missionFlown = 0;
 
     installCBreakHandler();
     /* gfx/misc/sound are called directly in the merged build — no overlay
@@ -35,9 +35,6 @@ int start_main(void) {
     audio_setup(0, 0);
 #ifndef DEBUG_AUTOSTART
     if (commData->needSplash == 1) {
-        gameData->campaignProgress = 1;
-        gameData->difficulty = 0xffff;
-        gameData->theater = 0xffff;
         gfx_setFadeSteps(5);
         openShowPic("labs.pic", 0);
         gfx_commitPage();
@@ -102,7 +99,7 @@ int start_main(void) {
 #else
     difficulty = gameData->difficulty;
     theater = gameData->theater;
-    if (missionAborted == 0 && commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
+    if (missionFlown != 0 && commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
         ++(gameData->theater) == NUM_THEATERS) {
         gameData->theater = THEATER_LIBYA;
         if (gameData->difficulty < MAX_DIFFICULTY) {
@@ -121,8 +118,7 @@ int start_main(void) {
     }
     joyReady[0] = 1;
     menuSprites = gfx_allocSpriteBuf();
-    /* Nothing was flown in an aborted mission, so the roster must not be updated. */
-    pilotSelect(commData->needSplash | missionAborted);
+    pilotSelect(missionFlown);
 selectMission:
     missionPick = -1;
     missionSelect();

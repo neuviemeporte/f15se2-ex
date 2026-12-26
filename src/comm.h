@@ -22,7 +22,7 @@ struct GameComm {
     uint16 worldX;
     uint16 worldY;
     int16 needSplash; /* show splash/intro on the first START pass */
-    int16 missionAborted; /* EGAME could not load the mission; nothing was flown */
+    int16 missionFlown; /* EGAME flew a mission whose result START has not recorded yet */
 };
 
 /* The shared communication record. */

@@ -44,6 +44,11 @@ void game_init(const int16 showIntro) {
     commData->setupUseJoy = 0;
     commData->setupDetail = 4; /* 4 = extended detail: full LOD + long-range draw distance */
 
+    /* No previous mission to advance from or repeat. */
+    gameData->campaignProgress = 1;
+    gameData->difficulty = 0xffff;
+    gameData->theater = 0xffff;
+
     gfx_initState();
     gfx_setMode13();
 
@@ -117,7 +122,7 @@ int main(int argc, char *argv[]) {
         log_set_app("egame");
         err = egame_main();
         log_set_app("f15");
-        if (commData->missionAborted) continue;
+        if (!commData->missionFlown) continue;
         if (err == 0) break;
 
         log_set_app("end");
