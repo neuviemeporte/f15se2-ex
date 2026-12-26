@@ -20,10 +20,6 @@ static void ovldbg(const char *msg) {
     }
 }
 
-extern uint8 hercFlag;
-extern uint8 exitCode;
-extern int16 fileHandle;
-
 /* Misc input overlay slots - real DOS keyboard I/O */
 int16 FAR cdecl misc_checkKeyBuf(void) {
     /* Return 0 if a key is waiting, 0xFFFF if the buffer is empty.

@@ -88,8 +88,8 @@ void showPostMissionAwards(void) {
         awardColor = 0;
         idx = 0;
         // 1f05
-        for (; (awardStr[idx] = gameVars->pilotName[idx]) != 0; idx++) {}
-        drawStringCentered(awardPage, awardStr, 193, 153, 95);
+        for (; (stringBuffer[idx] = gameVars->pilotName[idx]) != 0; idx++) {}
+        drawStringCentered(awardPage, stringBuffer, 193, 153, 95);
         awardColor = 7;
         awardFont = 1;
         goto show;
@@ -107,9 +107,9 @@ void showPostMissionAwards(void) {
         openShowPic("promo.pic", *awardPage);
         awardColor = 1;
         drawStringCentered(awardPage, "For your consistently successful missions,", 36, 174, 250);
-        strcpy(awardStr, "you have been promoted to ");
-        strcat(awardStr, rankNames[++gameVars->rank]);
-        drawStringCentered(awardPage, awardStr, 36, 183, 250);
+        strcpy(stringBuffer, "you have been promoted to ");
+        strcat(stringBuffer, rankNames[++gameVars->rank]);
+        drawStringCentered(awardPage, stringBuffer, 36, 183, 250);
         gfx_commitPage();
         gfx_flipPage();
         waitForKeyOrJoy();
@@ -129,9 +129,9 @@ medals:
     openShowPic("medal.pic", *awardPage);
     awardColor = 0x0f;
     drawStringCentered(awardPage, "For your outstanding performance, you receive", 36, 174, 250);
-    strcpy(awardStr, "the ");
-    strcat(awardStr, medalNames[idx]);
-    drawStringCentered(awardPage, awardStr, 36, 183, 250);
+    strcpy(stringBuffer, "the ");
+    strcat(stringBuffer, medalNames[idx]);
+    drawStringCentered(awardPage, stringBuffer, 36, 183, 250);
     gameVars->medals |= (1 << (char)idx);
 show:
     gfx_commitPage();

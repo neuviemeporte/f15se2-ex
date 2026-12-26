@@ -156,7 +156,7 @@ void debriefMainLoop(void) {
     f[0] = 0x8f;
     f[1] = 0;
 
-    while (!(worldFileHandle = fopen(theaterSprFiles[gameVars->theater], "rb"))) {
+    while (!(diskFilePtr = fopen(theaterSprFiles[gameVars->theater], "rb"))) {
         clearRect(debriefPage, 0, 0, 319, 199);
         drawStringCentered(debriefPage, "Please insert scenario disk", 0, 90, 319);
         debriefPage[6] = 4;
@@ -167,13 +167,13 @@ void debriefMainLoop(void) {
     }
 
     gfx_waitRetrace();
-    fclose(worldFileHandle);
+    fclose(diskFilePtr);
     gfx_setFadeSteps(9);
     spriteSheetBufPtr = allocBuffer(gfx_getBufSize());
     loadPic(theaterSprFiles[gameVars->theater], spriteSheetBufPtr);
     a = spriteSheetBufPtr;
 
-    while (!(worldFileHandle = fopen("dbicons.spr", "rb"))) {
+    while (!(diskFilePtr = fopen("dbicons.spr", "rb"))) {
         clearRect(debriefPage, 0, 0, 319, 199);
         drawStringCentered(debriefPage, "Please insert F15 Disk A", 0, 90, 319);
         debriefPage[6] = 4;
@@ -184,7 +184,7 @@ void debriefMainLoop(void) {
     }
 
     gfx_waitRetrace();
-    fclose(worldFileHandle);
+    fclose(diskFilePtr);
     gfx_setFadeSteps(8);
     openShowPic("dbicons.spr", 1);
 

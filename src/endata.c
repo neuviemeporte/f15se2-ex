@@ -4082,17 +4082,18 @@ struct WeaponDataBlock weaponDataBlock = {
 /* The linker orders uninitialised variables by a hash of their names, see
  * tools/link_hash.py. These names give the order of the original, so check them
  * with verify-exact when changing one. The unused ones fill gaps in it. */
-char awardStr[100];
-/* Only the first word is loaded, nothing reads it */
-uint8 worldMiscHeader[4];
-FILE *worldFileHandle;
+char stringBuffer[100];
+/* Loaded, but nothing reads it */
+int16 escortAircraftSlot;
+int16 unusedWordU;
+FILE *diskFilePtr;
 struct Game FAR *gameVars;
 int16 unusedIntV;
 /* Loaded, but nothing reads it */
-int16 worldFileValue;
+int16 threatObjCount;
 int16 unusedIntW;
 char animExitRequested;
-int16 worldWaypointsNum;
+int16 mapFormatNumber;
 /* What the pilot has hit: planes, vehicles (surface) and buildings (objects) */
 int16 enemyPlanesDowned;
 int16 ownPlanesDowned;
@@ -4107,7 +4108,7 @@ int16 mcgaVgaFlag;
 int16 unusedIntNZ;
 /* Which of the flightRecords is shown */
 int16 flightEventNum;
-uint8 worldSamList[720];
+uint8 mapPlaneInfo[720];
 char hercMode;
 int16 unusedIntOX;
 int16 unusedIntPU;
@@ -4128,7 +4129,7 @@ int16 unusedBE;
 /* Bit 6 is set for friendly units */
 char unitSideTable[100];
 int16 debriefMenuItemArg;
-int16 wldCellSize;
+int16 routeDistOffset;
 int16 worldBufLoaded;
 char unusedBK[12];
 char ejectedEvent;
@@ -4141,15 +4142,15 @@ uint16 cursorTipPosY;
 int16 prevTrackY;
 char eventPopupShown;
 int16 primaryHits;
-int16 worldThreatCount;
+int16 mapPlanesNumber;
 int32 unusedA;
 /* The strings in worldStrBuf */
 char *placeNames[100];
 char worldStrBuf[750];
 int32 totalPoints;
-int16 secondaryHit;
-char unusedZ[240];
-int16 baseRouteCount;
+int16 secondaryGoalBombed;
+char unusedV[240];
+int16 firstBaseIndex;
 struct GameComm FAR *commonInfo;
 int16 enemyObjectsKilled;
 int16 unusedWordBN;

@@ -71,7 +71,7 @@ $(MAIN_EXE): $(MAIN_OBJS)
 # assembled or compiled for each.
 #
 SHARED_C := text.c files.c pictures.c memory.c
-SHARED_ASM := strmem.asm slots.asm draw2d.asm joystick.asm cbreak.asm fileio.asm picshow.asm picdec.asm dosmem.asm
+SHARED_ASM := strmem.asm slots.asm draw2d.asm joystick.asm cbreak.asm fileio.asm picshow.asm picdec.asm dosmem.asm unpack.asm
 SHARED_COBJ := $(call cobj,$(BUILDDIR),$(SHARED_C))
 SHARED_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(SHARED_C)) $(call asmobj,$(DEBUGDIR),$(SHARED_ASM))
 # They replace some C library functions, which needs /NOE
@@ -83,7 +83,7 @@ $(call sharedobj,files pictures memory): MSC_CFLAGS := /Gs /I.. /Id:\f15-se2
 $(call cobj,$(DEBUGDIR),text.c): MSC_CFLAGS := /Gs /Zi /I.. /Id:\f15-se2 /DDEBUG
 $(call cobj,$(DEBUGDIR),files.c pictures.c memory.c): MSC_CFLAGS := /Gs /w /I.. /Id:\f15-se2 /DDEBUG
 # These store zeros in _BSS, like the original, which UASM warns about
-$(BUILDDIR)/picdec.obj $(DEBUGDIR)/picdec.obj $(BUILDDIR)/enunpack.obj $(DEBUGDIR)/enunpack.obj: ASMFLAGS += -W1
+$(BUILDDIR)/picdec.obj $(DEBUGDIR)/picdec.obj $(BUILDDIR)/unpack.obj $(DEBUGDIR)/unpack.obj: ASMFLAGS += -W1
 $(BUILDDIR)/stovlld.obj $(DEBUGDIR)/stovlld.obj: ASMFLAGS += -DLOADER
 $(BUILDDIR)/sttimer.obj $(DEBUGDIR)/sttimer.obj: ASMFLAGS += -DMUSIC
 EGAME_OWN_OBJ := egovlld.obj egtimer.obj egpicdec.obj
@@ -116,7 +116,7 @@ START_COBJ := $(call cobj,$(BUILDDIR),$(START_SRC))
 # In the order of map/start.map
 START_OBJ := $(call sharedobj,stmain stmissn stsprit text sttimer sttitle stpilot \
 	strmem stovlld slots joystick draw2d cbreak files fileio pictures picshow picdec memory dosmem \
-	stterr stparse stgen stdata)
+	stterr stparse unpack stgen stdata)
 
 # reference and target entrypoints (offset of main()) for binary comparison
 START_VRF_REF := bin/start.exe
@@ -330,13 +330,12 @@ $(EGAME_DEBUG): $(DEBUGDIR) $(EGAME_DBG_OBJ)
 END_EXE := $(BUILDDIR)/end.exe
 END_MAP := $(MAPDIR)/end.map
 END_LINKMAP := $(BUILDDIR)/end.map:link
-END_ASM := enunpack.asm
 END_SRC := enmain.c enworld.c eninput.c enaward.c enbrief.c endbrf.c endata.c
 END_BASEHDR = $(addprefix $(SRCDIR)/,endtypes.h endata.h enaward.h enbrief.h endbrf.h eninput.h enworld.h)
 END_COBJ := $(call cobj,$(BUILDDIR),$(END_SRC))
 # In the order of map/end.map
 END_OBJ := $(call sharedobj,enmain enworld eninput endata text strmem enovlld slots draw2d joystick cbreak \
-	files fileio pictures picshow picdec memory dosmem enunpack entimer enaward enbrief endbrf)
+	files fileio pictures picshow picdec memory dosmem unpack entimer enaward enbrief endbrf)
 $(END_COBJ): $(END_BASEHDR)
 $(END_EXE): | $(BUILDDIR)
 $(END_EXE): $(END_OBJ)
@@ -358,7 +357,7 @@ END_VRF_TGTEP := main
 # end.exe debug build
 END_DEBUG := $(DEBUGDIR)/end.exe
 $(END_DEBUG): MSC_CFLAGS += /DDEBUG
-END_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(END_SRC)) $(call asmobj,$(DEBUGDIR),$(END_ASM)) $(SHARED_DBG_OBJ) $(DEBUGDIR)/enovlld.obj $(DEBUGDIR)/entimer.obj $(DEBUGDIR)/log.obj
+END_DBG_OBJ := $(call cobj,$(DEBUGDIR),$(END_SRC)) $(SHARED_DBG_OBJ) $(DEBUGDIR)/enovlld.obj $(DEBUGDIR)/entimer.obj $(DEBUGDIR)/log.obj
 $(END_DBG_OBJ): $(END_BASEHDR)
 $(END_DBG_OBJ): ASMFLAGS += -DDEBUG
 $(END_DEBUG): $(DEBUGDIR) $(END_DBG_OBJ)
@@ -545,7 +544,7 @@ verify-strict: $(START_EXE) $(EGAME_EXE) $(END_EXE) $(START_VRF_REF) $(EGAME_VRF
 # routines, including assembly and library ones, match apart from addresses.
 verify-exact: verify-exact-start verify-exact-egame verify-exact-end
 verify-exact-start: $(START_EXE) $(START_VRF_REF)
-	$(TOOLDIR)/exact_check.py start --max-different 1
+	$(TOOLDIR)/exact_check.py start --identical
 verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
 	$(TOOLDIR)/exact_check.py egame --max-different 0
 verify-exact-end: $(END_EXE) $(END_VRF_REF)

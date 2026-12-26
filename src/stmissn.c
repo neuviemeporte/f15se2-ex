@@ -26,28 +26,100 @@ int16 missionMenuSelect(const char **names, const char **desc, const char *title
 void animateArm(int16, int16);
 void clearBriefing(void);
 
+/* What the menus are drawn on: page 1, and page 2 with a copy without the arm */
+struct PageDesc page1Desc = {
+    1,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
+};
+int16 *page1NumPtr = (int16 *)&page1Desc;
+struct PageDesc page2Desc = {
+    2,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
+};
+int16 *page2NumPtr = (int16 *)&page2Desc;
+struct PageDesc page3Desc = {
+    3,                       /* pageNum */
+    {0, 0},                  /* pad1 */
+    0,                       /* color */
+    0x0B,                    /* byte6 */
+    {0, 0, 0, 0, 0},         /* pad2 */
+    1,                       /* font */
+    {0, 0, 0, 0, 0, 0, 0, 0} /* pad3 */
+};
+int16 *page3NumPtr = (int16 *)&page3Desc;
+
+/* The rows of the mission menus and what is below them */
+const char *missTheaNames[] = {"Libya", "Persian Gulf", "Vietnam", "Middle East", "Other Areas"};
+const char *missTheaDesc[] = {"Across the \"Line of Death\"", "Keeping the Sea Lanes Open", "America's Longest Air War", "Eagles vs MiGs", "Insert your scenario disk"};
+const char *missDiffLevels[] = {"Rookie", "Pilot", "Veteran", "Ace", "Demo"};
+const char *missDiffDesc[] = {"Get off to a good start", "For the casual player", "For more serious players", "The Ultimate Challenge", "Let's see what this thing can do"};
+const char *scenarioCodePtr[] = {"nc", "ce", "jp", "na"};
+const char *missScenarioNames[] = {"North Cape", "Central Europe", "Desert Storm", "North Atlantic", "Other Areas"};
+const char *missScenarioDesc[] = {"Into the Soviet's Backyard", "Red Storm Raging", "The Fight for Kuwait", "Defending the Iceland-UK Gap", "Select a built-in area"};
+const char *missTypeNames[] = {"Historical Missions", "General Air Strikes", "", "", ""};
+const char *missTypeDesc[] = {"Reenact history", "The core of the Air Campaign", "", "", ""};
+const char *missHistorical1Names[] = {"Saddam's Eyes", "Command and Control", "Scud Busting", "No Nukes", "more historical missions"};
+const char *missHistorical1Desc[] = {"Iraq's Early Warning Radar", "Iraqi Defense Nerve Center", "Stop Saddam's Terror Weapon", "Nuclear Research Facility", ""};
+const char *missHistorical2Names[] = {"'Baby Milk Factory'", "Stop the Spill", "Bridges to Nowhere", "Republican Guards", "more historical missions"};
+const char *missHistorical2Desc[] = {"Chemical/Biological Weapons Plant", "Sever the Oil Pumping Manifold", "Saddam's Elite Armored Units", "Cut the Supply Lines", ""};
+const char *missionStr = "MISSION";
+
+/* Arm animation sprite tables (8 entries each) */
+extern const int16 armSrcX[] = {1, 83, 217, 164, 1, 1, 191, 266};
+extern const int16 armSrcY[] = {0, 0, 0, 46, 62, 124, 106, 83};
+extern const int16 armBlitX[] = {62, 62, 61, 62, 62, 62, 63, 62};
+extern const int16 armBlitY[] = {28, 47, 53, 54, 55, 56, 57, 56};
+extern const int16 armBlitW[] = {82, 93, 102, 102, 104, 92, 75, 53};
+extern const int16 armBlitH[] = {62, 46, 37, 45, 62, 75, 93, 116};
+int16 enableHighlight = 1;
+/* Scenario to look for on the disk, its first two letters are filled in */
+char *plh3d3Ptr = (char *)"xx.3d3";
+int16 missionPick = -1; /* historical mission, -1 for a generated one */
+#ifndef NO_ASM
+int16 unusedPick = -1;
+#endif
+extern const int16 armSpriteIndex[] = {1, 2, 3, 4, 5, 6, 7};
+
+/* Where the arm points, and what it covers. The compiler orders static variables by
+ * the sum of the letters in their names, see tools/link_hash.py. */
+static int16 armPosition;
+static int16 prevArmX;
+static int16 prevArmY;
+static int16 prevArmWidth;
+static int16 prevArmHeight;
+
 void missionSelect() {
     int16 index, count;
     gfx_setDac(1);
     gfx_setFadeSteps(0);
     openShowPic("Wall.Pic", *page1NumPtr);
     clearBriefing();
-    memset(scenarioFoundArr, 0, 5);
-    gameData->difficulty = missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameData->difficulty);
-    Log(("missionSelect(): selected difficulty: %d", gameData->difficulty));
+    memset(menuRowMissing, 0, 5);
+    gameVars->difficulty = missionMenuSelect(missDiffLevels, missDiffDesc, "DIFFICULTY", gameVars->difficulty);
+    Log(("missionSelect(): selected difficulty: %d", gameVars->difficulty));
 selectTheater:
-    if (gameData->theater > THEATER_OTHER)
-        gameData->theater = THEATER_OTHER;
+    if (gameVars->theater > THEATER_OTHER)
+        gameVars->theater = THEATER_OTHER;
     checkDiskA();
-    memset(scenarioFoundArr, 0, 5);
-    gameData->theater = missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameData->theater);
-    if (gameData->theater == THEATER_OTHER) {            // other scenario selected
+    memset(menuRowMissing, 0, 5);
+    gameVars->theater = missionMenuSelect(missTheaNames, missTheaDesc, "THEATER", gameVars->theater);
+    if (gameVars->theater == THEATER_OTHER) {            // other scenario selected
         for (count = 4, index = 0; index < 4; index++) { // find extra scenarios
             plh3d3Ptr[0] = *scenarioCodePtr[index];
             plh3d3Ptr[1] = *(scenarioCodePtr[index] + 1);
 
-            if ((scenarioFoundArr[index] = ((fileHandle = fopen(plh3d3Ptr, "rb")) == NULL))) count--;
-            fclose(fileHandle);
+            if ((menuRowMissing[index] = ((diskFilePtr = fopen(plh3d3Ptr, "rb")) == NULL))) count--;
+            fclose(diskFilePtr);
         }
         if (count == 0) { // no scenarios found, print message and go back to previous screen
             clearBriefing();
@@ -59,18 +131,18 @@ selectTheater:
             waitJoyKey();
             goto selectTheater;
         }
-        gameData->theater = missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + THEATER_NORTH_CAPE;
-        if (gameData->theater == THEATER_OTHER_BACK) {
+        gameVars->theater = missionMenuSelect(missScenarioNames, missScenarioDesc, "THEATER", 0) + THEATER_NORTH_CAPE;
+        if (gameVars->theater == THEATER_OTHER_BACK) {
             goto selectTheater;
         }
     }
 
     // show mission type dialog for desert storm
-    if (gameData->theater == THEATER_DESERT_STORM && gameData->difficulty != DIFFICULTY_DEMO) {
-        scenarioFoundArr[0] = scenarioFoundArr[1] = 0;
-        scenarioFoundArr[2] = scenarioFoundArr[3] = scenarioFoundArr[4] = 1;
+    if (gameVars->theater == THEATER_DESERT_STORM && gameVars->difficulty != DIFFICULTY_DEMO) {
+        menuRowMissing[0] = menuRowMissing[1] = 0;
+        menuRowMissing[2] = menuRowMissing[3] = menuRowMissing[4] = 1;
         if (missionMenuSelect(missTypeNames, missTypeDesc, "MISSION TYPE", 0) == 0) {
-            memset(scenarioFoundArr, 0, 5);
+            memset(menuRowMissing, 0, 5);
 
             do {
                 if ((missionPick = missionMenuSelect(missHistorical1Names, missHistorical1Desc, missionStr, 4)) != 4) break;
@@ -89,7 +161,7 @@ int16 missionMenuSelect(const char **names, const char **desc, const char *title
     Log(("missionMenuSelect(): drawn title %s", title));
     yPos = 26;
     for (row = 0; row < 5; row++) {
-        if (scenarioFoundArr[row] == 0) {
+        if (menuRowMissing[row] == 0) {
             page1Desc.color = COLOR_TITLE;
             drawStringCentered(page1NumPtr, names[row], 113, yPos, 185);
             page1Desc.font = FONT_SMALL;
@@ -123,7 +195,7 @@ int16 missionMenuSelect(const char **names, const char **desc, const char *title
             }
             goto again;
         }
-    } while (scenarioFoundArr[selection] != 0);
+    } while (menuRowMissing[selection] != 0);
     timerCounter3 = 6;
     // animation to lower the arm after accepting?
     for (row = selection + 1; row <= 6; row++) {
@@ -149,30 +221,30 @@ void animateArm(int16 a, int16 b) {
         }
         showSprite(*page1NumPtr, armBlitX[spriteIdx], armBlitY[spriteIdx], armSrcX[spriteIdx], armSrcY[spriteIdx], armBlitW[spriteIdx], armBlitH[spriteIdx]);
     }
-    if (commData->gfxModeNum == GFX_MODE_MDA || commData->gfxModeNum == GFX_MODE_EGA) { // mda or cga?
+    if (commonInfo->gfxModeNum == GFX_MODE_MDA || commonInfo->gfxModeNum == GFX_MODE_EGA) { // mda or cga?
         gfx_getCurPage(*page1NumPtr);
         waitMdaCgaStatus(1);
         *page1NumPtr ^= 1;
         if (a == -1) {
             gfx_copyRect(*page2NumPtr, 0, 0, *page1NumPtr, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         } else {
-            gfx_copyRect(*page2NumPtr, spriteBlitX, spriteBlitY, *page1NumPtr, spriteBlitX, spriteBlitY, spriteBlitW, spriteBlitH);
+            gfx_copyRect(*page2NumPtr, prevArmX, prevArmY, *page1NumPtr, prevArmX, prevArmY, prevArmWidth, prevArmHeight);
             if (a < 5 && enableHighlight != 0) {
                 gfx_switchColor(page1NumPtr, 113, (21 * a) + 34, 297, (21 * a) + 42, COLOR_BRIEF_DESC_HL, COLOR_BRIEF_DESC_NORMAL);
             }
         }
-        spriteBlitX = armBlitX[spriteIdx];
-        spriteBlitY = armBlitY[spriteIdx];
-        spriteBlitW = armBlitW[spriteIdx];
-        spriteBlitH = armBlitH[spriteIdx];
+        prevArmX = armBlitX[spriteIdx];
+        prevArmY = armBlitY[spriteIdx];
+        prevArmWidth = armBlitW[spriteIdx];
+        prevArmHeight = armBlitH[spriteIdx];
     } else {
         gfx_setPageN(0);
-        gfx_blitToCurrent(page1Ptr);
-        spriteBlitX = armBlitX[spriteIdx];
-        spriteBlitY = armBlitY[spriteIdx];
-        spriteBlitW = armBlitW[spriteIdx];
-        spriteBlitH = armBlitH[spriteIdx];
-        gfx_copyRect(*page2NumPtr, spriteBlitX, spriteBlitY, *page1NumPtr, spriteBlitX, spriteBlitY, spriteBlitW, spriteBlitH);
+        gfx_blitToCurrent(backSeg);
+        prevArmX = armBlitX[spriteIdx];
+        prevArmY = armBlitY[spriteIdx];
+        prevArmWidth = armBlitW[spriteIdx];
+        prevArmHeight = armBlitH[spriteIdx];
+        gfx_copyRect(*page2NumPtr, prevArmX, prevArmY, *page1NumPtr, prevArmX, prevArmY, prevArmWidth, prevArmHeight);
         if (b < 5 && enableHighlight != 0) {
             gfx_switchColor(page1NumPtr, 113, b * 21 + 34, 297, b * 21 + 42, COLOR_BRIEF_DESC_HL, COLOR_BRIEF_DESC_NORMAL);
         }
@@ -195,7 +267,7 @@ int16 askRepeatMission() {
 }
 
 void checkDiskA() {
-    while ((fileHandle = fopen("F15.spr", "rb")) == NULL) {
+    while ((diskFilePtr = fopen("F15.spr", "rb")) == NULL) {
         clearBriefing();
         drawStringCentered(page1NumPtr, "Please reinsert F15 Disk A", 113, 61, 185);
         page1NumPtr[6] = FONT_SMALL; // page1Desc.font?
@@ -206,7 +278,7 @@ void checkDiskA() {
         animateArm(armPosition, armPosition);
         waitJoyKey();
     }
-    fclose(fileHandle);
+    fclose(diskFilePtr);
     clearBriefing();
 }
 
@@ -226,35 +298,35 @@ void printMission() {
     drawLine(page1NumPtr, 160, 22, 249, 22, 1);
     drawStringAt(page1NumPtr, "Takeoff from:", 130, 32);
     page1Desc.color = COLOR_BRIEF_DESC_HL;
-    buildTargetLabel(targets[0].baseIdx);
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 42, 185);
-    strcpy(todayMissStrBuf, "ONC ");
-    strcat(todayMissStrBuf, getItemCoordStr(targets[0].baseIdx));
+    buildTargetLabel(targetData[0].baseIdx);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 42, 185);
+    strcpy(stringBuffer, "ONC ");
+    strcat(stringBuffer, getItemCoordStr(targetData[0].baseIdx));
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 52, 185);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 52, 185);
     page1Desc.font = FONT_NORMAL;
     page1Desc.color = COLOR_TITLE;
     drawStringAt(page1NumPtr, "Primary Target:", 130, 64);
     page1Desc.color = COLOR_BRIEF_DESC_HL;
-    buildTargetLabel(targets[0].targetIdx);
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 74, 185);
+    buildTargetLabel(targetData[0].targetIdx);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 74, 185);
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
-    strcpy(todayMissStrBuf, "ONC ");
-    strcat(todayMissStrBuf, targets[0].coord);
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 84, 185);
+    strcpy(stringBuffer, "ONC ");
+    strcat(stringBuffer, targetData[0].coord);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 84, 185);
     page1Desc.font = FONT_NORMAL;
     page1Desc.color = COLOR_TITLE;
     drawStringAt(page1NumPtr, "Secondary Target:", 130, 96);
     page1Desc.color = COLOR_BRIEF_DESC_HL;
-    buildTargetLabel(targets[1].targetIdx);
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 106, 185);
+    buildTargetLabel(targetData[1].targetIdx);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 106, 185);
     page1Desc.font = FONT_SMALL;
     page1Desc.color = COLOR_COORDS;
-    strcpy(todayMissStrBuf, "ONC ");
-    strcat(todayMissStrBuf, targets[1].coord);
-    drawStringCentered(page1NumPtr, todayMissStrBuf, 113, 116, 185);
+    strcpy(stringBuffer, "ONC ");
+    strcat(stringBuffer, targetData[1].coord);
+    drawStringCentered(page1NumPtr, stringBuffer, 113, 116, 185);
     page1Desc.font = FONT_NORMAL;
     enableHighlight = 0;
     setTimerIrqHandler();
@@ -287,6 +359,8 @@ printMissionAgain:
     enableHighlight = 1;
 }
 
+int16 joyRepeatFlag = 0;
+
 int16 pollMenuInput() {
     uint16 key;
     int16 unusedD, joy1, joy0;
@@ -300,7 +374,7 @@ int16 pollMenuInput() {
         timerCounter = 0;
         repeatHold = 1;
     }
-    if (commData->setupUseJoy == 1) {
+    if (commonInfo->setupUseJoy == 1) {
         joy0 = misc_readJoystick(0);
         joy1 = misc_readJoystick(1);
         pollJoystick();
@@ -314,7 +388,7 @@ int16 pollMenuInput() {
             repeatHold = 0;
             joyRepeatFlag = 0;
         }
-        if (commData->setupUseJoy == 1) {
+        if (commonInfo->setupUseJoy == 1) {
             joy0 = misc_readJoystick(0);
             joy1 = misc_readJoystick(1);
             pollJoystick();

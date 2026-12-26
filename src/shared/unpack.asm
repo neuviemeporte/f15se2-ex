@@ -1,11 +1,10 @@
-; enunpack.asm - unpack a string from a compressed list
+; unpack.asm - unpack a string from a compressed list
 ;
-; Nothing calls it. It uses the dictionary of the picture decoder.
+; Nothing calls it, but the picture decoder uses its dictionary.
 .8086
 .MODEL SMALL
 
-EXTRN picDictionary:BYTE
-
+PUBLIC picDictionary
 PUBLIC _unpackString
 PUBLIC lzwDecoderInit
 PUBLIC lzwInitDictionary
@@ -16,6 +15,7 @@ PUBLIC lzwReadCode
 ; Not .DATA?, because these are stored in the file, as zeros
 DGROUP group _BSS
 _BSS segment word public 'BSS'
+picDictionary db 2048 * 3 dup(0) ; previous code (word) and byte of each code
 lzwBitCount db 0
 lzwMaxBitCount db 0
 lzwMaxCode dw 0

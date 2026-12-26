@@ -14,13 +14,12 @@ PUBLIC picReadDataAndMakeDict
 PUBLIC picMakeDict
 PUBLIC doPicDecode
 PUBLIC dictionaryLookup
-IFNDEF EGAME
-PUBLIC picDictionary
-ENDIF
 
 IFDEF EGAME
 EXTRN _vtxScratch:BYTE ; also holds the vertices of the 3D view
 picDictionary equ _vtxScratch
+ELSE
+EXTRN picDictionary:BYTE ; previous code (word) and byte of each code, in unpack.asm
 ENDIF
 
 ; Not .DATA?, because these are stored in the file, as zeros
@@ -42,9 +41,6 @@ picPrevCode dw 0
 picLastByte db 0
     db 512 dup(0) ; the stack while decoding, it grows down from picStack
 picStack db 0
-IFNDEF EGAME
-picDictionary db 2048 * 3 dup(0) ; previous code (word) and byte of each code
-ENDIF
 _BSS ends
 
 .CODE

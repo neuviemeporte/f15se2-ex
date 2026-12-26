@@ -17,11 +17,16 @@
 uint32 scaleCoordByLevel(int16, uint32);
 int16 lookupGridCell(int16, int16, int16);
 
+/* The cell itself and its neighbours */
+extern const int16 dirDeltaX[] = {-1, 1, 1, -1, 0, 1, 0, -1, 0};
+extern const int16 dirDeltaY[] = {1, 1, -1, -1, 1, 0, -1, 0, 0, -8192, -4096};
+extern const int16 gridLevelSize[] = {0, 0x1000, 0x2000, 0x400, 0x100, 0x40, 0x10, 4};
+
 struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
     int16 offsetY, dist, stepX, stepY, level, cellX, i, cellY, objNum, distY, terrainX, tileNum;
     uint32 fx;
     int16 offsetX, distX, terrainY;
-    nearestTerrain.dist = 0x7fff;
+    foundTile.dist = 0x7fff;
     for (level = 1; level <= 2; level++) {
         for (i = 0; i < 9; i++) {
             fx = scaleCoordByLevel(level, worldX);
@@ -37,11 +42,11 @@ struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
             terrainY += stepY;
             tileNum = lookupGridCell(level, terrainX += stepX, terrainY);
             if (tileNum != -1) {
-                tileDataPtr = terrainTilePtrs[level].entries[tileNum];
+                nextTileObj = terrainTileStarts[level].entries[tileNum];
                 for (objNum = 0; terrainTileCounts[level].entries[tileNum] > objNum; objNum++) {
-                    if (objectTypeTable[tileDataPtr->idx] != 0) {
-                        distX = tileDataPtr->buf3 + offsetX;
-                        distY = tileDataPtr->buf4 + offsetY;
+                    if (objKinds[nextTileObj->idx] != 0) {
+                        distX = nextTileObj->buf3 + offsetX;
+                        distY = nextTileObj->buf4 + offsetY;
                         dist = abs(distX) + abs(distY);
                         if (level == 1) {
                             dist >>= 2;
@@ -49,25 +54,25 @@ struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
                             distX <<= 2;
                             distY <<= 2;
                         }
-                        if (dist < nearestTerrain.dist) {
-                            nearestTerrain.level = (int8)level;
-                            nearestTerrain.cellIdx = (int8)objNum;
-                            nearestTerrain.gridX = (int8)terrainX;
-                            nearestTerrain.gridY = (int8)terrainY;
-                            nearestTerrain.tilePtr = tileDataPtr;
-                            nearestTerrain.objectType = nearestTerrain.tilePtr->idx;
-                            nearestTerrain.dist = dist;
-                            nearestTerrain.worldX = distX + worldX;
-                            nearestTerrain.worldY = distY + worldY;
+                        if (dist < foundTile.dist) {
+                            foundTile.level = (int8)level;
+                            foundTile.cellIdx = (int8)objNum;
+                            foundTile.gridX = (int8)terrainX;
+                            foundTile.gridY = (int8)terrainY;
+                            foundTile.tilePtr = nextTileObj;
+                            foundTile.objectType = foundTile.tilePtr->idx;
+                            foundTile.dist = dist;
+                            foundTile.worldX = distX + worldX;
+                            foundTile.worldY = distY + worldY;
                         }
                     }
-                    tileDataPtr++;
+                    nextTileObj++;
                 }
             }
         }
     }
-    if (nearestTerrain.dist != 0x7fff) {
-        return &nearestTerrain;
+    if (foundTile.dist != 0x7fff) {
+        return &foundTile;
     } else
         return NULL;
 }
@@ -92,14 +97,14 @@ int16 lookupGridCell(int16 level, int16 col, int16 row) {
         return -1;
     switch (level) {
     case 4:
-        return gridBuf1[col + (row << 2)];
+        return gridResWorld[col + (row << 2)];
     case 3:
-        return gridBuf2[col + (row << 4)];
+        return gridRes3[col + (row << 4)];
     case 2:
-        return gridBuf3[(col & 3) + (((row & 3) << 2) + (lookupGridCell(3, col >> 2, row >> 2) << 4))];
+        return gridRes2[(col & 3) + (((row & 3) << 2) + (lookupGridCell(3, col >> 2, row >> 2) << 4))];
     case 1:
-        return gridBuf4[(col & 3) + (((row & 3) << 2) + (lookupGridCell(2, col >> 2, row >> 2) << 4))];
+        return gridRes1[(col & 3) + (((row & 3) << 2) + (lookupGridCell(2, col >> 2, row >> 2) << 4))];
     case 0:
-        return gridBuf5[(col & 3) + (((row & 3) << 2) + (lookupGridCell(1, col >> 2, row >> 2) << 4))];
+        return gridRes0[(col & 3) + (((row & 3) << 2) + (lookupGridCell(1, col >> 2, row >> 2) << 4))];
     }
 }

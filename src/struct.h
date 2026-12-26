@@ -66,11 +66,11 @@ STATIC_ASSERT(sizeof(struct FlightUnit) == 36);
 
 /* WorldObject: 16-byte world target/object entry from .wld files.
  * Each entry describes a placeable object in the game world.
- * Used by worldObjects[] array loaded from theater .wld data.
+ * Used by targetObjectTable[], which is loaded from theater .wld data.
  * Fields derived from F-117A reverse engineering (same engine). */
 #pragma pack(1)
 struct WorldObject {
-    uint16 unitRef;     /* object/unit type reference (index into wldOffsets name table) */
+    uint16 unitRef;     /* object/unit type reference (index into placeNames) */
     uint16 x_coord;     /* world X coordinate */
     uint16 y_coord;     /* world Y coordinate */
     int16 unitType;     /* unit type: 0=empty, 21=special */
@@ -87,15 +87,15 @@ STATIC_ASSERT(sizeof(struct WorldObject) == 16);
 #define BUF10SIZE 0x100
 
 /* Target: 0x12-byte mission target/parameters structure.
- * Two targets per mission: targets[0] = primary, targets[1] = secondary.
+ * Two targets per mission: targetData[0] = primary, targetData[1] = secondary.
  * Populated by runGenerator() during mission generation. */
 #pragma pack(1)
 struct Target {
     int16 missionType; /* 1=photograph, 2=destroy, 3=supply_drop, 4=landing */
-    int16 targetIdx;   /* target index into worldObjects[] world data */
+    int16 targetIdx;   /* target index into targetObjectTable[] */
     int16 baseIdx;     /* takeoff base (primary) or landing base (secondary) index */
     int16 missionCode; /* bit flags for mission completion detection */
-    int16 missionNum;  /* index into mission lookup table (missionTable/g_particles) */
+    int16 missionNum;  /* index into mission lookup table (missionTable) */
     char coord[6];     /* grid reference string (e.g. "A3B2") */
     int16 distance;    /* distance metric */
 };
@@ -104,17 +104,15 @@ STATIC_ASSERT(sizeof(struct Target) == 18);
 
 #define TARGETSIZE 18
 
-/* MissionTableEntry: 0x0C-byte mission lookup table entry.
- * Array of ~56 entries defining possible mission types per theater/tension.
- * Used by missionTable[] (start.exe) and g_particles[] (egame.exe). */
+/* A mission that a kind of target can have, see missionTable in start.exe. */
 #pragma pack(1)
 struct MissionTableEntry {
-    int16 theaterMask; /* bitmask of which theaters support this mission */
-    int16 tensionMask; /* bitmask of which tension/campaign levels support it */
+    int16 theaterMask; /* nothing reads it, probably the theaters it is for */
+    int16 tensionMask; /* nothing reads it, probably the levels of tension it is for */
     int16 missionType; /* 1=photograph, 2=destroy, 3=supply_drop, 4=landing */
-    int16 objectFlag;  /* must match wld_obj_table[target.objectIdx] */
-    int16 missionCode; /* completion detection flags */
-    int16 special;     /* special parameter, can be negative */
+    int16 objectKind;  /* must match objKinds[target.objectIdx] */
+    int16 missionCode; /* bit flags for mission completion detection */
+    int16 special;     /* > 0: high byte of the target's missionCode, < 0: type of the first aircraft of mapPlaneInfo */
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct MissionTableEntry) == 12);
@@ -144,16 +142,6 @@ struct Pilot {
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct Pilot) == 32);
-
-struct Plane {
-    int8 name[8];
-    int8 nickname[10];
-    int16 maxSpeed;
-    int16 range;
-    int8 weaponConfig[10];
-};
-STATIC_ASSERT(sizeof(struct Plane) == 32);
-#define PLANESIZE 32
 
 struct TerrainPtrTable {
     struct TerrainTile *entries[32];
@@ -402,11 +390,11 @@ struct Waypoint {
 STATIC_ASSERT(sizeof(struct Waypoint) == 4);
 
 struct Missile {
-    char shortName[10];   /* +0x00 designation, e.g. "AIM-9M" (egame never reads this field;
-                           * the short name in "X hit by Y" reports comes from sams[].name) */
-    char longName[12];    /* +0x0A display name, e.g. "Sidewinder" (shown in all missiles[] weapon messages) */
-    int16 specIndex;      /* +0x16 sams[] index; -1 = camera, -2 = fuel */
-    int16 weaponCategory; /* +0x18 never read, so its values have no names */
+    char shortName[10]; /* +0x00 designation, e.g. "AIM-9M" (egame never reads this field;
+                         * the short name in "X hit by Y" reports comes from sams[].name) */
+    char longName[12];  /* +0x0A display name, e.g. "Sidewinder" (shown in all missiles[] weapon messages) */
+    int16 specIndex;    /* +0x16 sams[] index; -1 = camera, -2 = fuel */
+    int16 quantity;     /* +0x18 how many are carried; start.exe puts it in weaponCount, egame never reads it */
 };
 STATIC_ASSERT(sizeof(struct Missile) == 26);
 
@@ -451,19 +439,8 @@ struct ThreatType {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct ThreatType) == 14);
 
-// weapon loadout entry (accessed with stride 0xD words)
-#pragma pack(1)
-struct WeaponLoadout {
-    int16 qty;          /* number carried */
-    char shortName[10]; /* short display name, null-padded */
-    char longName[12];  /* long display name, null-padded */
-    int16 typeId;       /* weapon type index (0xFFFF=camera, 0xFFFE=fuel) */
-};
-#pragma pack()
-STATIC_ASSERT(sizeof(struct WeaponLoadout) == 26);
-
 struct MissileSpec {
-    int16 weaponIdx; /* index into weaponLoadouts[] / missiles[] */
+    int16 weaponIdx; /* index into missiles[] */
     int16 ammo;      /* remaining count */
 };
 STATIC_ASSERT(sizeof(struct MissileSpec) == 4);

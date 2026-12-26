@@ -78,7 +78,6 @@ void testStruct() {
     ASSERT_EQ(sizeof(struct MissionTableEntry), MISSIONTABLEENTRY_SIZE);
     ASSERT_EQ(sizeof(struct UnitTypeRemap), UNITTYPEREMAP_SIZE);
     ASSERT_EQ(sizeof(struct Pilot), HALLFAME_RECORDSZ);
-    ASSERT_EQ(sizeof(struct Plane), PLANESIZE);
     ASSERT_EQ(sizeof(struct TerrainPtrTable), TERRAINUNKSIZE);
     printf("OK\n");
 }

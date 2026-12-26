@@ -460,11 +460,11 @@ void drawMenuItem(const MenuItem *items, uint16 index, int16 *gfxPage) {
             gfxPage[2] = 0;
             strcpy(reportString, "Pri/Sec Targets");
             drawStringAt(gfxPage, reportString, 240, 30);
-            my_itoa(primaryHits + secondaryHit, reportString);
+            my_itoa(primaryHits + secondaryGoalBombed, reportString);
             drawStringAt(gfxPage, reportString, 305, 30);
             strcpy(reportString, "Other Targets");
             drawStringAt(gfxPage, reportString, 240, 38);
-            my_itoa(enemySurfaceLost + enemyObjectsKilled - primaryHits - secondaryHit, reportString);
+            my_itoa(enemySurfaceLost + enemyObjectsKilled - primaryHits - secondaryGoalBombed, reportString);
             drawStringAt(gfxPage, reportString, 305, 38);
             strcpy(reportString, "Enemy Planes");
             drawStringAt(gfxPage, reportString, 240, 46);
@@ -820,7 +820,7 @@ int32 calcMissionScore(int16 param) {
 
     (void)unused;
 
-    enemyPlanesDowned = enemySurfaceLost = ownPlanesDowned = alliedSurfaceLost = enemyObjectsKilled = friendlyObjectsKilled = primaryHits = secondaryHit = ejected = 0;
+    enemyPlanesDowned = enemySurfaceLost = ownPlanesDowned = alliedSurfaceLost = enemyObjectsKilled = friendlyObjectsKilled = primaryHits = secondaryGoalBombed = ejected = 0;
     waypoints = 1;
     score = 0;
 
@@ -843,7 +843,7 @@ int32 calcMissionScore(int16 param) {
                 primaryHits = 1;
                 enemyObjectsKilled++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
-                secondaryHit = 1;
+                secondaryGoalBombed = 1;
                 enemyObjectsKilled++;
             } else if (unitSideTable[unitId & UNIT_ID_MASK] & 0x40) {
                 friendlyObjectsKilled++;
@@ -858,7 +858,7 @@ int32 calcMissionScore(int16 param) {
                 primaryHits = 1;
                 enemyPlanesDowned++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
-                secondaryHit = 1;
+                secondaryGoalBombed = 1;
                 enemyPlanesDowned++;
             } else if (planeArray[unitId & UNIT_ID_MASK].modelId == -1) {
                 ownPlanesDowned++;
@@ -871,7 +871,7 @@ int32 calcMissionScore(int16 param) {
                 primaryHits = 1;
                 enemySurfaceLost++;
             } else if (flightRecords[recordIdx].status & STATUS_SECONDARY_HIT) {
-                secondaryHit = 1;
+                secondaryGoalBombed = 1;
                 enemySurfaceLost++;
             } else if (unitSideTable[unitId & UNIT_ID_MASK] & 0x40) {
                 alliedSurfaceLost++;
@@ -889,7 +889,7 @@ int32 calcMissionScore(int16 param) {
         }
     }
 
-    score = (int32)((enemyObjectsKilled - friendlyObjectsKilled * 2) * weaponCount * 25) + (int32)((enemyPlanesDowned - ownPlanesDowned * 2) * (gameVars->difficulty + 1) * 50) + (int32)((enemySurfaceLost - alliedSurfaceLost * 2) * weaponCount * 20) + (int32)(weaponCount * primaryHits * 200) + (int32)(weaponCount * secondaryHit * 100);
+    score = (int32)((enemyObjectsKilled - friendlyObjectsKilled * 2) * weaponCount * 25) + (int32)((enemyPlanesDowned - ownPlanesDowned * 2) * (gameVars->difficulty + 1) * 50) + (int32)((enemySurfaceLost - alliedSurfaceLost * 2) * weaponCount * 20) + (int32)(weaponCount * primaryHits * 200) + (int32)(weaponCount * secondaryGoalBombed * 100);
 
     score = score * 2 / (waypoints + 1);
 

@@ -171,7 +171,12 @@ parseGrid: Code1 NEAR 3d4c-3e8b R3d4c-3de4 U3de5-3de5 R3de6-3e8b complete
 showMsgWaitKey: Code1 NEAR 3e8c-3ea7 R3e8c-3ea7 complete
 replaceExtension: Code1 NEAR 3ea8-3ed1 R3ea8-3ed1 complete
 # a bunch of unreachable routines
-unreach_3ed2: Code1 NEAR 3ed2-4041 U3ed2-4041 detached
+unpackString: Code1 NEAR 3ed2-3f07 U3ed2-3f07 detached
+lzwDecoderInit: Code1 NEAR 3f08-3f1d R3f08-3f1d assembly
+lzwInitDictionary: Code1 NEAR 3f1e-3f51 R3f1e-3f51 assembly
+lzwGetByte: Code1 NEAR 3f52-3f69 R3f52-3f69 assembly
+lzwDecodeNext: Code1 NEAR 3f6a-4008 R3f6a-4008 assembly
+lzwReadCode: Code1 NEAR 4009-4041 R4009-4041 assembly
 missionGenerate: Code1 NEAR 4042-4092 R4042-4092 complete
 runGenerator: Code1 NEAR 4093-4bb3 R4093-4a19 U4a1a-4a2b R4a2c-4bb3 complete
 findOrPlaceItem: Code1 NEAR 4bb4-4c93 R4bb4-4c93 complete
@@ -519,9 +524,9 @@ dat_1573: Data1 VAR 1573
 dat_159f: Data1 VAR 159f
 dat_15a0: Data1 VAR 15a0
 word_1B148: Data1 VAR 15e8
-gfxModeSetPtr: Data1 VAR 15ea
-fileHandle: Data1 VAR 15f0
-gameData: Data1 VAR 15f4
+graphicsInitFlagPtr: Data1 VAR 15ea
+diskFilePtr: Data1 VAR 15f0
+gameVars: Data1 VAR 15f4
 dat_15f8: Data1 VAR 15f8
 # dat_15f8 is in gameData/grid area
 gridSignature: Data1 VAR 1632
@@ -553,7 +558,7 @@ aCe_wld: Data1 VAR 1755
 aJp_wld: Data1 VAR 175c
 aNa_wld: Data1 VAR 1763
 
-page1Ptr: Data1 VAR 19fe
+backSeg: Data1 VAR 19fe
 dat_1a00: Data1 VAR 1a00
 
 dat_1e00: Data1 VAR 1e00
@@ -571,20 +576,20 @@ aHz00: Data1 VAR 2813
 aAt: Data1 VAR 2818
 
 # scenarioFoundArr[5] - scenario search result flags
-scenarioFoundArr: Data1 VAR 2cc1
+menuRowMissing: Data1 VAR 2cc1
 scenarioFoundArr_1: Data1 VAR 2cc2
 scenarioFoundArr_2: Data1 VAR 2cc3
 scenarioFoundArr_3: Data1 VAR 2cc4
 scenarioFoundArr_4: Data1 VAR 2cc5
 
-needSplash: Data1 VAR 327a
+freshStart: Data1 VAR 327a
 
 word_1D00A: Data1 VAR 34aa
 dat_34c2: Data1 VAR 34c2
 # wldReadBuf6[0].field_1C (set to DEFAULT_FUEL=19999)
 dat_34c8: Data1 VAR 34c8
 
-hercFlag: Data1 VAR 377c
+hercMode: Data1 VAR 377c
 
 # findNearestTerrain result struct (dword_1D5D0 through byte_1D5E5)
 dword_1D5D0: Data1 VAR 3a70
@@ -600,7 +605,7 @@ byte_1D5E2: Data1 VAR 3a82
 byte_1D5E3: Data1 VAR 3a83
 byte_1D5E4: Data1 VAR 3a84
 byte_1D5E5: Data1 VAR 3a85
-exitCode: Data1 VAR 3a8a
+exitCodeByte: Data1 VAR 3a8a
 # world data coordinate pair
 dat_3af0: Data1 VAR 3af0
 dat_3af2: Data1 VAR 3af2
@@ -609,16 +614,16 @@ wldReadBuf5Size: Data1 VAR 40fe
 dat_4166: Data1 VAR 4166
 dat_4167: Data1 VAR 4167
 difficultySaved: Data1 VAR 41d8
-selectedPilotIdx: Data1 VAR 41dc
+selectedPilotNo: Data1 VAR 41dc
 dat_41ea: Data1 VAR 41ea
 dat_41ee: Data1 VAR 41ee
 # dat_41ea/41ee: mission generation state
 
 word_1B960: Data1 VAR 46ea
-readItemSize: Data1 VAR 47dc
-commData: Data1 VAR 47e2
+mapObjTotal: Data1 VAR 47dc
+commonInfo: Data1 VAR 47e2
 
-menuSprites: Data1 VAR 4aea
+menuSpritesSeg: Data1 VAR 4aea
 bufPtr: Data1 VAR a8
 page1NumPtr: Data1 VAR 546
 page2NumPtr: Data1 VAR 55e
@@ -701,10 +706,10 @@ difficultySaved: Data1 VAR 1e40
 nightMissionFlag: Data1 VAR 1e44
 regnPlhPtr: Data1 VAR 270c
 armPosition: Data1 VAR 2b06
-spriteBlitX: Data1 VAR 2b08
-spriteBlitY: Data1 VAR 2b0a
-spriteBlitW: Data1 VAR 2b0c
-spriteBlitH: Data1 VAR 2b0e
+prevArmX: Data1 VAR 2b08
+prevArmY: Data1 VAR 2b0a
+prevArmWidth: Data1 VAR 2b0c
+prevArmHeight: Data1 VAR 2b0e
 readBufEndPtr: Data1 VAR 2b10
 picWorkDataPtr: Data1 VAR 2b12
 picRowLength: Data1 VAR 2b14
@@ -720,29 +725,39 @@ picByteUnsignedFlag: Data1 VAR 2b21
 picSlotCounter: Data1 VAR 2b22
 dictionaryIndex: Data1 VAR 2b24
 clipDivZeroHandler: Data1 VAR 2f8b
-flag4Saved: Data1 VAR 4578
-theaterSaved: Data1 VAR 457a
+lzw2CodeBitWidth: Data1 VAR 4528
+lzw2MaxBitWidth: Data1 VAR 4529
+lzw2CodeMask: Data1 VAR 452a
+lzw2NextSlot: Data1 VAR 452c
+lzw2ReadByte: Data1 VAR 452e
+lzw2BitPos: Data1 VAR 452f
+lzw2StackPtr: Data1 VAR 4570
+lzw2PrevCode: Data1 VAR 4572
+lzw2CurCode: Data1 VAR 4574
+lzw2FirstChar: Data1 VAR 4576
+isCampaignMissionCopy: Data1 VAR 4578
+theaterMapSaved: Data1 VAR 457a
 worldBuf: Data1 VAR 457c
-bufCoordStr: Data1 VAR 4580
+gridRefStr: Data1 VAR 4580
 gridRefRow: Data1 VAR 4581
 gridRefCol: Data1 VAR 4582
 gridRefRowDigit: Data1 VAR 4583
 missionStrTrunc: Data1 VAR 45af
 missionStrTruncEnd: Data1 VAR 45b0
-escortMissionFlag: Data1 VAR 45f8
-gfxModeSetPtr: Data1 VAR 45fa
-fileHandle: Data1 VAR 4600
-gameData: Data1 VAR 4604
-groundUnitCount: Data1 VAR 4608
-page1Ptr: Data1 VAR 4a0e
-nearestTerrainResult: Data1 VAR 4e10
-scenarioFoundArr: Data1 VAR 5cd1
-needSplash: Data1 VAR 628a
-targets: Data1 VAR 628e
-playerStartLoc: Data1 VAR 64ba
-hercFlag: Data1 VAR 678c
-baseXPrecise: Data1 VAR 6a80
-nearestTerrain: Data1 VAR 6a84
+escortAircraftSlot: Data1 VAR 45f8
+graphicsInitFlagPtr: Data1 VAR 45fa
+diskFilePtr: Data1 VAR 4600
+gameVars: Data1 VAR 4604
+threatObjCount: Data1 VAR 4608
+backSeg: Data1 VAR 4a0e
+placedTileResult: Data1 VAR 4e10
+menuRowMissing: Data1 VAR 5cd1
+freshStart: Data1 VAR 628a
+targetData: Data1 VAR 628e
+escortHomeLocation: Data1 VAR 64ba
+hercMode: Data1 VAR 678c
+homeSpawnX: Data1 VAR 6a80
+foundTile: Data1 VAR 6a84
 nearestDist: Data1 VAR 6a86
 nearestWorldX: Data1 VAR 6a88
 nearestWorldY: Data1 VAR 6a8c
@@ -751,16 +766,16 @@ nearestLevel: Data1 VAR 6a92
 nearestCellIdx: Data1 VAR 6a93
 nearestGridX: Data1 VAR 6a94
 nearestGridY: Data1 VAR 6a95
-exitCode: Data1 VAR 6a9a
-baseYPrecise: Data1 VAR 6b00
-readItemSize: Data1 VAR 710e
-intRegs: Data1 VAR 7176
-missionDistAccum: Data1 VAR 71e8
-selectedPilotIdx: Data1 VAR 71ec
-flightUnitCount: Data1 VAR 71fa
-joyReady: Data1 VAR 71fe
-wldOffsets: Data1 VAR 7202
-tileDataPtr: Data1 VAR 76fa
-worldObjectCount: Data1 VAR 77ec
-commData: Data1 VAR 77f2
-menuSprites: Data1 VAR 7afa
+exitCodeByte: Data1 VAR 6a9a
+homeSpawnY: Data1 VAR 6b00
+mapObjTotal: Data1 VAR 710e
+callRegsSet: Data1 VAR 7176
+routeDistOffset: Data1 VAR 71e8
+selectedPilotNo: Data1 VAR 71ec
+mapPlanesNumber: Data1 VAR 71fa
+joyReadyDone: Data1 VAR 71fe
+placeNames: Data1 VAR 7202
+nextTileObj: Data1 VAR 76fa
+firstBaseIndex: Data1 VAR 77ec
+commonInfo: Data1 VAR 77f2
+menuSpritesSeg: Data1 VAR 7afa

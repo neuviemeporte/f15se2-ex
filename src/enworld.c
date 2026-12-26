@@ -40,19 +40,19 @@ void loadWorldStrings(void) {
 }
 
 void readWorldData(void) {
-    loadWorldData(&worldWaypointsNum, 2);
+    loadWorldData(&mapFormatNumber, 2);
     loadWorldData(&mapObjTotal, 2);
-    loadWorldData(&worldFileValue, 2);
-    loadWorldData(&baseRouteCount, 2);
+    loadWorldData(&threatObjCount, 2);
+    loadWorldData(&firstBaseIndex, 2);
     loadWorldData(targetObjectTable, mapObjTotal << 4);
-    loadWorldData(&worldThreatCount, 2);
-    loadWorldData(worldSamList, 36 * worldThreatCount);
+    loadWorldData(&mapPlanesNumber, 2);
+    loadWorldData(mapPlaneInfo, 36 * mapPlanesNumber);
     loadWorldData(unitSideTable, 100);
     loadWorldData(worldUnitFlags, 100);
     loadWorldData(worldStrBuf, 750);
     loadWorldData(mapCellSides, 0x100);
-    loadWorldData(&wldCellSize, 2);
-    loadWorldData(worldMiscHeader, 2);
+    loadWorldData(&routeDistOffset, 2);
+    loadWorldData(&escortAircraftSlot, 2);
     loadWorldData(&weaponDataBlock, 16);
     loadWorldData(&targetData, 36);
     loadWorldData(replayDataBuf, 0x600);
@@ -60,9 +60,9 @@ void readWorldData(void) {
 
 void loadWorldData(void *destOffset, int16 size) {
     if (worldBufLoaded != 0) {
-        readFromWorldBuf(destOffset, size, 1, worldFileHandle);
+        readFromWorldBuf(destOffset, size, 1, diskFilePtr);
     } else {
-        writeToWorldBuf(destOffset, size, 1, worldFileHandle);
+        writeToWorldBuf(destOffset, size, 1, diskFilePtr);
     }
 }
 

@@ -32,7 +32,7 @@ struct GameComm {
     int16 setupDetail;
     int16 bombDamage;     /* egame writes mission bomb-damage result here for the debrief */
     int16 gunHits;        /* egame writes mission gun-hit count here for the debrief */
-    uint16 weaponType[4]; /* weapon type indices into weaponLoadouts[] (0=Sidewinder,1=AMRAAM,etc) */
+    uint16 weaponType[4]; /* weapon type indices into missiles[] (0=Sidewinder,1=AMRAAM,etc) */
     int16 weaponCount[4]; /* weapon quantities per slot */
     uint8 joyData[20];
     uint8 pad2[20];

@@ -6,7 +6,7 @@
 #include "../log.h"
 
 #ifndef NO_ASM
-#include <io.h> /* lseek */
+long lseek(int handle, long offset, int origin); /* C library */
 #endif
 
 #ifdef BUGFIX

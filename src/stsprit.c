@@ -5,8 +5,19 @@
 #include "slot.h"
 #include "log.h"
 
+struct SpriteParams spriteParams = {
+    0, 0, 0, 0, 0, 0, 0, 0,        /* bufPtr..height */
+    {0, 0},                        /* pad10 */
+    0x6D,                          /* byte12 */
+    {0, 0, 0},                     /* pad13 */
+    0x3F,                          /* byte16 */
+    0x01,                          /* byte17 */
+    0x01,                          /* flags */
+    {0x01, 0x01, 0x00, 0x01, 0x00} /* pad19 */
+};
+
 void showSprite(int16 page, int16 x, int16 y, int16 src_x, int16 src_y, int16 width, int16 height) {
-    spriteParams.bufPtr = menuSprites;
+    spriteParams.bufPtr = menuSpritesSeg;
     spriteParams.srcX = src_x;
     spriteParams.srcY = src_y;
     spriteParams.page = page;

@@ -16,6 +16,22 @@ void parseGrid();
 int16 showMsgWaitKey(const char *);
 void replaceExtension(char *dest, const char *source);
 
+#ifndef NO_ASM
+/* There is room for this between picdec and unpack, so it is either from here or from stterr.c */
+static int16 unusedStatic;
+#endif
+
+int16 terrainSignature = TERRAIN_MAGIC;
+/* How many tiles there are at each scale, and how many objects each tile has */
+uint16 terrainBuf1[5] = {32, 32, 32, 32, 32};
+struct TerrainCountTable terrainTileCounts[5] = {{{0}}};
+int16 gridSignature = GRID_MAGIC;
+#ifndef NO_ASM
+int16 unusedGridValue = -1;
+#endif
+int16 terrainDirtyFlag = 0;
+int16 gridValidFlag = 0;
+
 void parseGridTerrain(void) {
     parseGrid();
     parseTerrain(regnPlhPtr);
@@ -27,41 +43,41 @@ void parseTerrain(char *filename) {
     uint16 tileNum;
     int16 tile;
     replaceExtension(filename, ".3dT");
-    if ((fileHandle = fopen(filename, "rb")) == 0) {
+    if ((diskFilePtr = fopen(filename, "rb")) == 0) {
         showMsgWaitKey("Open Error on *.3DT, assuming new file !");
     } else {
-        fread(&terrainSignature, 2, 1, fileHandle);
+        fread(&terrainSignature, 2, 1, diskFilePtr);
         if (terrainSignature != TERRAIN_MAGIC) {
             showMsgWaitKey("Bad Tile file format.");
         } else {
-            fread(terrainBuf1, 2, 5, fileHandle);
+            fread(terrainBuf1, 2, 5, diskFilePtr);
             for (level = 0; level < 5; level++) {
                 if (terrainBuf1[level] > 32) {
                     showMsgWaitKey("Too many tiles.");
                     return;
                 }
-                fread(&terrainTileCounts[level], 2, terrainBuf1[level], fileHandle);
+                fread(&terrainTileCounts[level], 2, terrainBuf1[level], diskFilePtr);
             }
             dataPos = 0;
             for (level = 0; level < 5; level = level + 1) {
                 for (tile = 0; terrainBuf1[level] > tile; tile++) {
-                    terrainTilePtrs[level].entries[tile] = (struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos);
+                    terrainTileStarts[level].entries[tile] = (struct TerrainTile *)((uint8 *)terrainObjBuf + dataPos);
                     for (tileNum = 0; tileNum < terrainTileCounts[level].entries[tile]; tileNum++) {
                         if (dataPos > 3500) {
                             showMsgWaitKey("Too much tile data");
                             return;
                         }
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf3, 2, 1, fileHandle);
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf4, 2, 1, fileHandle);
-                        fread(&((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->buf5, 2, 1, fileHandle);
-                        fread(&tileIdx, 2, 1, fileHandle);
-                        ((struct TerrainTile *)((uint8 *)terrainTileBlock + dataPos))->idx = tileIdx;
+                        fread(&((struct TerrainTile *)((uint8 *)terrainObjBuf + dataPos))->buf3, 2, 1, diskFilePtr);
+                        fread(&((struct TerrainTile *)((uint8 *)terrainObjBuf + dataPos))->buf4, 2, 1, diskFilePtr);
+                        fread(&((struct TerrainTile *)((uint8 *)terrainObjBuf + dataPos))->buf5, 2, 1, diskFilePtr);
+                        fread(&tileIdx, 2, 1, diskFilePtr);
+                        ((struct TerrainTile *)((uint8 *)terrainObjBuf + dataPos))->idx = tileIdx;
                         dataPos += sizeof(struct TerrainTile);
                     }
                 }
             }
         }
-        fclose(fileHandle);
+        fclose(diskFilePtr);
     }
 }
 
@@ -72,31 +88,31 @@ void parseGrid() {
     (void)unusedA;
 
     replaceExtension(regnPlhPtr, ".3dG");
-    if ((fileHandle = fopen(regnPlhPtr, "rb")) == 0) {
+    if ((diskFilePtr = fopen(regnPlhPtr, "rb")) == 0) {
         showMsgWaitKey("Open Error on *.3DG, assuming new file !");
         idx = 0;
         do {
-            gridBuf1[idx] = idx;
+            gridResWorld[idx] = idx;
             idx++;
         } while (idx < 16);
-        memset(gridBuf2, 0, 0x100);
-        memset(gridBuf3, 0, 0x200);
-        memset(gridBuf4, 0, 0x200);
-        memset(gridBuf5, 0, 0x200);
+        memset(gridRes3, 0, 0x100);
+        memset(gridRes2, 0, 0x200);
+        memset(gridRes1, 0, 0x200);
+        memset(gridRes0, 0, 0x200);
         gridValidFlag = 0;
         return;
     }
-    fread(&gridSignature, 2, 1, fileHandle);
+    fread(&gridSignature, 2, 1, diskFilePtr);
     if (gridSignature != GRID_MAGIC) {
         showMsgWaitKey("Bad Grid file format.");
     } else {
-        fread(gridBuf1, 1, 16, fileHandle);
-        fread(gridBuf2, 1, 0x100, fileHandle);
-        fread(gridBuf3, 1, 0x200, fileHandle);
-        fread(gridBuf4, 1, 0x200, fileHandle);
-        fread(gridBuf5, 1, 0x200, fileHandle);
+        fread(gridResWorld, 1, 16, diskFilePtr);
+        fread(gridRes3, 1, 0x100, diskFilePtr);
+        fread(gridRes2, 1, 0x200, diskFilePtr);
+        fread(gridRes1, 1, 0x200, diskFilePtr);
+        fread(gridRes0, 1, 0x200, diskFilePtr);
     }
-    fclose(fileHandle);
+    fclose(diskFilePtr);
 }
 
 int16 showMsgWaitKey(const char *msg) {
