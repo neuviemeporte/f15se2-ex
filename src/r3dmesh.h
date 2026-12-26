@@ -124,6 +124,11 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
                    const MeshVtxPools *pools, const uint8 *colorLut,
                    Mesh *out);
 
+/* Whether the renderers can draw the model at `offset` in `data` without leaving
+ * their tables: every LOD, and every vertex, edge and pool reference. `nRefs` is the
+ * number of shared vertices the model may use. */
+bool r3dmesh_check(const uint8 *data, int size, int offset, int nRefs);
+
 /* Bind `pools` to the currently loaded game vertex tables (the world-shape
  * shared pool: buf3d3_1/2/3 -> vertexX / modelVertY / modelVertZ). Aircraft view
  * models carry inline coords and ignore the pool. */

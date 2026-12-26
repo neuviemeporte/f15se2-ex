@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <dos.h>
+#include <string.h>
 
 /* Private helpers for this translation unit. */
 const char *parseTerrain(char *dest);
@@ -35,9 +36,10 @@ const char *parseTerrain(char *filename) {
     if ((fileHandle = openFile(filename, 0)) == 0) return "Open Error on *.3DT";
     if (fileRead(&terrainSignature, 2, 1, fileHandle) != 1) return parseFailed(truncated);
     if (terrainSignature != TERRAIN_MAGIC) return parseFailed("Bad Tile file format.");
+    memset(terrainTileCounts, 0, 5 * sizeof(terrainTileCounts[0])); /* a tile that is not in the file is empty */
     if (fileRead(terrainBuf1, 2, 5, fileHandle) != 5) return parseFailed(truncated);
     for (level = 0; level < 5; level++) {
-        if (terrainBuf1[level] > 32) return parseFailed("Too many tiles.");
+        if (terrainBuf1[level] > MAX_TILES) return parseFailed("Too many tiles.");
         if (fileRead(&terrainTileCounts[level], 2, terrainBuf1[level], fileHandle) != terrainBuf1[level]) {
             return parseFailed(truncated);
         }
@@ -54,6 +56,7 @@ const char *parseTerrain(char *filename) {
                     fileRead(&tile->buf5, 2, 1, fileHandle) != 1 ||
                     fileRead(&tileIdx, 2, 1, fileHandle) != 1) return parseFailed(truncated);
                 tile->idx = tileIdx;
+                if (tile->idx >= MAX_REGION_SHAPES) return parseFailed("Bad shape in tile file.");
                 tileOffset += sizeof(struct TerrainTile);
             }
         }
@@ -74,6 +77,10 @@ const char *parseGrid() {
         fileRead(gridBuf4, 1, 0x200, fileHandle) != 0x200 ||
         fileRead(gridBuf5, 1, 0x200, fileHandle) != 0x200) return parseFailed("Grid file is too short.");
     fileClose(fileHandle);
+    for (int i = 0; i < 0x200; i++) {
+        if ((i < 0x100 && gridBuf2[i] >= MAX_TILES) || gridBuf3[i] >= MAX_TILES ||
+            gridBuf4[i] >= MAX_TILES || gridBuf5[i] >= MAX_TILES) return "Bad tile number in grid file.";
+    }
     return NULL;
 }
 

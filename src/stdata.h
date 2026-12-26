@@ -76,7 +76,7 @@ extern int16 missionTarget2Y;
 extern int16 missionBase2X;
 extern int16 missionBase2Y;
 extern const struct Plane planes[];
-extern const struct UnitTypeRemap unitTypeRemapTable[];
+extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT];
 extern int difficultySaved;
 extern int16 nightMissionFlag;
 extern const struct WeaponLoadout weaponLoadouts[];

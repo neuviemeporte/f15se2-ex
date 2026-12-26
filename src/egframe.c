@@ -717,11 +717,12 @@ void initMissionStrings() {
     worldImportToEgame();
     g_targetNameTable[0] = g_stringPool;
     nameIdx = 1;
-    for (i = 0; i < 750; ++i) {
-        if (g_stringPool[i] == 0 && nameIdx < 100) {
+    for (i = 0; i < WORLD_BUFSZ - 1; ++i) {
+        if (g_stringPool[i] == 0 && nameIdx < WORLD_NAME_COUNT) {
             g_targetNameTable[nameIdx++] = &g_stringPool[i + 1];
         }
     }
+    while (nameIdx < WORLD_NAME_COUNT) g_targetNameTable[nameIdx++] = &g_stringPool[WORLD_BUFSZ - 1];
     if (gameData->difficulty != DIFFICULTY_ROOKIE) { // 1e6c
         g_playerWorldX = ((int32)(g_mapTargets[g_targetSlots[0].viewIndex].mapX) << 5) + 2;
         g_playerWorldY = (0x8000 - (int32)(g_mapTargets[g_targetSlots[0].viewIndex].mapY)) << 5;
@@ -744,8 +745,14 @@ void findWaypointFeatures() {
                 (0x8000L - (uint32)(uint16)g_mapTargets[g_targetSlots[slot].targetIndex].mapY) << 5);
             if (g_nearestTileObj != 0) {
                 g_unitSideTable[nameIdx] = g_unitSideTable[g_nearestTileObj->id];
-                strcpy(g_targetNameTable[nameIdx], g_targetNameTable[g_nearestTileObj->id]);
-                g_targetNameTable[nameIdx + 1] = g_targetNameTable[nameIdx] + strlen(g_targetNameTable[nameIdx]) + 1;
+                /* The pool has no room to spare; cut the name off at its end. */
+                char *name = g_targetNameTable[nameIdx];
+                char *lastByte = g_stringPool + WORLD_BUFSZ - 1;
+                size_t length = strlen(g_targetNameTable[g_nearestTileObj->id]);
+                if (length > (size_t)(lastByte - name)) length = lastByte - name;
+                memmove(name, g_targetNameTable[g_nearestTileObj->id], length);
+                name[length] = 0;
+                g_targetNameTable[nameIdx + 1] = name + length < lastByte ? name + length + 1 : lastByte;
                 addTileEntry(g_nearestTileObj, shapeDataOffset(nameIdx + 0x100), nameIdx + 0x100);
             }
             g_mapTargets[g_targetSlots[slot].targetIndex].nameIndex = nameIdx + 0x100;

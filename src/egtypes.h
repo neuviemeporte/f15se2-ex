@@ -15,6 +15,9 @@
 #define IRQ_VIDEO 0x10
 #define UNIT_STATE_COUNT 0x64
 
+/* Models in 15FLT.3D3 that the code and the tables in egdata.c name (0..22). */
+#define AIRCRAFT_MODEL_COUNT 23
+
 /* Bits in g_playerPlaneFlags. 0x10 and 0x200 have no name because nothing sets them:
  * 0x10 halves how fast enemy aircraft radar locks on, 0x200 draws a small white cross
  * in the HUD and is cleared every frame. */

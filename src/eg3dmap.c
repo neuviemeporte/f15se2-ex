@@ -224,7 +224,7 @@ void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
                         g_curTileEntry = matrix3dt_2[g_curLod][cell];
                         for (subIdx = 0; matrix3dt[g_curLod][cell] > subIdx; subIdx++) {
                             if (g_curTileEntry->z == 0) {
-                                g_modelStreamPtr = (char FAR *)(g_world3dData + buf3d3[g_curTileEntry->shape]);
+                                g_modelStreamPtr = (char FAR *)(g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f]);
                                 drawMapTileObject(g_modelStreamPtr,
                                                   (g_curTileEntry->x >> (char)g_tileZoomShift) + screenX,
                                                   (g_curTileEntry->y >> (char)g_tileZoomShift) + screenY);
@@ -265,6 +265,7 @@ void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
     g_modelStreamPtr++;
     g_objDistance = 0;
     advanceModelPointerLod();
+    if ((*g_modelStreamPtr & 0x60) == 0x60) g_modelStreamPtr++; /* spin marker */
     if (g_curLod >= 3) {
         if ((**(char FAR **)&g_modelStreamPtr & 0x40) != g_modelEvenOddBit)
             return;

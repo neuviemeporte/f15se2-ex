@@ -280,7 +280,7 @@ extern const struct Plane planes[19] = {
 /* === Mission generation coordinate tables === */
 
 /* Unit type remapping table - maps unit type to alternative types */
-extern const struct UnitTypeRemap unitTypeRemapTable[] = {
+extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT] = {
     {0, 0},
     {2, 0},
     {6, 1},

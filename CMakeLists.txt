@@ -609,7 +609,7 @@ add_behavior_test(sys_behavior_tests SOURCES
 add_behavior_test(sphere_behavior_tests LINK_CORE)
 add_behavior_test(load_behavior_tests SOURCES
     ${SRC_DIR}/eg3dload.c ${SRC_DIR}/egmath.c ${SRC_DIR}/egdata.c
-    ${SRC_DIR}/egfarbuf.c)
+    ${SRC_DIR}/egfarbuf.c ${SRC_DIR}/r3dmesh.c)
 add_behavior_test(shared_timer_behavior_tests LINK_CORE)
 add_behavior_test(shared_runtime_behavior_tests SOURCES
     ${SRC_DIR}/shared/cleanup.c ${SRC_DIR}/shared/drawstr.c)

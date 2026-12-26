@@ -261,6 +261,157 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
     return consumed;
 }
 
+/* ---- model checker ------------------------------------------------------ */
+
+/* The renderers trust the stream: their limits are fixed arrays. */
+enum {
+    MAX_RENDER_MODE = 7,   /* g_overlayCenterX/Y */
+    MAX_MODEL_VERTS = 120, /* g_vtxCamX; its last slot is the near-clip vertex */
+    MAX_MODEL_EDGES = 160, /* edge records in flt15_buf2 */
+    MAX_LOD_DEPTH = 8
+};
+
+/* Reads that remember running past the end instead of doing it. */
+struct ModelReader {
+    const uint8 *p;
+    const uint8 *end;
+    bool ok;
+};
+
+static void skipBytes(ModelReader *r, int count) {
+    if (r->end - r->p < count) {
+        r->ok = false;
+        r->p = r->end;
+    } else {
+        r->p += count;
+    }
+}
+
+static int readByte(ModelReader *r) {
+    const uint8 *at = r->p;
+    skipBytes(r, 1);
+    return r->ok ? *at : 0;
+}
+
+/* Reads `count` bytes that must all be below `bound`. */
+static bool indicesBelow(ModelReader *r, int count, int bound) {
+    while (count-- > 0) {
+        if (readByte(r) >= bound) return false;
+    }
+    return r->ok;
+}
+
+static bool checkCommands(ModelReader *r, int count, int maskBytes, int nEdges) {
+    while (count-- > 0) {
+        if ((readByte(r) & 3) == 1) {
+            const int edges = readByte(r);
+            if (edges == 0 || edges > R3DMESH_MAX_FACE_EDGES) return false;
+            if (!indicesBelow(r, edges, nEdges)) return false;
+        } else {
+            skipBytes(r, maskBytes);
+            if (!indicesBelow(r, 1, nEdges)) return false;
+        }
+        skipBytes(r, 1); /* colour */
+        if (!r->ok) return false;
+    }
+    return true;
+}
+
+/* The 0xff form: a tree giving the order of the command groups, then the offset and
+ * length of each group. A group may be reached once, or the walk would not end. */
+static bool checkCommandGroups(ModelReader *r, int groups, int maskBytes, int nEdges) {
+    const uint8 *tree = r->p;
+    const uint8 *offsets = tree + 1 + groups * 2;
+    const uint8 *counts = offsets + groups * 2;
+    const uint8 *data = counts + groups;
+    uint8 pending[R3DMESH_MAX_NORMALS + 2];
+    uint32 seen = 0;
+    int nPending = 0;
+
+    if (groups == 0) return true; /* draws nothing */
+    skipBytes(r, 1 + groups * 5);
+    if (!r->ok) return false;
+    pending[nPending++] = tree[0];
+    while (nPending > 0) {
+        const int group = pending[--nPending];
+        if (group >= groups || (seen >> group & 1)) return false;
+        seen |= (uint32)1 << group;
+        if (counts[group] == 0) return false;
+        for (int side = 0; side < 2; side++) {
+            const uint8 child = tree[1 + group * 2 + side];
+            if (child != 0xff) pending[nPending++] = child;
+        }
+    }
+    for (int group = 0; group < groups; group++) {
+        const int offset = rdI16(offsets + group * 2);
+        ModelReader commands = {data, r->end, true};
+        if (offset < 0) return false;
+        skipBytes(&commands, offset);
+        if (!checkCommands(&commands, counts[group], maskBytes, nEdges)) return false;
+    }
+    return true;
+}
+
+static bool checkBody(ModelReader *r, int nRefs) {
+    int op = readByte(r);
+    if ((op & 0x60) == 0x60) op = readByte(r); /* spin marker */
+    if ((op & 0x3f) == 0x3f) {
+        skipBytes(r, 1);
+        return r->ok;
+    }
+    if ((op & 0x3f) == 0x3e) {
+        skipBytes(r, 1);
+        const int points = readByte(r);
+        return points != 0 && indicesBelow(r, points, nRefs);
+    }
+
+    const int nNormals = op & 0x1f;
+    const int maskBytes = nNormals > 16 ? 4 : 2;
+    skipBytes(r, nNormals * 8);
+
+    const int vertexByte = readByte(r);
+    const int nVerts = vertexByte & 0x7f;
+    if (nVerts > MAX_MODEL_VERTS) return false;
+    for (int i = 0; i < nVerts; i++) {
+        skipBytes(r, maskBytes);
+        if (vertexByte & 0x80) {
+            if (!indicesBelow(r, 1, nRefs)) return false;
+        } else {
+            skipBytes(r, 6);
+        }
+    }
+
+    const int nEdges = readByte(r);
+    if (nEdges > MAX_MODEL_EDGES) return false;
+    for (int i = 0; i < nEdges; i++) {
+        skipBytes(r, maskBytes);
+        if (!indicesBelow(r, 2, nVerts)) return false;
+    }
+
+    const int commands = readByte(r);
+    if (!r->ok) return false;
+    if (commands == 0xff) return checkCommandGroups(r, nNormals, maskBytes, nEdges);
+    return checkCommands(r, commands, maskBytes, nEdges);
+}
+
+/* Both branches of every LOD header. The depth limit also catches a chain that
+ * leads back to itself. */
+static bool checkLods(const uint8 *data, int size, int pos, int nRefs, int depth) {
+    if (pos < 0 || pos >= size) return false;
+    if (!(data[pos] & 0x80)) {
+        ModelReader r = {data + pos, data + size, true};
+        return checkBody(&r, nRefs);
+    }
+    if (depth == MAX_LOD_DEPTH || size - pos < 3) return false;
+    return checkLods(data, size, pos + 3, nRefs, depth + 1) &&
+           checkLods(data, size, pos + rdI16(data + pos + 1), nRefs, depth + 1);
+}
+
+bool r3dmesh_check(const uint8 *data, int size, int offset, int nRefs) {
+    return offset >= 0 && offset < size && data[offset] <= MAX_RENDER_MODE &&
+           checkLods(data, size, offset + 1, nRefs, 0);
+}
+
 /* ---- game-pool binding + bounding size ---------------------------------- */
 
 static Mesh s_meshScratch; /* large; keep off the stack */

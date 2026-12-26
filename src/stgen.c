@@ -364,6 +364,39 @@ int16 approxDistance(int16 dx, int16 dy) {
     return dist;
 }
 
+/* Site types that mission generation can look up and replace. */
+static bool unitTypeValid(int type) {
+    return type >= 0 && type < UNIT_REMAP_COUNT &&
+           unitTypeRemapTable[type].upgrade < UNIT_REMAP_COUNT &&
+           unitTypeRemapTable[type].downgrade < UNIT_REMAP_COUNT;
+}
+
+/* The numbers in the file that are used as an index. Returns NULL, or what is wrong. */
+static const char *checkWorld() {
+    if (wldReadBuf1[0] >= MAX_REGION_SHAPES || wldReadBuf1[1] >= MAX_REGION_SHAPES) {
+        return "Bad wreck shape in world file.";
+    }
+    for (int i = 0; i < readItemSize; i++) {
+        const struct WorldObject *obj = &worldObjects[i];
+        if ((uint8)obj->objectIdx >= MAX_REGION_SHAPES) return "Bad object shape in world file.";
+        if (obj->unitRef >= WORLD_NAME_COUNT) return "Bad place name in world file.";
+        if (!unitTypeValid(obj->unitType)) return "Bad site type in world file.";
+    }
+    for (int i = 0; i < flightUnitCount; i++) {
+        const struct FlightUnit *unit = &flightUnits[i];
+        if (unit->planeType < 0 || unit->planeType >= PLANE_TYPE_COUNT) return "Bad aircraft type in world file.";
+        if (unit->waypointIdx < 0 || unit->waypointIdx >= readItemSize) return "Bad aircraft base in world file.";
+    }
+    for (int i = 0; i < BUF7SIZE; i++) {
+        if ((wldReadBuf7[i] & 0xf) >= TARGET_CATEGORY_COUNT) return "Bad target category in world file.";
+    }
+    for (int i = 0, length = 0; i < WORLD_BUFSZ; i++) {
+        length = wldReadBuf11[i] == 0 ? 0 : length + 1;
+        if (length > MAX_WORLD_NAME) return "A name in the world file is too long.";
+    }
+    return NULL;
+}
+
 /* Returns NULL, or what is wrong with the file. */
 const char *parseWorld(const char *filename) {
     static const char truncated[] = "World file is too short.";
@@ -379,7 +412,8 @@ const char *parseWorld(const char *filename) {
         return truncated;
     }
     if (itemCount < 0 || itemCount > MAX_WORLD_OBJECTS ||
-        groundUnitCount < 0 || groundUnitCount > itemCount || worldObjectCount > itemCount) {
+        groundUnitCount < 0 || groundUnitCount > itemCount ||
+        worldObjectCount <= FIRST_REAL_ITEM || worldObjectCount >= itemCount) {
         fileClose(fileHandle);
         return "Bad object count in world file.";
     }
@@ -409,12 +443,13 @@ const char *parseWorld(const char *filename) {
     wldOffsets[0] = wldReadBuf11;
     nameIdx = 1;
     // iterate over the place name strings in the world data, find null bytes, build char pointer table
-    for (scanPos = 0; scanPos < WORLD_BUFSZ; scanPos++) {
-        if (wldReadBuf11[scanPos] == 0 && nameIdx < 100) {
+    for (scanPos = 0; scanPos < WORLD_BUFSZ - 1; scanPos++) {
+        if (wldReadBuf11[scanPos] == 0 && nameIdx < WORLD_NAME_COUNT) {
             wldOffsets[nameIdx++] = wldReadBuf11 + scanPos + 1;
         }
     }
-    return NULL;
+    while (nameIdx < WORLD_NAME_COUNT) wldOffsets[nameIdx++] = wldReadBuf11 + WORLD_BUFSZ - 1;
+    return checkWorld();
 }
 
 int16 calcBearing(int16 dx, int16 dy) {

@@ -819,7 +819,8 @@ def decode_shape(stream: bytes, shared_pool: Optional[Dict[str, Any]]) -> Dict[s
 #   color; line op 0x00 + u16 mask + edge + color). Faces bound the fill by edges.
 # ==========================================================================
 _MAX_EDGE_RECORDS = 0x1040 // 0x1A   # flt15_buf2 EdgeRec slots
-_MAX_INLINE_VERTICES = 0x7F
+_MAX_INLINE_VERTICES = 120           # g_vtxCamX, less the near-clip slot
+_MAX_FACE_EDGES = 32                 # R3DMESH_MAX_FACE_EDGES
 _VIS_MASK_ALWAYS = 0xFFFF
 
 
@@ -861,6 +862,8 @@ def encode_shape_stream(render_mode, vertices, faces, lines, *, depth_sorted=Tru
             loop = loop[:-1]
         if len(loop) < 3:
             raise ValueError(f"face needs at least 3 distinct vertices, got {loop}")
+        if len(loop) > _MAX_FACE_EDGES:
+            raise ValueError(f"a face with {len(loop)} edges exceeds the {_MAX_FACE_EDGES}-edge limit; split the face")
         color = int(color) & 0xFF
         if color == 0xFF:
             raise ValueError("face color 0xff is the renderer's no-draw sentinel")

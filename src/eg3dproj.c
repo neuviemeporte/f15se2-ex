@@ -224,7 +224,7 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
                         g_objColorBase++;
                     }
                 } else {
-                    if (g_curLod == 4) {
+                    if (g_curLod == 4 && matrix3dt[g_curLod][cell] != 0) {
                         g_curTileEntry = matrix3dt_2[g_curLod][cell];
                         g_modelStreamPtr = g_world3dData + buf3d3[g_curTileEntry->shape];
                         g_objColorBase = 0x400;

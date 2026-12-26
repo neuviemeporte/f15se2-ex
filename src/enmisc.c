@@ -16,10 +16,11 @@ void loadWorldStrings(void) {
     worldStrings[0] = worldStringBuf;
     strIdx = 1;
     pos = 0;
-    while (pos < 750) {
+    while (pos < 749) {
         if (worldStringBuf[pos] == '\0' && strIdx < 100) {
             worldStrings[strIdx++] = &worldStringBuf[pos + 1];
         }
         pos++;
     }
+    while (strIdx < 100) worldStrings[strIdx++] = &worldStringBuf[749]; /* empty */
 }

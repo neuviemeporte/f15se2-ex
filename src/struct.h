@@ -50,6 +50,7 @@ struct FlightUnit {
 STATIC_ASSERT(sizeof(struct FlightUnit) == 36);
 #define FLIGHTUNIT_SIZE 36
 #define MAX_FLIGHT_UNITS 19
+#define PLANE_TYPE_COUNT 19 /* planes[] and aircraftTypes[] */
 
 /* Bits in WorldObject.targetFlags, which egame reads as MapTarget.flags. The .wld files
  * hold all but TRACKING and DESTROYED, which egame sets in flight.
@@ -84,6 +85,11 @@ struct WorldObject {
 STATIC_ASSERT(sizeof(struct WorldObject) == 16);
 #define WORLDOBJECT_SIZE 16
 #define MAX_WORLD_OBJECTS 75
+#define MAX_REGION_SHAPES 97 /* in a .3D3; findWaypointFeatures() adds two target shapes */
+#define MAX_TILES 32         /* per level of a .3DT */
+#define WORLD_NAME_COUNT 100
+#define MAX_WORLD_NAME 30       /* two of them and " at " have to fit strBuf */
+#define TARGET_CATEGORY_COUNT 13 /* columns of g_targetCompatTable */
 
 #define BUF7SIZE 100
 #define BUF10SIZE 0x100
@@ -126,6 +132,7 @@ struct UnitTypeRemap {
 };
 #pragma pack()
 STATIC_ASSERT(sizeof(struct UnitTypeRemap) == 4);
+#define UNIT_REMAP_COUNT 25
 
 #define PILOTNAMELEN 22
 

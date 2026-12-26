@@ -6,6 +6,7 @@
 #include "egdata.h"
 #include "egframe.h"
 #include "egmath.h"
+#include "r3dmesh.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
@@ -66,6 +67,16 @@ bool load15Flt3d3() {
         dest += 0x800;
     }
     fileClose(fileHandle);
+    if (flt15_size < AIRCRAFT_MODEL_COUNT) {
+        printError("Aircraft are missing in 15flt.3d3.");
+        return false;
+    }
+    for (int i = 0; i < (int)flt15_size; i++) {
+        if (!r3dmesh_check((const uint8 *)g_aircraftModels, modelBytes, ((uint16 *)flt15_buf1)[i], 0)) {
+            printBadModel("15flt.3d3", i);
+            return false;
+        }
+    }
     return true;
 }
 

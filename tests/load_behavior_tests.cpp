@@ -4,6 +4,7 @@
 #include "egdata.h"
 #include "egtypes.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -50,50 +51,48 @@ enum LoadOriginalConstant : int {
     kTileObjectX = 11,
     kTileObjectY = -22,
     kTileObjectZ = 33,
-    kTileObjectShapeWord = 0x87,
+    kTileObjectShapeWord = 0x100,
     kTileMatrixReadPrefix = 7,
     kTileObjectWordReads = 4,
     kTileOverflowObjectCount = 573,
     kTileOverflowTriggerObject = 571,
     kObjectOffsetWordCount = 1,
-    kObjectDataBytes = 3,
+    kObjectDataBytes = 5, // the smallest model
+    kObjectRenderMode = 3,
     kObjectDataNearOverflowBytes = 0xADD2,
     kObjectDataTooBigBytes = 0xADD5,
-    kObjectDataSeed = 0x70,
     kPhotoOffsetWordCount = 2,
     kPhotoFirstOffset = 0,
     kPhotoSecondOffset = 0x805,
-    kPhotoObjectDataBytes = 0x808,
-    kPhotoFirstChunkBytes = 0x800,
-    kPhotoSecondChunkBytes = 5,
-    kPhotoThirdChunkBytes = 3,
-    kPhotoFinalStoredBytes = 6,
-    kPhotoDiscardSeed = 0x60,
-    kPhotoFirstDataSeed = 0x61,
-    kPhotoSecondDataSeed = 0x62,
+    kPhotoObjectDataBytes = 0x80a,
+    kPhotoFirstDataBytes = 0x805,
+    kPhotoSecondDataBytes = 5,
+    kPhotoFinalStoredBytes = 10,
+    kPhotoFirstRenderMode = 1,
+    kPhotoSecondRenderMode = 2,
     kTargetSlotSubCount = 1,
     kOptionalObjectTriples = 2,
     kOptionalVertexXCount = 2,
     kOptionalVertexYCount = 1,
     kOptionalVertexZCount = 1,
-    kOptionalSeed1 = 0x21,
-    kOptionalSeed2 = 0x31,
-    kOptionalSeed3 = 0x41,
+    kOptionalIndex1 = 1,
+    kOptionalIndex2 = 0,
+    kOptionalIndex3 = 0,
     kOptionalVertexX0 = 0x1111,
     kOptionalVertexX1 = 0x2222,
     kOptionalVertexY0 = 0x3333,
     kOptionalVertexZ0 = 0x4444,
     kFlt15HeaderWord = 0x1357,
-    kFlt15OffsetWordCount = 2,
-    kFlt15FirstOffset = 0x1111,
-    kFlt15SecondOffset = 0x2222,
+    kFlt15OffsetWordCount = 23,
+    kFlt15FirstOffset = 0x100,
+    kFlt15SecondOffset = 0x200,
     kFlt15ModelBytes = 0x805,
     kFlt15FirstChunkBytes = 0x800,
     kFlt15SecondChunkBytes = 5,
     kFlt15ModelSeed = 0x40,
     kPhotoPresenceOpenCount = 1,
     kObjectMinimalReadCount = 6,
-    kPhotoSubobjectReadCount = 13,
+    kPhotoSubobjectReadCount = 12,
     kPhotoOpenCountWithRetry = 3,
     kPhotoOpenCountWithSubobject = 3,
     kBadSignature = 0x9999,
@@ -210,6 +209,19 @@ void fillPattern(void *ptr, size_t count, int seed) {
     }
 }
 
+// Grid bytes are tile numbers, 0..31.
+void fillTiles(void *ptr, size_t count, int seed) {
+    for (size_t idx = 0; idx < count; ++idx) {
+        static_cast<uint8 *>(ptr)[idx] = static_cast<uint8>((seed + idx) & 0x1f);
+    }
+}
+
+// A model with a render mode and no vertices, edges or commands.
+void writeEmptyModel(void *ptr, size_t count, int renderMode) {
+    std::memset(ptr, 0, count);
+    *static_cast<uint8 *>(ptr) = static_cast<uint8>(renderMode);
+}
+
 void writeInt16(void *ptr, int value) {
     const int16 word = static_cast<int16>(value);
     std::memcpy(ptr, &word, sizeof(word));
@@ -278,19 +290,19 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
             break;
         case 3:
             require(bytes == kGrid1Bytes, "load3DG reads the original top-level grid bytes");
-            fillPattern(ptr, bytes, 0x20);
+            fillTiles(ptr, bytes, 0x01);
             break;
         case 4:
             require(bytes == kGridBytes, "load3DG reads the original second grid buffer");
-            fillPattern(ptr, bytes, 0x30);
+            fillTiles(ptr, bytes, 0x02);
             break;
         case 5:
             require(bytes == kGridBytes, "load3DG reads the original third grid buffer");
-            fillPattern(ptr, bytes, 0x40);
+            fillTiles(ptr, bytes, 0x03);
             break;
         case 6:
             require(bytes == kGridBytes, "load3DG reads the original fourth grid buffer");
-            fillPattern(ptr, bytes, 0x50);
+            fillTiles(ptr, bytes, 0x04);
             break;
         default:
             require(false, "load3DG should issue exactly the original six reads");
@@ -362,7 +374,7 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
                                               : g_objectDataNearOverflowRemaining;
                 require(bytes == static_cast<size_t>(expectedChunk),
                         "load3D3 reads original chunked near-limit object data");
-                fillPattern(ptr, bytes, kObjectDataSeed);
+                std::memset(ptr, 0, bytes);
                 g_objectDataNearOverflowRemaining -= expectedChunk;
             } else {
                 require(bytes == 1, "load3D3 reads the optional-buffer count byte after chunked data");
@@ -396,7 +408,7 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
         case 5:
             require(bytes == kObjectDataBytes,
                     "load3D3 reads the original object-data bytes");
-            fillPattern(ptr, bytes, kObjectDataSeed);
+            writeEmptyModel(ptr, bytes, kObjectRenderMode);
             break;
         case 6:
             require(bytes == 1, "load3D3 reads the optional-buffer count byte");
@@ -405,17 +417,17 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
         case 7:
             require(g_objectOptionalBuffers && bytes == kOptionalObjectTriples,
                     "load3D3 reads original optional buffer 1 bytes");
-            fillPattern(ptr, bytes, kOptionalSeed1);
+            std::memset(ptr, kOptionalIndex1, bytes);
             break;
         case 8:
             require(g_objectOptionalBuffers && bytes == kOptionalObjectTriples,
                     "load3D3 reads original optional buffer 2 bytes");
-            fillPattern(ptr, bytes, kOptionalSeed2);
+            std::memset(ptr, kOptionalIndex2, bytes);
             break;
         case 9:
             require(g_objectOptionalBuffers && bytes == kOptionalObjectTriples,
                     "load3D3 reads original optional buffer 3 bytes");
-            fillPattern(ptr, bytes, kOptionalSeed3);
+            std::memset(ptr, kOptionalIndex3, bytes);
             break;
         case 10:
             require(g_objectOptionalBuffers && bytes == 1,
@@ -465,8 +477,8 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
         case 3:
             require(bytes == sizeof(uint16) * kFlt15OffsetWordCount,
                     "load15Flt3d3 reads the original aircraft offset table");
+            std::fill_n(static_cast<uint16 *>(ptr), kFlt15OffsetWordCount, static_cast<uint16>(kFlt15SecondOffset));
             static_cast<uint16 *>(ptr)[0] = kFlt15FirstOffset;
-            static_cast<uint16 *>(ptr)[1] = kFlt15SecondOffset;
             break;
         case 4:
             require(bytes == sizeof(uint16), "load15Flt3d3 reads the aircraft model byte count");
@@ -476,6 +488,8 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
             require(bytes == kFlt15FirstChunkBytes,
                     "load15Flt3d3 reads the first aircraft model chunk at the original 0x800-byte limit");
             fillPattern(ptr, bytes, kFlt15ModelSeed);
+            writeEmptyModel(static_cast<uint8 *>(ptr) + kFlt15FirstOffset, kObjectDataBytes, 0);
+            writeEmptyModel(static_cast<uint8 *>(ptr) + kFlt15SecondOffset, kObjectDataBytes, 0);
             break;
         case 6:
             require(bytes == kFlt15SecondChunkBytes,
@@ -507,19 +521,14 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
             writeUint16(ptr, kPhotoObjectDataBytes);
             break;
         case 5:
-            require(bytes == kPhotoFirstChunkBytes,
-                    "load3D3 discards full original 0x800-byte photo.3d3 chunks before target data");
-            fillPattern(ptr, bytes, kPhotoDiscardSeed);
+            require(bytes == kPhotoFirstDataBytes,
+                    "load3D3 reads the first target subobject whole");
+            writeEmptyModel(ptr, bytes, kPhotoFirstRenderMode);
             break;
         case 6:
-            require(bytes == kPhotoSecondChunkBytes,
-                    "load3D3 reads the remaining bytes for the first target subobject");
-            fillPattern(ptr, bytes, kPhotoFirstDataSeed);
-            break;
-        case 7:
-            require(bytes == kPhotoThirdChunkBytes,
+            require(bytes == kPhotoSecondDataBytes,
                     "load3D3 reads the second target subobject from the original offset table");
-            fillPattern(ptr, bytes, kPhotoSecondDataSeed);
+            writeEmptyModel(ptr, bytes, kPhotoSecondRenderMode);
             break;
         default:
             require(false, "load3D3 should issue the original photo.3d3 target read sequence");
@@ -603,10 +612,10 @@ int main() {
                 g_readCalls == 6 &&
                 g_closeCalls == kExpectedOneCall,
             "load3DG reads the original grid sections and closes the file");
-    require(buf1_3dg[0] == 0x20 &&
-                buf2_3dg[0] == 0x30 &&
-                buf3_3dg[0] == 0x40 &&
-                buf4_3dg[0] == 0x50,
+    require(buf1_3dg[0] == 0x01 &&
+                buf2_3dg[0] == 0x02 &&
+                buf3_3dg[0] == 0x03 &&
+                buf4_3dg[0] == 0x04,
             "load3DG stores the original grid buffers after the discarded 16-byte header");
     require(std::memcmp(g_topLodGrid,
                         g_theaterGrids + kTheaterIndex * kGridCopyBytes,
@@ -688,9 +697,7 @@ int main() {
                 size3d3 == kObjectOffsetWordCount &&
                 buf3d3[kObjectOffsetWordCount] == kObjectDataBytes,
             "load3D3 preserves the original signature, offset count, and appended end offset");
-    require(static_cast<uint8>(g_world3dData[0]) == kObjectDataSeed &&
-                static_cast<uint8>(g_world3dData[1]) == kObjectDataSeed + 1 &&
-                static_cast<uint8>(g_world3dData[2]) == kObjectDataSeed + 2 &&
+    require(g_world3dData[0] == kObjectRenderMode &&
                 size3d3_3 == 0,
             "load3D3 reads object bytes and skips optional vertex buffers when the count is zero");
     require(g_openCalls == kExpectedTwoCalls &&
@@ -722,7 +729,7 @@ int main() {
                 g_readCalls == kPhotoSubobjectReadCount &&
                 g_closeCalls == kPhotoOpenCountWithSubobject,
             "load3D3 opens photo.3d3 again and reads the original target-subobject stream");
-    require(static_cast<uint8>(g_world3dData[kObjectDataBytes]) == kPhotoSecondDataSeed &&
+    require(g_world3dData[kObjectDataBytes] == kPhotoSecondRenderMode &&
                 buf3d3[kObjectOffsetWordCount + 1] == kPhotoFinalStoredBytes,
             "load3D3 preserves the original photo subobject overwrite and appended end-offset behavior");
 
@@ -763,9 +770,9 @@ int main() {
     g_objectOptionalBuffers = true;
     load3D3(regnStr);
     require(size3d3_3 == kOptionalObjectTriples &&
-                static_cast<uint8>(buf3d3_1[0]) == kOptionalSeed1 &&
-                static_cast<uint8>(buf3d3_2[0]) == kOptionalSeed2 &&
-                static_cast<uint8>(buf3d3_3[0]) == kOptionalSeed3 &&
+                static_cast<uint8>(buf3d3_1[0]) == kOptionalIndex1 &&
+                static_cast<uint8>(buf3d3_2[0]) == kOptionalIndex2 &&
+                static_cast<uint8>(buf3d3_3[0]) == kOptionalIndex3 &&
                 g_replayLog.vertexX[0] == kOptionalVertexX0 &&
                 g_replayLog.vertexX[1] == kOptionalVertexX1 &&
                 reinterpret_cast<int16 *>(g_modelVertY)[0] == kOptionalVertexY0 &&

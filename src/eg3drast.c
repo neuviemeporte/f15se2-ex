@@ -1226,6 +1226,7 @@ static void renderPrimitiveList(unsigned char far *p) {
         unsigned long mask = ((unsigned long)(uint16)g_vtxSignMask.Hi << 16) | (uint16)g_vtxSignMask.Lo;
         int cnt = g_modelEdgeCount;
         int i;
+        if (cnt == 0) return; /* no groups: an empty shape */
         for (i = 0; i < cnt; i++) {
             byte_36BAE[0x42 + i] = (mask & 1) ? 0x00 : 0xff;
             mask >>= 1;

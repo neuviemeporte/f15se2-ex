@@ -5,6 +5,7 @@
 
 /* The loaders show a message and return false when a file is damaged. */
 bool load3DAll();
+void printBadModel(const char *fileName, int shape);
 void printError(const char *);
 void strcpyFromDot(char *dst, const char *src);
 
