@@ -63,7 +63,9 @@ struct Vec3 {
     int x, y, z; // model space: x right, y forward, z up
 };
 
-int g_modelBytesUsed = 0;
+// Offset 0 is the region's ground square, which is skipped below and above DETAIL_HIGH.
+constexpr int kFirstModelOffset = 0x100;
+int g_modelBytesUsed = kFirstModelOffset;
 int g_failedScenes = 0;
 
 // Builds one display-list model with inline vertices and no face normals.
@@ -209,7 +211,45 @@ void checkFrame(const char *name, int maxDiffPixels = kMaxDiffPixels) {
     r3d_present(gfx_getPageSurface(0), 0);
 }
 
+int litPixels(int detailLevel, R3DMesh mesh) {
+    g_detailLevel = detailLevel;
+    g_curLod = kLodObject;
+    beginMainScene(g_fullView, 0, 0, 0);
+    r3d_endScene();
+    std::vector<uint8> empty((size_t)kWindowWidth * kWindowHeight * 3), drawn(empty.size());
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, kWindowWidth, kWindowHeight, GL_RGB, GL_UNSIGNED_BYTE, empty.data());
+    r3d_present(gfx_getPageSurface(0), 0);
+    beginMainScene(g_fullView, 0, 0, 0);
+    submit(mesh, {0, 900, 0});
+    r3d_endScene();
+    glReadPixels(0, 0, kWindowWidth, kWindowHeight, GL_RGB, GL_UNSIGNED_BYTE, drawn.data());
+    r3d_present(gfx_getPageSurface(0), 0);
+    int changed = 0;
+    for (size_t i = 0; i < empty.size(); i += 3)
+        changed += std::memcmp(&empty[i], &drawn[i], 3) != 0;
+    return changed;
+}
+
 // ---- scenes ----------------------------------------------------------------
+
+// The region's first model is its ground square, needed only where the horizon
+// leaves the ground unfilled.
+void test_groundSquareOnlyAtHighDetail() {
+    ModelBuilder square(kOpcodeSorted);
+    square.polygon({{-120, 0, -90}, {120, 0, -90}, {120, 0, 90}, {-120, 0, 90}}, 1);
+    const int used = g_modelBytesUsed;
+    g_modelBytesUsed = 0;
+    const R3DMesh first = square.finish();
+    require(g_modelBytesUsed <= kFirstModelOffset, "the ground square fits before the other models");
+    g_modelBytesUsed = used;
+    const R3DMesh other = square.finish();
+    for (int level = DETAIL_LOW; level <= 4; level++) {
+        require((litPixels(level, first) > 0) == (level == DETAIL_HIGH),
+                "the first model is drawn only at DETAIL_HIGH");
+        require(litPixels(level, other) > 0, "other models are drawn at every detail level");
+    }
+}
 
 // Filled faces, self-occlusion, occlusion between objects and wire lines.
 void test_filledModel() {
@@ -416,6 +456,7 @@ int main() {
     gfx_setMode13();
     setupPalette();
 
+    test_groundSquareOnlyAtHighDetail();
     test_filledModel();
     test_coplanarFaces();
     test_fogAndHorizon();

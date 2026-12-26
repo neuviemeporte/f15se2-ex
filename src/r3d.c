@@ -2,6 +2,8 @@
  * Backends are probed in preference order; the first whose init() claims the
  * environment wins. Software is last and always claims. */
 #include "r3d.h"
+#include "egdata.h"
+#include "egtypes.h"
 #include "log.h"
 
 #include <SDL3/SDL.h> /* SDL_getenv */
@@ -79,7 +81,12 @@ const char *r3d_backendName(void) { return g_r3d ? g_r3d->name() : "none"; }
 R3DMesh r3d_registerMesh(R3DMesh raw) { return g_r3d->registerMesh(raw); }
 void r3d_releaseMesh(R3DMesh mesh) { g_r3d->releaseMesh(mesh); }
 void r3d_beginScene(const R3DScene *scene) { g_r3d->beginScene(scene); }
-void r3d_submit(const R3DSubmit *sub) { g_r3d->submit(sub); }
+void r3d_submit(const R3DSubmit *sub) {
+    /* The region's first model is a plain ground square. Only DETAIL_HIGH needs it:
+     * there the horizon leaves the ground unfilled. */
+    if (sub->mesh == (R3DMesh)g_world3dData && g_detailLevel != DETAIL_HIGH) return;
+    g_r3d->submit(sub);
+}
 void r3d_submitLine(const R3DLine *line) { g_r3d->submitLine(line); }
 void r3d_endScene(void) { g_r3d->endScene(); }
 

@@ -2147,7 +2147,6 @@ void far projectSceneObject(char far *model, int yaw, int pitch, int roll,
 
     skipDisplayListByLod(&p);
     opcode = *p;
-    /* The original draws the region's first model only at DETAIL_HIGH; here it is always drawn. */
     cl = opcode;
     if ((opcode & MODEL_STORE_TRANSFORM_MASK) == MODEL_STORE_TRANSFORM_MASK) {
         int idx = (*p) & MODEL_TRANSFORM_SLOT_MASK;
