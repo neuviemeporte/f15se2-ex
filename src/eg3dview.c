@@ -15,8 +15,8 @@
 #include <dos.h>
 #include <memory.h>
 
-void loadRegion3D() {
-    load3DAll();
+bool loadRegion3D() {
+    return load3DAll();
 }
 
 //

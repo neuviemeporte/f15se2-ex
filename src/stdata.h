@@ -67,7 +67,6 @@ extern uint16 terrainBuf1[];
 extern struct TerrainCountTable terrainTileCounts[];
 extern int16 gridSignature;
 extern int16 terrainDirtyFlag;
-extern int16 gridValidFlag;
 extern int16 missionMidX;
 extern int16 missionMidY;
 extern unsigned int missionTargetX;

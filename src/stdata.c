@@ -32,7 +32,6 @@ extern const int gridLevelSize[] = {0, 0x1000, 0x2000, 0x400, 0x100, 0x40, 0x10,
 int16 gridSignature = 0x3232;
 int16 terrainSignature = 0x3131;
 int16 terrainDirtyFlag = 0;
-int16 gridValidFlag = 0;
 
 /* regn.xxx buffer: regnPlhPtr's strcpy/fopen target, overwritten with the
    per-theater region filename (plhFiles[theater]). */
@@ -424,9 +423,9 @@ char wldReadBuf11[0x2EE];
 struct TerrainPtrTable terrainTilePtrs[5];
 uint16 worldObjectCount;
 char scenarioFoundArr[6];
-struct WorldObject worldObjects[0x4B];
+struct WorldObject worldObjects[MAX_WORLD_OBJECTS];
 char terrainGrid[256];
-struct FlightUnit flightUnits[0x13];
+struct FlightUnit flightUnits[MAX_FLIGHT_UNITS];
 int16 groundUnitCount;
 uint8 wldReadBuf1[2];
 uint8 gridBuf1[17];

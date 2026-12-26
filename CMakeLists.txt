@@ -628,6 +628,7 @@ target_compile_options(signed_ratio_behavior_tests PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-funsigned-char>
     $<$<CXX_COMPILER_ID:MSVC>:/J>)
 add_behavior_test(file_io_behavior_tests LINK_CORE)
+add_behavior_test(asset_loader_behavior_tests LINK_CORE)
 add_behavior_test(gameplay_behavior_tests LINK_CORE)
 add_behavior_test(combat_behavior_tests LINK_CORE)
 add_behavior_test(input_behavior_tests LINK_CORE)

@@ -4,7 +4,8 @@
 #include "inttype.h"
 
 int16 mystrlen(const char *str);
-void missionGenerate(void);
+/* Returns false, after telling the player, when the theater files are damaged. */
+bool missionGenerate(void);
 char *getItemCoordStr(int16);
 void buildTargetLabel(int16 idx);
 

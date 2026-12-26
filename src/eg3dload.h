@@ -3,7 +3,8 @@
 /* public interface of eg3dload.c */
 #include "egtypes.h"
 
-void load3DAll();
+/* The loaders show a message and return false when a file is damaged. */
+bool load3DAll();
 void printError(const char *);
 void strcpyFromDot(char *dst, const char *src);
 

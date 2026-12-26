@@ -49,6 +49,7 @@ struct FlightUnit {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct FlightUnit) == 36);
 #define FLIGHTUNIT_SIZE 36
+#define MAX_FLIGHT_UNITS 19
 
 /* Bits in WorldObject.targetFlags, which egame reads as MapTarget.flags. The .wld files
  * hold all but TRACKING and DESTROYED, which egame sets in flight.
@@ -82,6 +83,7 @@ struct WorldObject {
 #pragma pack()
 STATIC_ASSERT(sizeof(struct WorldObject) == 16);
 #define WORLDOBJECT_SIZE 16
+#define MAX_WORLD_OBJECTS 75
 
 #define BUF7SIZE 100
 #define BUF10SIZE 0x100

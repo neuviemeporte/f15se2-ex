@@ -21,7 +21,7 @@
 #include <string.h>
 
 /* Private helpers for this translation unit. */
-void drawCockpit();
+bool drawCockpit();
 void runGameSession();
 
 /* Restore mutable EGAME globals that the DOS executable reinitialized whenever
@@ -62,8 +62,11 @@ int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
     }
     gfxBufPtr = commData->gfxInitResult;
     setupInstrumentLayoutFar();
-    drawCockpit();
-    runGameSession();
+    if (drawCockpit()) {
+        runGameSession();
+    } else {
+        commData->missionAborted = 1;
+    }
     if (commData->setupUseJoy == 1) {
         restoreJoystickData(commData->joyData);
     }
@@ -71,11 +74,12 @@ int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
     return exitCode;
 }
 
-void drawCockpit() {
+/* Returns false when the mission data could not be loaded. */
+bool drawCockpit() {
     initMissionStrings();
-    load15Flt3d3();
+    if (!load15Flt3d3()) return false;
     strcpy(regnStr, scenarioPlh[gameData->theater]);
-    loadRegion3D();
+    if (!loadRegion3D()) return false;
     {
         /* Verify the mesh decoder against the just-loaded world models, once
          * per process. */
@@ -104,6 +108,7 @@ void drawCockpit() {
      * from here. */
     if (!g_eg2dBacking) g_eg2dBacking = gfx_allocImage(320, 200);
     gfx_captureToImage(g_eg2dBacking, 1, 0, 96, 0, 96, 320, 104);
+    return true;
 }
 
 void runGameSession() {

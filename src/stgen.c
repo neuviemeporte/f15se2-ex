@@ -4,6 +4,7 @@
 #include "stcode.h"
 #include "stdata.h"
 #include "stgen.h"
+#include "stmissn.h"
 #include "stparse.h"
 #include "strand.h"
 #include "stterr.h"
@@ -25,19 +26,27 @@ int16 findOrPlaceItem(int16, int16, int16);
 int16 itemDistance(int16, int16);
 void positionUnit(int16, int16);
 int16 approxDistance(int16, int16);
-void parseWorld(const char *);
+const char *parseWorld(const char *);
 int16 calcBearing(int16, int16);
 char *formatGridRef(int16, int16);
 int16 clampValue(int16, int16, int16);
 
-void missionGenerate() {
+bool missionGenerate() {
+    const char *error;
     difficultySaved = gameData->difficulty;
     theaterSaved = gameData->theater & 3;
     flag4Saved = gameData->isCampaignMission;
-    parseWorld(worldFiles[gameData->theater]);
-    mystrcpy(regnPlhPtr, plhFiles[gameData->theater]);
-    parseGridTerrain();
+    error = parseWorld(worldFiles[gameData->theater]);
+    if (error == NULL) {
+        mystrcpy(regnPlhPtr, plhFiles[gameData->theater]);
+        error = parseGridTerrain();
+    }
+    if (error != NULL) {
+        showMissionError(error);
+        return false;
+    }
     runGenerator();
+    return true;
 }
 
 void runGenerator() {
@@ -355,22 +364,47 @@ int16 approxDistance(int16 dx, int16 dy) {
     return dist;
 }
 
-void parseWorld(const char *filename) {
+/* Returns NULL, or what is wrong with the file. */
+const char *parseWorld(const char *filename) {
+    static const char truncated[] = "World file is too short.";
     int nameIdx, scanPos;
-    if ((fileHandle = openFile(filename, 0)) == NULL) return;
+    int16 itemCount, flightCount;
+    if ((fileHandle = openFile(filename, 0)) == NULL) return "Open Error on *.WLD";
     // fileRead(buffer, size, count, stream)
-    fileRead(wldReadBuf1, 2, 1, fileHandle);
-    fileRead(&readItemSize, 2, 1, fileHandle);
-    fileRead(&groundUnitCount, 2, 1, fileHandle);
-    fileRead(&worldObjectCount, 2, 1, fileHandle);
-    fileRead(worldObjects, WORLDOBJECT_SIZE, readItemSize, fileHandle);
-    fileRead(&flightUnitCount, 2, 1, fileHandle);
-    fileRead(flightUnits, FLIGHTUNIT_SIZE, flightUnitCount, fileHandle);
-    fileRead(wldReadBuf7, BUF7SIZE, 1, fileHandle);
-    fileRead(wldReadBuf8, BUF7SIZE, 1, fileHandle);
-    fileRead(objectTypeTable, BUF7SIZE, 1, fileHandle);
-    fileRead(terrainGrid, 1, BUF10SIZE, fileHandle);
-    fileRead(wldReadBuf11, 1, WORLD_BUFSZ, fileHandle);
+    if (fileRead(wldReadBuf1, 2, 1, fileHandle) != 1 ||
+        fileRead(&itemCount, 2, 1, fileHandle) != 1 ||
+        fileRead(&groundUnitCount, 2, 1, fileHandle) != 1 ||
+        fileRead(&worldObjectCount, 2, 1, fileHandle) != 1) {
+        fileClose(fileHandle);
+        return truncated;
+    }
+    if (itemCount < 0 || itemCount > MAX_WORLD_OBJECTS ||
+        groundUnitCount < 0 || groundUnitCount > itemCount || worldObjectCount > itemCount) {
+        fileClose(fileHandle);
+        return "Bad object count in world file.";
+    }
+    readItemSize = itemCount;
+    if (fileRead(worldObjects, WORLDOBJECT_SIZE, itemCount, fileHandle) != (size_t)itemCount ||
+        fileRead(&flightCount, 2, 1, fileHandle) != 1) {
+        fileClose(fileHandle);
+        return truncated;
+    }
+    if (flightCount < 0 || flightCount > MAX_FLIGHT_UNITS) {
+        fileClose(fileHandle);
+        return "Bad aircraft count in world file.";
+    }
+    flightUnitCount = flightCount;
+    if (fileRead(flightUnits, FLIGHTUNIT_SIZE, flightCount, fileHandle) != (size_t)flightCount ||
+        fileRead(wldReadBuf7, BUF7SIZE, 1, fileHandle) != 1 ||
+        fileRead(wldReadBuf8, BUF7SIZE, 1, fileHandle) != 1 ||
+        fileRead(objectTypeTable, BUF7SIZE, 1, fileHandle) != 1 ||
+        fileRead(terrainGrid, 1, BUF10SIZE, fileHandle) != BUF10SIZE) {
+        fileClose(fileHandle);
+        return truncated;
+    }
+    /* The names run to the end of the file and never fill the buffer. */
+    memset(wldReadBuf11, 0, WORLD_BUFSZ);
+    fileRead(wldReadBuf11, 1, WORLD_BUFSZ - 1, fileHandle);
     fileClose(fileHandle);
     wldOffsets[0] = wldReadBuf11;
     nameIdx = 1;
@@ -380,6 +414,7 @@ void parseWorld(const char *filename) {
             wldOffsets[nameIdx++] = wldReadBuf11 + scanPos + 1;
         }
     }
+    return NULL;
 }
 
 int16 calcBearing(int16 dx, int16 dy) {

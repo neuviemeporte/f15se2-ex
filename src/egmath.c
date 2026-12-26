@@ -18,29 +18,55 @@
 #include <dos.h>
 #include <memory.h>
 
-void load15Flt3d3() {
-    int16 bytesLeft, chunkSize;
+bool load15Flt3d3() {
+    static const char truncated[] = "15flt.3d3 is too short.";
+    uint16 modelBytes;
+    int bytesLeft, chunkSize;
     char FAR *dest;
     strcpyFromDot(a15flt_xxx, ".3D3");
     fileHandle = openFile(a15flt_xxx, 0);
     if (fileHandle == NULL) {
         printError("Open Error on *.3D3");
-        return;
+        return false;
     }
-    fileRead(&flt15HeaderWord, 2, 1, fileHandle);
-    fileRead(&flt15_size, 2, 1, fileHandle);
-    fileRead(flt15_buf1, 2, flt15_size, fileHandle);
-    fileRead(&bytesLeft, 2, 1, fileHandle);
+    if (fileRead(&flt15HeaderWord, 2, 1, fileHandle) != 1 ||
+        fileRead(&flt15_size, 2, 1, fileHandle) != 1) {
+        fileClose(fileHandle);
+        printError(truncated);
+        return false;
+    }
+    if (flt15_size * 2 > sizeof(flt15_buf1)) {
+        fileClose(fileHandle);
+        printError("Too many aircraft in 15flt.3d3.");
+        return false;
+    }
+    if (fileRead(flt15_buf1, 2, flt15_size, fileHandle) != flt15_size ||
+        fileRead(&modelBytes, 2, 1, fileHandle) != 1) {
+        fileClose(fileHandle);
+        printError(truncated);
+        return false;
+    }
+    if (modelBytes > WORLD3D_DATA_SIZE - AIRCRAFT_MODELS_OFFSET) {
+        fileClose(fileHandle);
+        printError("Too much data in 15flt.3d3.");
+        return false;
+    }
+    bytesLeft = modelBytes;
     dest = g_aircraftModels;
     /* Original staged each chunk through a near buffer and movedata'd it into the
      * far model region; natively g_aircraftModels is a real buffer, read into it. */
     while (bytesLeft > 0) {
         chunkSize = bytesLeft <= 0x800 ? bytesLeft : 0x800;
-        fileRead(dest, 1, chunkSize, fileHandle);
+        if (fileRead(dest, 1, chunkSize, fileHandle) != (size_t)chunkSize) {
+            fileClose(fileHandle);
+            printError(truncated);
+            return false;
+        }
         bytesLeft -= 0x800;
         dest += 0x800;
     }
     fileClose(fileHandle);
+    return true;
 }
 
 static void drawWorldObjectCore(int16 shapeId, int isShadow,

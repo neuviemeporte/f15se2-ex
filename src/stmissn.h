@@ -10,6 +10,8 @@ void missionSelect(void);
 int16 askRepeatMission(void);
 void checkDiskA(void);
 void missionDecode(void);
+/* Show a load error on the briefing board and wait for a key. */
+void showMissionError(const char *msg);
 void printMission(void);
 int16 pollMenuInput();
 

@@ -10,93 +10,71 @@
 #include <dos.h>
 
 /* Private helpers for this translation unit. */
-void parseTerrain(char *dest);
-void parseGrid();
-int16 showMsgWaitKey(const char *);
+const char *parseTerrain(char *dest);
+const char *parseGrid();
 void replaceExtension(char *dest, const char *source);
 
-void parseGridTerrain(void) {
-    parseGrid();
-    parseTerrain(regnPlhPtr);
+const char *parseGridTerrain(void) {
+    const char *error = parseGrid();
+    if (error == NULL) error = parseTerrain(regnPlhPtr);
     terrainDirtyFlag = 0;
+    return error;
 }
 
-void parseTerrain(char *filename) {
+static const char *parseFailed(const char *error) {
+    fileClose(fileHandle);
+    return error;
+}
+
+const char *parseTerrain(char *filename) {
+    static const char truncated[] = "Tile file is too short.";
     int16 tileIdx, level, tileOffset, entry;
     uint16 tileNum;
+    struct TerrainTile *tile;
     replaceExtension(filename, ".3dT");
-    if ((fileHandle = openFile(filename, 0)) == 0) {
-        showMsgWaitKey("Open Error on *.3DT, assuming new file !");
-    } else {
-        fileRead(&terrainSignature, 2, 1, fileHandle);
-        if (terrainSignature != TERRAIN_MAGIC) {
-            showMsgWaitKey("Bad Tile file format.");
-        } else {
-            fileRead(terrainBuf1, 2, 5, fileHandle);
-            for (level = 0; level < 5; level++) {
-                if (terrainBuf1[level] > 32) {
-                    showMsgWaitKey("Too many tiles.");
-                    return;
-                }
-                fileRead(&terrainTileCounts[level], 2, terrainBuf1[level], fileHandle);
-            }
-            tileOffset = 0;
-            for (level = 0; level < 5; level = level + 1) {
-                for (entry = 0; terrainBuf1[level] > entry; entry++) {
-                    terrainTilePtrs[level].entries[entry] = (struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset);
-                    for (tileNum = 0; tileNum < terrainTileCounts[level].entries[entry]; tileNum++) {
-                        if (tileOffset > 3500) {
-                            showMsgWaitKey("Too much tile data");
-                            return;
-                        }
-                        fileRead(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf3, 2, 1, fileHandle);
-                        fileRead(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf4, 2, 1, fileHandle);
-                        fileRead(&((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->buf5, 2, 1, fileHandle);
-                        fileRead(&tileIdx, 2, 1, fileHandle);
-                        ((struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset))->idx = tileIdx;
-                        tileOffset += sizeof(struct TerrainTile);
-                    }
-                }
+    if ((fileHandle = openFile(filename, 0)) == 0) return "Open Error on *.3DT";
+    if (fileRead(&terrainSignature, 2, 1, fileHandle) != 1) return parseFailed(truncated);
+    if (terrainSignature != TERRAIN_MAGIC) return parseFailed("Bad Tile file format.");
+    if (fileRead(terrainBuf1, 2, 5, fileHandle) != 5) return parseFailed(truncated);
+    for (level = 0; level < 5; level++) {
+        if (terrainBuf1[level] > 32) return parseFailed("Too many tiles.");
+        if (fileRead(&terrainTileCounts[level], 2, terrainBuf1[level], fileHandle) != terrainBuf1[level]) {
+            return parseFailed(truncated);
+        }
+    }
+    tileOffset = 0;
+    for (level = 0; level < 5; level = level + 1) {
+        for (entry = 0; terrainBuf1[level] > entry; entry++) {
+            terrainTilePtrs[level].entries[entry] = (struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset);
+            for (tileNum = 0; tileNum < terrainTileCounts[level].entries[entry]; tileNum++) {
+                if (tileOffset > 3500) return parseFailed("Too much tile data");
+                tile = (struct TerrainTile *)((uint8 *)terrainTileBlock + tileOffset);
+                if (fileRead(&tile->buf3, 2, 1, fileHandle) != 1 ||
+                    fileRead(&tile->buf4, 2, 1, fileHandle) != 1 ||
+                    fileRead(&tile->buf5, 2, 1, fileHandle) != 1 ||
+                    fileRead(&tileIdx, 2, 1, fileHandle) != 1) return parseFailed(truncated);
+                tile->idx = tileIdx;
+                tileOffset += sizeof(struct TerrainTile);
             }
         }
-        fileClose(fileHandle);
     }
+    fileClose(fileHandle);
+    return NULL;
 }
 
 /* ---- merged from stgrid.c ---- */
-void parseGrid() {
-    int16 idx;
+const char *parseGrid() {
     replaceExtension(regnPlhPtr, ".3dG");
-    if ((fileHandle = openFile(regnPlhPtr, 0)) == 0) {
-        showMsgWaitKey("Open Error on *.3DG, assuming new file !");
-        idx = 0;
-        do {
-            gridBuf1[idx] = idx;
-            idx++;
-        } while (idx < 16);
-        nearmemset(gridBuf2, 0, 0x100);
-        nearmemset(gridBuf3, 0, 0x200);
-        nearmemset(gridBuf4, 0, 0x200);
-        nearmemset(gridBuf5, 0, 0x200);
-        gridValidFlag = 0;
-        return;
-    }
-    fileRead(&gridSignature, 2, 1, fileHandle);
-    if (gridSignature != GRID_MAGIC) {
-        showMsgWaitKey("Bad Grid file format.");
-    } else {
-        fileRead(gridBuf1, 1, 16, fileHandle);
-        fileRead(gridBuf2, 1, 0x100, fileHandle);
-        fileRead(gridBuf3, 1, 0x200, fileHandle);
-        fileRead(gridBuf4, 1, 0x200, fileHandle);
-        fileRead(gridBuf5, 1, 0x200, fileHandle);
-    }
+    if ((fileHandle = openFile(regnPlhPtr, 0)) == 0) return "Open Error on *.3DG";
+    if (fileRead(&gridSignature, 2, 1, fileHandle) != 1) return parseFailed("Grid file is too short.");
+    if (gridSignature != GRID_MAGIC) return parseFailed("Bad Grid file format.");
+    if (fileRead(gridBuf1, 1, 16, fileHandle) != 16 ||
+        fileRead(gridBuf2, 1, 0x100, fileHandle) != 0x100 ||
+        fileRead(gridBuf3, 1, 0x200, fileHandle) != 0x200 ||
+        fileRead(gridBuf4, 1, 0x200, fileHandle) != 0x200 ||
+        fileRead(gridBuf5, 1, 0x200, fileHandle) != 0x200) return parseFailed("Grid file is too short.");
     fileClose(fileHandle);
-}
-
-int16 showMsgWaitKey(const char *msg) {
-    doNothing2(msg, 0, 96, 0x0f);
-    return misc_getKey();
+    return NULL;
 }
 
 void replaceExtension(char *path, const char *source) {

@@ -389,6 +389,20 @@ void missionDecode() {
     animateArm(armPosition, armPosition);
 }
 
+void showMissionError(const char *msg) {
+    LogError(("%s", msg));
+    clearBriefing();
+    page1Desc.color = COLOR_BRIEF_DESC_HL;
+    drawStringCentered(page1NumPtr, "Cannot load this mission", 113, 60, 185);
+    drawStringCentered(page1NumPtr, msg, 113, 72, 185);
+    enableHighlight = 0;
+    timerCounter3 = 6;
+    animateArm(armPosition, armPosition);
+    clearKeybuf();
+    waitJoyKey();
+    clearBriefing();
+}
+
 void printMission() {
     int armStep;
     clearBriefing();

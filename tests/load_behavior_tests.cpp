@@ -11,10 +11,10 @@
 
 typedef struct SDL_IOStream SDL_IOStream;
 
-extern void load3DG(void);
-extern void load3D3(char *fileName);
-extern void load3DT(char *fileName);
-extern void load15Flt3d3(void);
+extern bool load3DG(void);
+extern bool load3D3(char *fileName);
+extern bool load3DT(char *fileName);
+extern bool load15Flt3d3(void);
 
 char aRegn_xxx[] = "regn.xxx";
 struct Game *gameData = nullptr;
@@ -541,6 +541,7 @@ void drawStringBothPages(const char *text, int x, int y, int color) {
     g_drawLog[g_drawCalls++] = {text, x, y, color};
 }
 
+void log_error(const char *, ...) {}
 void gfx_flipPage(void) { ++g_flipCalls; }
 int misc_getKey(void) { ++g_keyCalls; return 0; }
 void gfx_waitRetrace(void) { ++g_waitRetraceCalls; }
@@ -665,17 +666,17 @@ int main() {
     g_tooManyTiles = true;
     load3DT(regnStr);
     require(g_readCalls == kExpectedTwoCalls &&
-                g_closeCalls == 0 &&
+                g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Too many tiles.") == 0,
-            "load3DT preserves original too-many-tiles error without closing the open handle");
+            "load3DT preserves original too-many-tiles error and closes the file");
 
     resetLoadState();
     g_tileDataOverflow = true;
     load3DT(regnStr);
     require(g_readCalls == kTileMatrixReadPrefix + kTileOverflowTriggerObject * kTileObjectWordReads &&
-                g_closeCalls == 0 &&
+                g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Too much tile data") == 0,
-            "load3DT preserves original late tile-data overflow guard without closing the open handle");
+            "load3DT stops before the tile data overflows and closes the file");
 
     resetLoadState();
     load3D3(regnStr);
@@ -731,7 +732,7 @@ int main() {
     load3D3(regnStr);
     require(g_drawCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "ObjData overflow") == 0,
-            "load3D3 preserves original final object-data overflow guard after photo subobjects");
+            "load3D3 stops before photo subobjects overflow the object data");
 
     resetLoadState();
     g_forcedOpenFailureFile = LoaderFile::Object3D3;

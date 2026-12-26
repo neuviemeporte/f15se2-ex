@@ -23,6 +23,9 @@ int start_main(void) {
     uint16 difficulty;
     int16 theater;
     int16 titleFadeDac;
+    int16 missionAborted = commData->missionAborted;
+
+    commData->missionAborted = 0;
 
     installCBreakHandler();
     /* gfx/misc/sound are called directly in the merged build — no overlay
@@ -95,11 +98,11 @@ int start_main(void) {
     gameData->rand = 12345;
     joyAxes[0] = joyAxes[1] = JOY_CENTER;
     srand(gameData->rand);
-    missionGenerate();
+    if (!missionGenerate()) return 0;
 #else
     difficulty = gameData->difficulty;
     theater = gameData->theater;
-    if (commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
+    if (missionAborted == 0 && commData->trainingFlag == 0 && gameData->campaignProgress == 0 && gameData->theater < NUM_THEATERS &&
         ++(gameData->theater) == NUM_THEATERS) {
         gameData->theater = THEATER_LIBYA;
         if (gameData->difficulty < MAX_DIFFICULTY) {
@@ -118,7 +121,10 @@ int start_main(void) {
     }
     joyReady[0] = 1;
     menuSprites = gfx_allocSpriteBuf();
-    pilotSelect(commData->needSplash);
+    /* Nothing was flown in an aborted mission, so the roster must not be updated. */
+    pilotSelect(commData->needSplash | missionAborted);
+selectMission:
+    missionPick = -1;
     missionSelect();
     gameData->missionReady = 1;
     gameData->isCampaignMission = 1;
@@ -130,7 +136,7 @@ int start_main(void) {
 doSrand:
     srand(gameData->rand);
     missionDecode();
-    missionGenerate();
+    if (!missionGenerate()) goto selectMission;
 #endif
 #ifdef DEBUG_AUTOSTART
     /* Auto-start: skip ONLY the interactive screens (printMission briefing and

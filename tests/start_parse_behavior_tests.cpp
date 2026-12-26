@@ -7,9 +7,9 @@
 #include <cstring>
 #include <iostream>
 
-void parseGrid(void);
-void parseGridTerrain(void);
-void parseTerrain(char *filename);
+const char *parseGrid(void);
+const char *parseGridTerrain(void);
+const char *parseTerrain(char *filename);
 void replaceExtension(char *path, const char *source);
 
 namespace {
@@ -23,7 +23,6 @@ enum StartParseOriginalConstant : int {
     kGridBuf3Size = 0x200,
     kGridBuf4Size = 0x200,
     kGridBuf5Size = 0x200,
-    kMissingGridValidFlag = 0,
     kOpenModeRead = 0,
     kGridMagic = 0x3232,
     kTerrainMagic = 0x3131,
@@ -39,25 +38,15 @@ enum StartParseOriginalConstant : int {
     kGoodGridScriptBytes = 2 + kGridEntryCount + kGridBuf2Size +
                            kGridBuf3Size + kGridBuf4Size + kGridBuf5Size,
     kExpectedOneCall = 1,
-    kPromptX = 0,
-    kPromptY = 96,
-    kPromptColor = 0x0F,
-    kReturnedKey = 0x1C0D,
     kDirtyByte = 0xA5,
-    kExpectedTwoCalls = 2,
     kTerrainClean = 0,
     kTestFailureExitCode = 1,
 };
 
 int g_openCalls = 0;
-int g_keyCalls = 0;
-int g_messageCalls = 0;
+int g_closeCalls = 0;
 const char *g_lastOpenName = nullptr;
 int g_lastOpenMode = 0;
-    const char *g_lastMessage = nullptr;
-    int g_lastMessageA = 0;
-    int g_lastMessageB = 0;
-    int g_lastMessageC = 0;
     const uint8 *g_scriptedFileData = nullptr;
     size_t g_scriptedFileSize = 0;
     size_t g_scriptedFileOffset = 0;
@@ -72,18 +61,12 @@ void require(bool condition, const char *message) {
 
 void resetParseState() {
     g_openCalls = 0;
-    g_keyCalls = 0;
-    g_messageCalls = 0;
+    g_closeCalls = 0;
     g_lastOpenName = nullptr;
     g_lastOpenMode = 0;
-    g_lastMessage = nullptr;
-    g_lastMessageA = 0;
-    g_lastMessageB = 0;
-    g_lastMessageC = 0;
     g_scriptedFileData = nullptr;
     g_scriptedFileSize = 0;
     g_scriptedFileOffset = 0;
-    gridValidFlag = 1;
     terrainDirtyFlag = 1;
     std::memset(gridBuf1, kDirtyByte, kGridEntryCount);
     std::memset(gridBuf2, kDirtyByte, kGridBuf2Size);
@@ -92,12 +75,9 @@ void resetParseState() {
     std::memset(gridBuf5, kDirtyByte, kGridBuf5Size);
 }
 
-bool allZero(const uint8 *buf, int count) {
-    for (int i = 0; i < count; ++i) {
-        if (buf[i] != 0) return false;
-    }
-    return true;
-    }
+bool failedWith(const char *error, const char *expected) {
+    return error != nullptr && std::strcmp(error, expected) == 0 && g_closeCalls == kExpectedOneCall;
+}
 
     void setScriptedFile(const uint8 *data, size_t size) {
         g_scriptedFileData = data;
@@ -119,7 +99,7 @@ SDL_IOStream *openFile(const char *filename, int mode) {
     return g_scriptedFileData ? g_scriptedHandle : nullptr;
 }
 
-void fileClose(SDL_IOStream *) {}
+void fileClose(SDL_IOStream *) { ++g_closeCalls; }
 
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *) {
     const size_t requested = size * count;
@@ -142,24 +122,8 @@ void mystrcpy(char *dest, const char *source) {
     std::strcpy(dest, source);
 }
 
-void nearmemset(void *dst, char value, int16 count) {
-    std::memset(dst, static_cast<unsigned char>(value), count);
-}
-
-void doNothing2(const char *msg, int a, int b, int c) {
-    ++g_messageCalls;
-    g_lastMessage = msg;
-    g_lastMessageA = a;
-    g_lastMessageB = b;
-    g_lastMessageC = c;
-}
-
-int far misc_getKey(void) {
-    ++g_keyCalls;
-    return kReturnedKey;
-}
-
 int main() {
+    const char *error;
     char pathWithDot[] = "REGN.XYZ";
     char pathWithoutDot[12] = "REGN";
 
@@ -173,40 +137,23 @@ int main() {
 
     resetParseState();
     std::strcpy(regnPlhPtr, "REGN.XYZ");
-    parseGrid();
+    error = parseGrid();
     require(g_openCalls == kExpectedOneCall &&
                 std::strcmp(g_lastOpenName, "REGN.3dG") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
             "parseGrid opens the original .3dG filename in read mode");
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Open Error on *.3DG, assuming new file !") == 0 &&
-                g_lastMessageA == kPromptX &&
-                g_lastMessageB == kPromptY &&
-                g_lastMessageC == kPromptColor &&
-                g_keyCalls == kExpectedOneCall,
-            "parseGrid missing-file path shows the original prompt and waits for a key");
-    for (int i = 0; i < kGridEntryCount; ++i) {
-        require(gridBuf1[i] == i,
-                "parseGrid missing-file path initializes gridBuf1 as an identity table");
-    }
-    require(allZero(gridBuf2, kGridBuf2Size) &&
-                allZero(gridBuf3, kGridBuf3Size) &&
-                allZero(gridBuf4, kGridBuf4Size) &&
-                allZero(gridBuf5, kGridBuf5Size) &&
-                gridValidFlag == kMissingGridValidFlag,
-            "parseGrid missing-file path clears all grid buffers and invalidates the grid");
+    require(error != nullptr && std::strcmp(error, "Open Error on *.3DG") == 0 && g_closeCalls == 0,
+            "parseGrid reports a missing file");
 
     resetParseState();
     std::strcpy(regnPlhPtr, "REGN.XYZ");
-    parseTerrain(regnPlhPtr);
+    error = parseTerrain(regnPlhPtr);
     require(g_openCalls == kExpectedOneCall &&
                 std::strcmp(g_lastOpenName, "REGN.3dT") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
             "parseTerrain opens the original .3dT filename in read mode");
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Open Error on *.3DT, assuming new file !") == 0 &&
-                g_keyCalls == kExpectedOneCall,
-            "parseTerrain missing-file path shows the original prompt and waits for a key");
+    require(error != nullptr && std::strcmp(error, "Open Error on *.3DT") == 0 && g_closeCalls == 0,
+            "parseTerrain reports a missing file");
 
     resetParseState();
     {
@@ -214,12 +161,10 @@ int main() {
                            static_cast<uint8>(kBadSignature >> 8)};
         setScriptedFile(badGrid, sizeof(badGrid));
         std::strcpy(regnPlhPtr, "REGN.XYZ");
-        parseGrid();
+        error = parseGrid();
     }
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Bad Grid file format.") == 0 &&
-                g_keyCalls == kExpectedOneCall,
-            "parseGrid bad-signature path shows the original bad grid prompt");
+    require(failedWith(error, "Bad Grid file format."),
+            "parseGrid bad-signature path reports it and closes the file");
 
     resetParseState();
     {
@@ -237,9 +182,9 @@ int main() {
         std::memset(goodGrid + offset, kGoodGridBuf5Byte, kGridBuf5Size);
         setScriptedFile(goodGrid, sizeof(goodGrid));
         std::strcpy(regnPlhPtr, "REGN.XYZ");
-        parseGrid();
+        error = parseGrid();
     }
-    require(g_messageCalls == 0 &&
+    require(error == nullptr && g_closeCalls == kExpectedOneCall &&
                 gridBuf1[0] == kGoodGridBuf1Byte &&
                 gridBuf2[0] == kGoodGridBuf2Byte &&
                 gridBuf3[0] == kGoodGridBuf3Byte &&
@@ -253,12 +198,10 @@ int main() {
                               static_cast<uint8>(kBadSignature >> 8)};
         setScriptedFile(badTerrain, sizeof(badTerrain));
         std::strcpy(regnPlhPtr, "REGN.XYZ");
-        parseTerrain(regnPlhPtr);
+        error = parseTerrain(regnPlhPtr);
     }
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Bad Tile file format.") == 0 &&
-                g_keyCalls == kExpectedOneCall,
-            "parseTerrain bad-signature path shows the original bad tile prompt");
+    require(failedWith(error, "Bad Tile file format."),
+            "parseTerrain bad-signature path reports it and closes the file");
 
     resetParseState();
     {
@@ -271,16 +214,14 @@ int main() {
         }
         setScriptedFile(tooManyTiles, sizeof(tooManyTiles));
         std::strcpy(regnPlhPtr, "REGN.XYZ");
-        parseTerrain(regnPlhPtr);
+        error = parseTerrain(regnPlhPtr);
     }
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Too many tiles.") == 0 &&
-                g_keyCalls == kExpectedOneCall,
-            "parseTerrain preserves original per-level tile-count limit prompt");
+    require(failedWith(error, "Too many tiles."),
+            "parseTerrain reports too many tiles and closes the file");
 
     resetParseState();
     {
-        uint8 tooMuchData[2 + kTerrainLevelCount * 2 + 2] = {};
+        static uint8 tooMuchData[2 + kTerrainLevelCount * 2 + 2 + kTerrainOverflowTileCount * 8] = {};
         size_t offset = 0;
         appendWord(tooMuchData, offset, kTerrainMagic);
         appendWord(tooMuchData, offset, 1);
@@ -290,19 +231,17 @@ int main() {
         appendWord(tooMuchData, offset, kTerrainOverflowTileCount);
         setScriptedFile(tooMuchData, sizeof(tooMuchData));
         std::strcpy(regnPlhPtr, "REGN.XYZ");
-        parseTerrain(regnPlhPtr);
+        error = parseTerrain(regnPlhPtr);
     }
-    require(g_messageCalls == kExpectedOneCall &&
-                std::strcmp(g_lastMessage, "Too much tile data") == 0 &&
-                g_keyCalls == kExpectedOneCall,
-            "parseTerrain preserves original tile-data overflow prompt");
+    require(failedWith(error, "Too much tile data"),
+            "parseTerrain reports too much tile data and closes the file");
 
     resetParseState();
     std::strcpy(regnPlhPtr, "REGN.XYZ");
-    parseGridTerrain();
-    require(g_openCalls == kExpectedTwoCalls &&
-                std::strcmp(g_lastOpenName, "REGN.3dT") == 0,
-            "parseGridTerrain runs original grid parse followed by terrain parse");
+    error = parseGridTerrain();
+    require(g_openCalls == kExpectedOneCall && error != nullptr &&
+                std::strcmp(error, "Open Error on *.3DG") == 0,
+            "parseGridTerrain stops when the grid is missing");
     require(terrainDirtyFlag == kTerrainClean,
             "parseGridTerrain clears the original terrain dirty flag after parsing");
 

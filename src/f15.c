@@ -117,6 +117,7 @@ int main(int argc, char *argv[]) {
         log_set_app("egame");
         err = egame_main();
         log_set_app("f15");
+        if (commData->missionAborted) continue;
         if (err == 0) break;
 
         log_set_app("end");
