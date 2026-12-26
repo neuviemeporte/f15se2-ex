@@ -10,6 +10,7 @@
 #include "egmath.h"
 #include "egmsg.h"
 #include "egtacmap.h"
+#include "egtarget.h"
 #include "egthreat.h"
 #include "egtypes.h"
 #include "egui.h"
@@ -424,11 +425,13 @@ void updateFrame(void) {
 
     keepPlayerOnMap();
 
+    tickHitEffect();
     updateThreatSites();
     updateObjects();
     updateThreatTargeting();
     tickMessageTimers();
     updateBulletsAndFire();
+    checkBulletHits();
     updateTracerParticles();
     applyGravityFall();
 
@@ -497,6 +500,10 @@ void updateFrame(void) {
         updateEnemyAlert();
     }
     dispatchKeyScancode();
+
+    /* After the keys, so a requested target is resolved before anything draws it. */
+    selectGroundTarget();
+    selectAirTarget();
 }
 
 void dispatchKeyScancode(void) {

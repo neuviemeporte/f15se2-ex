@@ -942,9 +942,10 @@ static int16 externalCameraHeading(void) {
     return heading;
 }
 
-// something to do with view switching?
-void renderFrame() {
+/* Place the camera for the current view: eye, angles and rotation matrix. */
+void computeCamera(void) {
     int16 camDist, savedCamDist, camOffset, tmp;
+
     g_camEyeX = g_viewTargetX = g_playerWorldX;
     g_camEyeY = g_playerWorldY;
     g_viewTargetY = 0x100000 - g_playerWorldY;
@@ -1124,9 +1125,15 @@ void renderFrame() {
         g_camEyeZ = 0x10;
         g_camEyeFracZ = 0;
     }
-    tmp = g_hudVisible;
+}
+
+/* Switch the cockpit art and panels when the view changes. */
+static void updateCockpitForView(void) {
+    int16 wasVisible;
+
+    wasVisible = g_hudVisible;
     g_hudVisible = (g_viewMode & VIEWF_NO_COCKPIT) == 0;
-    if (tmp != g_hudVisible) {
+    if (wasVisible != g_hudVisible) {
         gfx_waitRetrace();
         if (g_hudVisible != 0) {
             gfx_nop23();
@@ -1162,6 +1169,12 @@ void renderFrame() {
         }
         g_lastViewKey = g_viewMode;
     }
+}
+
+void renderFrame() {
+    computeCamera();
+    updateCockpitForView();
+
     g_horizonGroundColor = g_world3dData[47];
     *(uint8 *)(&g_skyColorIndex) = 3;
     if (g_detailLevel == DETAIL_LOW) {

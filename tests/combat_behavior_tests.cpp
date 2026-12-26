@@ -4,8 +4,13 @@
 // and checks the outcome: who was hit, what was logged, what the HUD reports.
 // Expected values come from upstream/main's egcombat.c/egthreat.c and the weapon tables,
 // except where a case says it covers a deliberate port divergence.
+#include "comm.h"
 #include "egdata.h"
+#include "egflight.h"
 #include "egmath.h"
+#include "egtarget.h"
+#include "egthreat.h"
+#include "gfx_impl.h"
 #include "inttype.h"
 #include "struct.h"
 #include "headless.h"
@@ -24,6 +29,7 @@ extern void bombTarget(void);
 extern void fireGroundThreat(int16 targetIdx);
 extern void updateThreatSites();
 extern void updateObjects(void);
+extern void updateFrame(void);
 
 namespace {
 
@@ -132,6 +138,9 @@ void resetCombatState() {
     g_threatScopeRange = 0;
     g_scopeSweepTimer = -1;
     g_smokeSourceIdx = -1;
+    std::memset(g_particles, 0, sizeof(struct Particle) * 8);
+    g_wreckAlt = 0;
+    g_viewMode = VIEW_COCKPIT;
 }
 
 void loadWeapon(int weaponIdx, int ammo) {
@@ -645,6 +654,376 @@ void testFighterFlight() {
     require(std::strcmp(tempString, "Depot - MIG-23 taking off") == 0, "the takeoff is announced");
 }
 
+// A returning aircraft flies to the approach point beside its base, then to the
+// runway, rolls out and gives up its slot.
+void testLanding() {
+    resetCombatState();
+    placeFighter(1, 0x4000, 0x3000, 5000, 0);
+    placeGroundTarget(1, 0x4000, 0x4000);
+    g_mapTargets[1].flags = TARGETF_AIRFIELD;
+    g_simObjects[1].objType = 1;
+    g_simObjects[1].timer = 30000;
+    g_simObjects[1].flags.w |= AIRCRAFTF_RETURNING;
+    int steps = 0;
+    while (!(g_simObjects[1].flags.w & AIRCRAFTF_APPROACH) && steps < 600 * RATE) {
+        updateObjects();
+        ++frameTick;
+        ++steps;
+    }
+    require(steps < 600 * RATE, "a returning aircraft reaches its approach point");
+    require(std::abs(g_simObjects[1].posX - 0x4000) < 0x40 &&
+                std::abs(g_simObjects[1].posY - 0x4500) < 0x40,
+            "the approach point lies in line with the runway");
+    while (!(g_simObjects[1].flags.w & AIRCRAFTF_LANDED) && steps < 1200 * RATE) {
+        updateObjects();
+        ++frameTick;
+        ++steps;
+    }
+    require(steps < 1200 * RATE, "an aircraft on approach lands");
+    require(std::abs(g_simObjects[1].posX - 0x4000) < 0x40 &&
+                std::abs(g_simObjects[1].posY - 0x4000) < 0x40,
+            "it lands on its own runway");
+
+    // --- roll-out ---------------------------------------------------------------
+    for (int carrier = 0; carrier < 2; ++carrier) {
+        resetCombatState();
+        placeFighter(1, 0x4000, 0x4000, 200, 0x123);
+        placeGroundTarget(1, 0x4000, 0x4000);
+        g_mapTargets[1].flags = carrier ? TARGETF_CARRIER : TARGETF_AIRFIELD;
+        g_landingBaseIndex = 1;
+        g_simObjects[1].objType = 1;
+        g_simObjects[1].speed = 155;
+        g_simObjects[1].flags.w |= AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
+        updateObjects();
+        require((g_simObjects[1].flags.w & AIRCRAFTF_LANDED) != 0 && g_simObjects[1].speed == 140,
+                "a landed aircraft loses 120 units of speed a second");
+        require(g_simObjects[1].alt == (carrier ? 140 : 12),
+                carrier ? "it rolls out at deck height" : "it rolls out at runway height");
+        require(g_simObjects[1].heading.w == 0 && g_simObjects[1].pitch == 0 && g_simObjects[1].bank.w == 0,
+                "it rolls out level along the runway");
+        for (int step = 0; step < 12; ++step) updateObjects();
+        require(g_simObjects[1].flags.w == AIRCRAFTF_IN_USE, "a stopped aircraft gives up its slot");
+    }
+
+    // --- the landing base's own patrol ---------------------------------------------
+    resetCombatState();
+    placeFighter(9, 0x4000, 0x4000, 12, 0);
+    placeGroundTarget(1, 0x4000, 0x4000);
+    g_mapTargets[1].flags = TARGETF_AIRFIELD;
+    g_simObjects[9].objType = 1;
+    g_simObjects[9].speed = 110;
+    g_simObjects[9].flags.w |= AIRCRAFTF_RETURNING | AIRCRAFTF_APPROACH;
+    updateObjects();
+    require(g_simObjects[9].flags.w ==
+                (AIRCRAFTF_IN_USE | AIRCRAFTF_PRESENT | AIRCRAFTF_RETURNING | AIRCRAFTF_TAKEOFF),
+            "a patrol aircraft of the landing base takes off again");
+    g_missionTick = 100;
+    for (int step = 0; step < 30 * RATE; ++step) {
+        updateObjects();
+        ++frameTick;
+    }
+    require(g_simObjects[9].alt > 300 && !(g_simObjects[9].flags.w & AIRCRAFTF_TAKEOFF),
+            "it climbs out until it is clear of the ground");
+}
+
+void testEscort() {
+    // The lead flies north; slots 1 and 2 keep station on it from different sides.
+    resetCombatState();
+    placeAircraft(4, 0x4000, 0x6000, 6000);
+    g_simObjects[4].speed = 300;
+    placeFighter(1, 0x4000 - 0x400, 0x6000, 5000, 0);
+    placeFighter(2, 0x4000 + 0x400, 0x6000, 5000, 0);
+    g_simObjects[1].flags.w |= AIRCRAFTF_ESCORT;
+    g_simObjects[2].flags.w |= AIRCRAFTF_ESCORT;
+    g_padlockAircraft = 4;
+    for (int step = 0; step < 90 * RATE; ++step) {
+        g_simObjects[4].posY = 0x6000 - step * 300 / (RATE * 16);
+        updateObjects();
+        ++frameTick;
+    }
+    for (int slot = 1; slot <= 2; ++slot) {
+        const int dx = g_simObjects[slot].posX - g_simObjects[4].posX;
+        const int dy = g_simObjects[slot].posY - g_simObjects[4].posY;
+        require(std::abs(dx) + std::abs(dy) < 0x400, "an escort stays with its lead");
+        require(std::abs(g_simObjects[slot].alt - (6000 + slot * 0x40)) < 1000,
+                "an escort takes its place above the lead");
+    }
+
+    // A fresh alert pulls escorts off the lead; an old one does not.
+    for (int fresh = 0; fresh < 2; ++fresh) {
+        resetCombatState();
+        placeAircraft(4, 0x4000, 0x2000, 5000);
+        placeFighter(1, 0x4000, 0x4000, 5000, 0x1800);
+        g_simObjects[1].flags.w |= AIRCRAFTF_ESCORT;
+        g_padlockAircraft = 4;
+        alertFighters(0x4000, 0x6000, 5000);
+        g_threatActiveTimer = g_threatDisplayTtl + (fresh ? 1 : 0);
+        updateObjects();
+        require(fresh ? g_simObjects[1].bank.w > 0 : g_simObjects[1].bank.w < 0,
+                fresh ? "an escort turns to a fresh alert" : "an escort stays with the lead on an old alert");
+    }
+}
+
+// Every entry of the table, by relative bearing and by the difference in heading.
+void testManoeuvreTable() {
+    static const struct {
+        int idx, difficulty, tier;
+    } skills[] = {{4, 0, 0}, {0, 2, 1}, {1, 1, 2}};
+    for (const auto &skill : skills) {
+        for (int relBearing = 0; relBearing < 8; ++relBearing) {
+            for (int aspect = 0; aspect < 8; ++aspect) {
+                resetCombatState();
+                g_difficulty = skill.difficulty;
+                g_enemyAircraftCount = 0;
+                // Middle of the sector: the player's bearing relative to the nose.
+                const int16 heading = static_cast<int16>(-(relBearing * 0x2000 + 0x1000));
+                placeFighter(skill.idx, 0x4000, 0x4000 + 0x200, 10000, heading);
+                g_ourHead = static_cast<int16>(heading - ((aspect - 4) * 0x2000 + 0x1000));
+                alertFighters(0x4000, 0x4000, 10000);
+                updateObjects();
+
+                const int entry = g_maneuverTable[skill.tier][relBearing][aspect];
+                const int bank = g_simObjects[skill.idx].bank.w;
+                const int pitch = g_simObjects[skill.idx].pitch;
+                // clampRange() wraps commands of -0x4000 and below to the maximum, so the
+                // side of entry -4 and the direction of 0x200 (a dive) are not checked.
+                if (entry == 0x100) {
+                    require(pitch > 0 && bank != 0, "entry 0x100 pulls up into a turn");
+                } else if (entry == 0x200) {
+                    require(pitch != 0 && bank != 0, "entry 0x200 leaves the horizontal");
+                } else if (entry == -4) {
+                    require(bank != 0 && pitch == 0, "entry -4 commands a full bank");
+                } else {
+                    require((bank > 0) == (entry > 0) && (bank < 0) == (entry < 0),
+                            "a table entry banks to its own side");
+                    require(pitch == 0, "a banking entry leaves the pitch on the player");
+                }
+            }
+        }
+    }
+}
+
+void placeRound(int slot, int mapX, int mapY, int alt) {
+    std::memset(&bulletTracks[slot], 0, sizeof(struct BulletTrack));
+    bulletTracks[slot].posX = (int32)mapX << 5;
+    bulletTracks[slot].posY = (int32)mapY << 5;
+    bulletTracks[slot].alt = alt;
+}
+
+const int ENEMY_ROUND = 8; // first enemy slot with g_bulletTrackCount == 8
+
+void testGunHits() {
+    // The original tested hits while drawing, so only rounds on the screen counted.
+    static const ViewMode views[] = {VIEW_COCKPIT, VIEW_REAR, VIEW_EXT_SIDE};
+    for (ViewMode view : views) {
+        for (int behind = 0; behind < 2; ++behind) {
+            const int y = behind ? 0x4000 + 0x100 : 0x4000 - 0x100;
+            resetCombatState();
+            g_viewMode = view;
+            placeAircraft(0, 0x4000, y, 5000);
+            placeRound(0, 0x4000, y, 5000);
+            checkBulletHits();
+            require((g_simObjects[0].flags.b[0] & OBJ_DESTROYED) != 0 && aircraftTypes[0].killCount == 1,
+                    "a round hits an aircraft in any view and direction");
+            require(bulletTracks[0].posX == 0, "a round that kills is spent");
+            require(g_wreckX == 0x4000 && g_wreckY == y && g_wreckAlt == 5000,
+                    "a gun kill leaves a wreck where the aircraft was hit");
+            require(std::strcmp(tempString, "MIG-23 destroyed by gunfire") == 0, "a gun kill is announced");
+
+            resetCombatState();
+            g_viewMode = view;
+            placeRound(ENEMY_ROUND, 0x4000, behind ? 0x4000 + 4 : 0x4000 - 4, 5000);
+            checkBulletHits();
+            require(g_gunHits == 2 && std::strcmp(tempString, "Hit by gunfire") == 0,
+                    "an enemy round hits the player from any direction");
+        }
+    }
+
+    resetCombatState();
+    placeAircraft(0, 0x4000, 0x4000 - 0x100, 5000);
+    placeRound(ENEMY_ROUND, 0x4000, 0x4000 - 0x100, 5000);
+    checkBulletHits();
+    require(g_simObjects[0].flags.w == OBJ_IN_FLIGHT, "enemy rounds pass their own aircraft");
+    placeRound(0, 0x4000 + 0x40, 0x4000 - 0x100, 5000);
+    checkBulletHits();
+    require(g_simObjects[0].flags.w == OBJ_IN_FLIGHT && g_hitEffectTimer == 0, "a wide round misses");
+
+    // --- wired into the sim step -------------------------------------------------
+    // The round passes the target in the second of three steps with no frame drawn.
+    resetCombatState();
+    g_initPhase = 2;
+    g_mapPlaneCount = 0;
+    placeAircraft(4, 0x4000, 0x4000 - 100, 5000);
+    g_mapPlaneCount = 8;
+    placeRound(5, 0x4000, 0x4000 - 40, 5000);
+    bulletTracks[5].velY = -40 << 5;
+    frameTick = 0x101;
+    for (int step = 0; step < 3; ++step) updateFrame();
+    require((g_simObjects[4].flags.b[0] & OBJ_DESTROYED) != 0,
+            "a round hits in a step that was never drawn");
+}
+
+void testHitEffectTimer() {
+    resetCombatState();
+    g_hitEffectTimer = -1;
+    g_lockedTargetKilled = 1;
+    tickHitEffect();
+    require(g_hitEffectTimer == 0 && g_lockedTargetKilled == 0, "the shortest burst lasts one step");
+
+    g_hitEffectTimer = 8;
+    g_lockedTargetKilled = 1;
+    for (int step = 0; step < 7; ++step) tickHitEffect();
+    require(g_hitEffectTimer == 1 && g_lockedTargetKilled == 1, "a kill burst is still going after 7 steps");
+    tickHitEffect();
+    require(g_hitEffectTimer == 0 && g_lockedTargetKilled == 0, "a kill burst ends after 8 steps");
+
+    // Several steps in one frame age it by as many steps.
+    resetCombatState();
+    g_initPhase = 2;
+    g_hitEffectTimer = -8;
+    frameTick = 0x101;
+    for (int step = 0; step < 3; ++step) updateFrame();
+    require(g_hitEffectTimer == -5, "the burst ages with every sim step");
+}
+
+void requestNextTarget(int16 &lock) {
+    *(uint8 *)&lock |= 0x80;
+}
+
+void setupTargetSelect(int weaponType) {
+    resetCombatState();
+    g_viewMode = VIEW_COCKPIT;
+    g_viewHeadingOffset = 0;
+    g_nightMode = 0;
+    g_activePanelMode = PANEL_TRACKCAM;
+    g_currentWeaponType = weaponType;
+    g_aamLockActive = g_aamLockCooldown = 0;
+}
+
+void testGroundTargetSelect() {
+    setupTargetSelect(WEAPONTYPE_AIR_TO_GROUND);
+    g_targetSlots[0].targetIndex = g_targetSlots[1].targetIndex = 40;
+    for (int idx = 0; idx < 8; ++idx) placeGroundTarget(idx, 0x4000, 0x4000 + 0x200);
+    placeGroundTarget(4, 0x4000, 0x4000 - 0x300);
+    placeGroundTarget(5, 0x4000, 0x4000 - 0x200);
+    placeGroundTarget(6, 0x4000, 0x4000 - 0x100);
+    placeGroundTarget(7, 0x4000 + 0x100, 0x4000 - 0x20);
+    for (int idx = 0; idx < 8; ++idx) g_mapTargets[idx].active = 0;
+    g_mapTargets[6].flags = TARGETF_DESTROYED;
+
+    frameTick = 1;
+    selectGroundTarget();
+    require(g_groundTargetLock == 5, "the nearest intact target ahead is locked");
+    g_mapTargets[4].mapY = 0x4000 - 0x180;
+    selectGroundTarget();
+    require(g_groundTargetLock == 5, "an automatic lock is held between renewals");
+    frameTick = 0x10;
+    selectGroundTarget();
+    require(g_groundTargetLock == 4, "it moves to the nearest target every 16th step");
+    g_mapTargets[4].mapY = 0x4000 - 0x300;
+    selectGroundTarget();
+
+    frameTick = 0x11;
+    requestNextTarget(g_groundTargetLock);
+    selectGroundTarget();
+    require(g_groundTargetLock == 4 && g_aamLockActive != 0, "T designates the next target out");
+    frameTick = 0x20;
+    selectGroundTarget();
+    require(g_groundTargetLock == 4, "a designated target is not replaced");
+    requestNextTarget(g_groundTargetLock);
+    selectGroundTarget();
+    require(g_groundTargetLock == -1, "T past the last target releases the lock");
+
+    g_mapTargets[4].active = 1;
+    g_aamLockActive = 0;
+    selectGroundTarget();
+    require(g_groundTargetLock == 4, "an active radar site takes priority over a nearer target");
+    g_targetSlots[0].targetIndex = 5;
+    g_aamLockActive = 0;
+    selectGroundTarget();
+    require(g_groundTargetLock == 5, "a mission target takes priority over a radar site");
+
+    setupTargetSelect(WEAPONTYPE_AIR_TO_AIR);
+    placeGroundTarget(5, 0x4000, 0x4000 - 0x200);
+    selectGroundTarget();
+    require(g_groundTargetLock == -1, "air-to-air missiles do not select ground targets");
+
+    // --- pause after a search that found nothing ------------------------------------
+    setupTargetSelect(WEAPONTYPE_AIR_TO_GROUND);
+    selectGroundTarget();
+    require(g_groundTargetLock == -1 && g_aamLockCooldown == 4, "an empty search starts a pause");
+    placeGroundTarget(5, 0x4000, 0x4000 - 0x200);
+    frameTick = 1;
+    computeCamera();
+    for (int frame = 0; frame < 8; ++frame) updateTargetLock();
+    require(g_aamLockCooldown == 4, "drawing a frame does not use up the pause");
+    for (int step = 0; step < 3; ++step) selectGroundTarget();
+    require(g_groundTargetLock == -1, "the pause holds for three steps");
+    selectGroundTarget();
+    require(g_groundTargetLock == 5, "the fourth step searches again");
+}
+
+void testAirTargetSelect() {
+    setupTargetSelect(WEAPONTYPE_AIR_TO_GROUND);
+    placeAircraft(0, 0x4000, 0x4000 + 0x80, 5000);
+    placeAircraft(1, 0x4000, 0x4000 - 0x300, 5000);
+    placeAircraft(2, 0x4000, 0x4000 - 0x200, 5000);
+    placeAircraft(3, 0x4000, 0x4000 - 0x100, 5000);
+    g_simObjects[3].speed = 0;
+    selectAirTarget();
+    require(g_airTargetLock == 2, "the nearest flying aircraft ahead is locked");
+    g_simObjects[1].posY = 0x4000 - 0x180;
+    selectAirTarget();
+    require(g_airTargetLock == 1, "without a missile selected the nearest aircraft is always locked");
+
+    g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+    g_simObjects[1].posY = 0x4000 - 0x300;
+    selectAirTarget();
+    require(g_airTargetLock == 1, "with a missile selected the lock is held");
+    g_airTargetLock = 2;
+    requestNextTarget(g_airTargetLock);
+    selectAirTarget();
+    require(g_airTargetLock == 1, "T moves the lock to the next aircraft out");
+    requestNextTarget(g_airTargetLock);
+    selectAirTarget();
+    require(g_airTargetLock == -1, "T past the last aircraft releases the lock");
+    selectAirTarget();
+    require(g_airTargetLock == 2, "the next step starts again from the nearest");
+    g_simObjects[2].flags.b[0] |= OBJ_DESTROYED;
+    selectAirTarget();
+    require(g_airTargetLock == 1, "the lock moves on when its target is shot down");
+
+    g_viewMode = VIEW_EXT_SIDE;
+    requestNextTarget(g_airTargetLock);
+    selectAirTarget();
+    require(g_airTargetLock == -1, "outside views do not acquire a target");
+}
+
+// Half the width between the bars: the distance from the predicted impact to the target.
+int bombSightRange(int roll) {
+    setupTargetSelect(WEAPONTYPE_AIR_TO_GROUND);
+    loadWeapon(WPN_SLICK, 1);
+    g_playerViewAlt = 1000;
+    g_altitude = 1000;
+    g_ourRoll = roll;
+    g_flightPathMarkerY = 56;
+    const int fall = computeLoftAngle();
+    const int throwRange = cosMul(fall, 1000) / (sinMul(-fall, 0x20) + 1);
+    placeGroundTarget(1, 0x4000, 0x4000 - throwRange - 0x100);
+    g_groundTargetLock = 1;
+    g_hudVisible = 1;
+    computeCamera();
+    drawBombSight();
+    return g_projDepth;
+}
+
+void testBombSight() {
+    require(bombSightRange(0) == 0x100 >> 3, "the range bars show how far the bomb would miss");
+    // Diverges from the original, which read an unset impact point here.
+    require(bombSightRange(0x2800) == 0x100 >> 3, "the range bars still work when banked over 45 degrees");
+    require(bombSightRange(-0x2800) == 0x100 >> 3, "the range bars work in both directions");
+}
+
 void placeSamSite(int distance) {
     resetCombatState();
     g_playerViewAlt = 0x4000;
@@ -709,6 +1088,12 @@ void testSamSites() {
 
 int main() {
     test_headless_init();
+    gfx_videoInit();
+    g_eg2dBacking = gfx_allocImage(320, 200);
+    static struct GameComm comm = {};
+    static struct Game game = {};
+    commData = &comm;
+    gameData = &game;
 
     testLaunch();
     testAirToAir();
@@ -720,7 +1105,15 @@ int main() {
     testFighterGuns();
     testFighterDestination();
     testFighterFlight();
+    testLanding();
+    testEscort();
+    testManoeuvreTable();
     testSamSites();
+    testGunHits();
+    testHitEffectTimer();
+    testGroundTargetSelect();
+    testAirTargetSelect();
+    testBombSight();
 
     std::cout << "combat_behavior_tests passed\n";
     return 0;

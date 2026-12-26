@@ -183,7 +183,9 @@ Prebuilt, self-contained packages for Linux, Windows and macOS are produced auto
 
 Each package contains the engine and the optional HD asset overlays only. The original F-15 Strike Eagle 2 game data is **not** included (it is copyrighted) and must be supplied separately via `--game <path>` or the `F15SE2_DIR` environment variable, exactly as for a local build. The bundled SDL3 library is found automatically next to the executable (via RPATH on Linux/macOS, the executable directory on Windows), and the HD assets resolve relative to the executable regardless of the working directory.
 
-To cut a release, push a tag of the form `vX.Y.Z`:
+Changes in each version are listed in the [changelog](CHANGELOG.md).
+
+To cut a release, rename the "Unreleased" section of the changelog to the new version, then push a tag of the form `vX.Y.Z`:
 
 ```
 $ git tag v1.0.0

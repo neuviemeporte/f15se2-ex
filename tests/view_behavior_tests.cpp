@@ -4,6 +4,7 @@
 #include "inttype.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -51,9 +52,137 @@ int sideCameraStrayInLoop(int heading, int tilt, bool holdNearVertical) {
     return stray;
 }
 
+// The point the camera looks at, distance units ahead of the eye (world coordinates).
+struct LookPoint {
+    double x, y, z;
+};
+
+LookPoint lookAhead(double distance) {
+    const double unit = 3.14159265358979 / 0x8000;
+    const double heading = static_cast<int16>(g_viewHeading) * unit;
+    const double pitch = static_cast<int16>(g_viewPitch) * unit;
+    return {g_camEyeX + distance * std::cos(pitch) * std::sin(heading),
+            g_camEyeY + distance * std::cos(pitch) * std::cos(heading),
+            g_camEyeZ + distance * std::sin(pitch)};
+}
+
+void placePlayer(ViewMode view) {
+    g_viewMode = view;
+    g_directorMode = 0;
+    g_externalCamDist = 4;
+    g_playerWorldX = 0x80000;
+    g_playerWorldY = 0x80000;
+    g_playerViewAlt = 5000;
+    g_ourHead = 0x1000;
+    g_ourPitch = 0x800;
+    g_ourRoll = 0x400;
+}
+
+void testCameraPlacement() {
+    placePlayer(VIEW_COCKPIT);
+    computeCamera();
+    require(g_camEyeX == 0x80000 && g_camEyeY == 0x80000 && g_camEyeZ == 5000 + 0x18,
+            "the cockpit camera sits at the pilot's head");
+    require(g_viewHeading == 0x1000 && g_viewPitch == 0x800 && g_viewRoll == 0x400,
+            "the cockpit camera follows the aircraft's attitude");
+    int16 matrix[9];
+    buildRotationMatrixFar(matrix, 0x1000, 0x800, 0x400);
+    require(std::memcmp(matrix, g_camRotMatrix, sizeof(matrix)) == 0,
+            "the HUD projects with the camera's own rotation");
+
+    placePlayer(VIEW_REAR);
+    computeCamera();
+    require(static_cast<int16>(g_viewHeading) == static_cast<int16>(0x9000) &&
+                g_viewPitch == -0x800 && g_viewRoll == -0x400,
+            "the rear view looks back along the fuselage");
+    placePlayer(VIEW_RIGHT);
+    computeCamera();
+    require(g_viewHeading == 0x5000 && g_viewPitch == -0x400 && g_viewRoll == 0x800,
+            "the right view turns bank into pitch");
+    placePlayer(VIEW_LEFT);
+    computeCamera();
+    require(g_viewHeading == 0x1000 - 0x4000 && g_viewPitch == 0x400 && g_viewRoll == -0x800,
+            "the left view mirrors the right one");
+
+    // Past the vertical the view is expressed from the other side.
+    placePlayer(VIEW_COCKPIT);
+    g_ourPitch = 0x5000;
+    computeCamera();
+    require(g_viewPitch == 0x3000 && static_cast<int16>(g_viewHeading) == static_cast<int16>(0x9000) &&
+                static_cast<int16>(g_viewRoll) == static_cast<int16>(0x7c00),
+            "a pitch past the vertical is folded back");
+
+    placePlayer(VIEW_EXT_SIDE);
+    g_playerViewAlt = -0x18;
+    computeCamera();
+    require(g_camEyeZ == 0x10 && g_camEyeFracZ == 0, "the camera stays above the ground");
+
+    // --- chase view ----------------------------------------------------------------
+    for (int dist = 1; dist <= 9; dist += 4) {
+        placePlayer(VIEW_COCKPIT);
+        computeCamera();
+        placePlayer(VIEW_EXT_FOLLOW);
+        g_externalCamDist = dist;
+        computeCamera();
+        const int clamped = std::clamp(dist, 2, 8);
+        require(g_externalCamDist == clamped, "the camera distance is limited");
+        const LookPoint point = lookAhead(0x18 << clamped);
+        require(std::abs(point.x - g_playerWorldX) < 8 && std::abs(point.y - g_playerWorldY) < 8 &&
+                    g_camEyeZ == 5000 + (4 << clamped),
+                "the chase camera looks at the aircraft from behind and above");
+    }
+
+    // --- tracking views --------------------------------------------------------------
+    std::memset(g_simObjects, 0, sizeof(struct SimObject) * 20);
+    std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
+    g_simObjects[3].worldX = 0x90000;
+    g_simObjects[3].worldY = 0x70000;
+    g_simObjects[3].alt = 9000;
+    g_mapTargets[7].mapX = 0x3800;
+    g_mapTargets[7].mapY = 0x4400;
+    for (int ground = 0; ground < 2; ++ground) {
+        placePlayer(VIEW_TARGET);
+        g_currentWeaponType = ground ? WEAPONTYPE_AIR_TO_GROUND : WEAPONTYPE_AIR_TO_AIR;
+        g_airTargetLock = 3;
+        g_groundTargetLock = 7;
+        computeCamera();
+        require(g_viewTargetObj == (ground ? 7 + VIEWOBJ_TARGET : 3 + VIEWOBJ_AIRCRAFT),
+                "the target view shows the locked target of the selected weapon");
+        const double x = ground ? 0x3800 * 32 : 0x90000;
+        const double y = 0x100000 - (ground ? 0x4400 * 32 : 0x70000);
+        const double dx = x - g_camEyeX, dy = y - g_camEyeY;
+        const double distance = std::sqrt(dx * dx + dy * dy);
+        const LookPoint point = lookAhead(distance);
+        require(distance > 0x100 && distance < 0x200, "the target view is close to the target");
+        require(std::abs(point.x - x) < 0x30 && std::abs(point.y - y) < 0x30,
+                "the target view looks at the target");
+        const double toPlayerX = g_playerWorldX - x, toPlayerY = g_playerWorldY - y;
+        require(dx * toPlayerX + dy * toPlayerY > 0, "with the player behind it");
+    }
+
+    g_airTargetLock = -1;
+    g_viewTargetObj = 5;
+    placePlayer(VIEW_TARGET);
+    g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
+    std::memset(g_projectiles, 0, sizeof(struct Projectile) * 12);
+    computeCamera();
+    require(g_viewTargetObj == 5, "without a lock the target view keeps its object");
+
+    placePlayer(VIEW_EJECT);
+    g_crashCamX = 0x1234;
+    g_crashCamY = 0x2345;
+    g_crashCamZ = 700;
+    computeCamera();
+    require(g_camEyeX == 0x1234 << 5 && g_camEyeY == (0x8000 - 0x2345) << 5 && g_camEyeZ == 700,
+            "the ejection camera follows the parachute");
+    g_viewMode = VIEW_COCKPIT;
+}
+
 } // namespace
 
 int main() {
+    testCameraPlacement();
+
     // loadColorPalette copies exactly one 16-byte record from g_colorPalettes,
     // selected by idx*16, into the front of colorLut. Assert the record, the
     // idx*16 stride (distinct records select distinct windows), and that it
