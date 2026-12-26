@@ -298,6 +298,21 @@ int main() {
     require(lookupTileEntry(2, 4, 6, 7) == 0,
             "lookupTileEntry returns zero for missing tile keys");
 
+    struct TileSceneObject lastSceneObject = {};
+    tileObject.entry = &lastSceneObject;
+    g_tileEntryCount = DYN_TILE_ENTRY_MAX - 1;
+    addTileEntry(&tileObject, kTileOverrideValueNew, static_cast<char>(kTileOverrideShapeNew));
+    require(g_tileEntryCount == DYN_TILE_ENTRY_MAX && (lastSceneObject.shape & 0x80) != 0,
+            "addTileEntry fills the last slot of the override table");
+    struct TileSceneObject rejectedSceneObject = {};
+    const int16 threatRefZBefore = g_threatRefZ;
+    tileObject.entry = &rejectedSceneObject;
+    addTileEntry(&tileObject, kTileOverrideValueOld, static_cast<char>(kTileOverrideShapeOld));
+    require(g_tileEntryCount == DYN_TILE_ENTRY_MAX && rejectedSceneObject.shape == 0 &&
+                g_threatRefZ == threatRefZBefore,
+            "addTileEntry leaves the tile object alone when the table is full");
+    g_tileEntryCount = 0;
+
     // --- worldToTileIndex centered 4:3 conversion (eg3dmap) -----------------
     g_viewCenterX = 100;
     g_viewCenterY = 50;

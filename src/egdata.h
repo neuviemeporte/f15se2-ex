@@ -54,11 +54,11 @@ extern int16 g_inputDisabled;
 extern int16 g_hudVisible;
 extern int16 g_frameRateScaling;
 extern struct Missile missiles[20];
-extern struct MapEvent mapEvents[]; /* 12-byte marker records */
+extern struct MapEvent mapEvents[4]; /* 12-byte marker records */
 extern struct Particle g_particles[8];
 extern int16 g_smokeParticleSlot;
 extern const int16 g_maneuverTable[3][8][8];
-extern struct Projectile g_projectiles[];
+extern struct Projectile g_projectiles[12];
 extern int32 g_projInterpX[];
 extern int32 g_projInterpY[];
 extern int16 g_threatScopeRange;
@@ -235,7 +235,7 @@ extern int16 g_lastMissileSlot;
 extern int g_velocity;
 extern int16 g_enemyAircraftCount;
 extern int16 g_camRotMatrix[];
-extern struct ViewSnapshot g_viewSnapshotRing[];
+extern struct ViewSnapshot g_viewSnapshotRing[16];
 extern int16 g_knots;
 extern struct MapTarget g_mapTargets[75];
 extern int16 g_unusedViewXSnap;
@@ -259,7 +259,8 @@ extern int16 g_wreckFallVel;
 extern int16 g_camEyeZ;
 extern int16 g_threatRefY;
 extern int16 g_viewRoll;
-extern struct DynTileOverride g_dynTileEntries[]; // overlaps the following bytes with structs
+#define DYN_TILE_ENTRY_MAX 94
+extern struct DynTileOverride g_dynTileEntries[DYN_TILE_ENTRY_MAX];
 extern int16 g_threatRefZ;
 extern int32 g_playerWorldX;
 extern int16 g_savedSamTtl;
@@ -499,9 +500,9 @@ extern uint8 g_speedLabelBuf[6];
 extern uint8 g_altLabelBuf[4];
 extern uint8 g_tapeDrawStr[4];
 
-/* VGA DAC palette tables. g_dacGroundPalette is the +0x30 window into dacValues. */
+/* VGA DAC palette tables. */
 extern const uint8 dacValues1[];
-extern uint8 dacValues[];
+extern const uint8 dacValues[480];
 extern const uint8 otherDacValues[];
 extern const uint8 g_dacGroundPaletteSrc[];
 

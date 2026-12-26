@@ -36,7 +36,6 @@ enum SysOriginalConstant : int {
     kGroundRampBytes = 0x30,
     kGroundRampCopyColor = 6,
     kGroundRampSkipColor = 2,
-    kPoisonByte = 0x7E,
     kNightModeOff = 0,
     kNightModeOn = 1,
     kExpectedTwoCalls = 2,
@@ -60,7 +59,6 @@ void require(bool condition, const char *message) {
 }
 
 void resetSysState() {
-    std::memset(dacValues + kGroundRampOffset, kPoisonByte, kGroundRampBytes);
     std::memset(g_dacCalls, 0, sizeof(g_dacCalls));
     g_dacCallCount = 0;
     g_horizonGroundColor = kGroundRampCopyColor;
@@ -86,20 +84,19 @@ int main() {
             "setupDac loads dacValues1 into the original first DAC register range");
     require(g_dacCalls[1].startReg == kDacSecondRangeStart &&
                 g_dacCalls[1].count == kDacSecondRangeCount &&
-                g_dacCalls[1].data == dacValues,
+                std::memcmp(g_dacCalls[1].data, dacValues, kGroundRampOffset) == 0,
             "setupDac loads day dacValues into the original second DAC register range");
-    require(std::memcmp(dacValues + kGroundRampOffset,
+    require(std::memcmp(g_dacCalls[1].data + kGroundRampOffset,
                         g_dacGroundPaletteSrc,
                         kGroundRampBytes) == 0,
-            "setupDac copies the original ground ramp into dacValues during day setup");
+            "setupDac loads the replacement ground ramp during day setup");
 
+    // A theater with its own ground ramp may follow one that replaced it.
     resetSysState();
     g_horizonGroundColor = kGroundRampSkipColor;
     setupDac();
-    for (int idx = 0; idx < kGroundRampBytes; ++idx) {
-        require(dacValues[kGroundRampOffset + idx] == kPoisonByte,
-                "setupDac skips the ground ramp copy for the original sentinel ground color");
-    }
+    require(std::memcmp(g_dacCalls[1].data, dacValues, sizeof(dacValues)) == 0,
+            "setupDac restores the built-in ground ramp for the original sentinel ground color");
 
     resetSysState();
     g_nightMode = kNightModeOn;

@@ -1940,7 +1940,7 @@ int16 g_viewRoll;
 /* Model/shape LOD cache (754 reserved bytes = 94 8-byte records). eg3dmap
  * appends entries with memcpy (g_tileEntryCount is the live count) and scans
  * backwards for a key match. */
-struct DynTileOverride g_dynTileEntries[94];
+struct DynTileOverride g_dynTileEntries[DYN_TILE_ENTRY_MAX];
 int16 g_threatRefZ;
 int32 g_playerWorldX;
 int16 g_savedSamTtl;
@@ -3179,9 +3179,9 @@ extern const uint8 dacValues1[240] = {
     0x15,
     0x11,
 };
-/* dacValues: DAC entries 0x60-0xFF; g_dacGroundPalette is the 0x30-byte ground
- * ramp embedded at offset 0x30 (entries 0x70-0x7F). */
-uint8 dacValues[480] = {
+/* dacValues: DAC entries 0x60-0xFF; the 0x30-byte ground ramp is embedded at
+ * offset 0x30 (entries 0x70-0x7F). */
+extern const uint8 dacValues[480] = {
     0x34,
     0x34,
     0x34,

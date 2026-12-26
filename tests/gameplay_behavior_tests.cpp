@@ -16,6 +16,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <string>
+#include <vector>
 
 extern int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType,
                                      int16 *outBearing, int16 *outRange);
@@ -99,9 +101,105 @@ void resetGameplayState() {
     g_trackedEnemyIdx = 0;
 }
 
+// Per-mission globals that a new sortie must find at their initialisers.
+struct MissionGlobal {
+    const char *name;
+    void *data;
+    size_t size;
+    std::vector<unsigned char> initial;
+};
+
+#define MISSION_GLOBAL(var) {#var, &var, sizeof(var), {}}
+std::vector<MissionGlobal> g_missionGlobals = {
+    MISSION_GLOBAL(g_projectiles),
+    MISSION_GLOBAL(bulletTracks),
+    MISSION_GLOBAL(mapEvents),
+    MISSION_GLOBAL(g_particles),
+    MISSION_GLOBAL(g_dynTileEntries),
+    MISSION_GLOBAL(g_tileEntryCount),
+    MISSION_GLOBAL(g_render3DTiles),
+    MISSION_GLOBAL(g_smokeParticleSlot),
+    MISSION_GLOBAL(g_hitEffectTimer),
+    MISSION_GLOBAL(g_wreckX),
+    MISSION_GLOBAL(g_wreckY),
+    MISSION_GLOBAL(g_wreckAlt),
+    MISSION_GLOBAL(g_wreckFallVel),
+    MISSION_GLOBAL(g_lastMissileSlot),
+    MISSION_GLOBAL(g_savedSamTtl),
+    MISSION_GLOBAL(g_loftTargetIdx),
+    MISSION_GLOBAL(g_missionTick),
+    MISSION_GLOBAL(g_lastSpawnTick),
+    MISSION_GLOBAL(g_activeThreatCount),
+    MISSION_GLOBAL(g_enemyAircraftCount),
+    MISSION_GLOBAL(g_enemyAlertFlag),
+    MISSION_GLOBAL(g_threatDisplayTtl),
+    MISSION_GLOBAL(g_threatToneLevel),
+    MISSION_GLOBAL(g_threatLabelTarget),
+    MISSION_GLOBAL(g_threatRadarFlag),
+    MISSION_GLOBAL(g_scopeArcRange),
+    MISSION_GLOBAL(g_scopeArcStart),
+    MISSION_GLOBAL(g_scopeArcEnd),
+    MISSION_GLOBAL(g_scopeArcColor),
+    MISSION_GLOBAL(g_ourHead),
+    MISSION_GLOBAL(g_ourPitch),
+    MISSION_GLOBAL(g_ourRoll),
+    MISSION_GLOBAL(g_altitude),
+    MISSION_GLOBAL(g_playerViewAlt),
+    MISSION_GLOBAL(g_groundAltitude),
+    MISSION_GLOBAL(g_knots),
+    MISSION_GLOBAL(g_savedPosVisible),
+    MISSION_GLOBAL(g_gearDownArmed),
+    MISSION_GLOBAL(g_gunFiredFlag),
+    MISSION_GLOBAL(g_autoCrashDive),
+    MISSION_GLOBAL(g_deckLandingAngle),
+    MISSION_GLOBAL(g_damageTakenFlag),
+    MISSION_GLOBAL(g_destroyedCueDeadline),
+    MISSION_GLOBAL(g_joyCalibTimer),
+    MISSION_GLOBAL(g_frameRateAccum),
+    MISSION_GLOBAL(g_airTargetLock),
+    MISSION_GLOBAL(g_groundTargetLock),
+    MISSION_GLOBAL(g_aamLockActive),
+    MISSION_GLOBAL(g_aamLockCooldown),
+    MISSION_GLOBAL(g_aamSeekerX),
+    MISSION_GLOBAL(g_aamSeekerY),
+    MISSION_GLOBAL(g_lockedTargetKilled),
+    MISSION_GLOBAL(g_targetVisibleNow),
+    MISSION_GLOBAL(g_prevKillMarker),
+    MISSION_GLOBAL(g_nightMode),
+    MISSION_GLOBAL(g_hudVisible),
+    MISSION_GLOBAL(g_lastViewKey),
+    MISSION_GLOBAL(g_externalCamDist),
+    MISSION_GLOBAL(g_viewTargetObj),
+    MISSION_GLOBAL(g_viewSnapshotRing),
+    MISSION_GLOBAL(g_activePanelMode),
+    MISSION_GLOBAL(g_weaponMarkerSel),
+    {"g_pageFront[8]", &g_pageFront[8], sizeof(g_pageFront[8]), {}},
+};
+#undef MISSION_GLOBAL
+
+void captureMissionGlobals() {
+    for (MissionGlobal &global : g_missionGlobals) {
+        const unsigned char *bytes = static_cast<const unsigned char *>(global.data);
+        global.initial.assign(bytes, bytes + global.size);
+    }
+}
+
+void dirtyMissionGlobals() {
+    for (MissionGlobal &global : g_missionGlobals)
+        std::memset(global.data, 0x5a, global.size);
+}
+
+void requireMissionGlobalsInitial() {
+    for (const MissionGlobal &global : g_missionGlobals) {
+        const std::string message = std::string("mission reset restores ") + global.name;
+        require(std::memcmp(global.data, global.initial.data(), global.size) == 0, message.c_str());
+    }
+}
+
 } // namespace
 
 int main() {
+    captureMissionGlobals(); // before anything has run
     test_headless_init();
 
     // --- Tracking-camera fine-coordinate conversion ------------------------
@@ -172,7 +270,9 @@ int main() {
     g_tacmapIndicators[7] = g_tacmapIndicators[12] =
         g_tacmapIndicators[17] = g_tacmapIndicators[22] = 10;
 
+    dirtyMissionGlobals();
     resetMissionRuntimeState();
+    requireMissionGlobalsInitial();
 
     require(g_initPhase == 0,
             "mission reset re-arms EGAME initialization");

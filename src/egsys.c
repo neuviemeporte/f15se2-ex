@@ -9,6 +9,8 @@
 #include "inttype.h"
 #include "gfx.h"
 
+#include <string.h>
+
 /* per-frame work reconstructed in their own TUs (egflight/egtacmap/egframe),
  * not surfaced in a header; declared here for the game loop below. */
 void renderFrame(void);
@@ -397,16 +399,16 @@ void runGameLoop(void) {
     gameMainLoop();
 }
 
-/* setupDac - load the 256-colour palette: dacValues1 →
- * DAC entries 0x10-0x5F, dacValues (otherDacValues at night) → 0x60-0xFF, and
- * unless g_horizonGroundColor==2 the 16-entry ground ramp (g_dacGroundPaletteSrc)
- * is copied over g_dacGroundPalette (= dacValues+0x30) first. */
+/* setupDac - load the 256-colour palette: dacValues1 → DAC entries 0x10-0x5F,
+ * dacValues (otherDacValues at night) → 0x60-0xFF. By day, unless
+ * g_horizonGroundColor==2, g_dacGroundPaletteSrc replaces the 16-entry ground
+ * ramp at 0x70. The tables stay untouched, since they outlive the mission. */
 void setupDac(void) {
-    int i;
+    static uint8 dayPalette[sizeof(dacValues)];
     gfx_setDacRange(0x10, 0x50, dacValues1);
+    memcpy(dayPalette, dacValues, sizeof(dayPalette));
     if (g_horizonGroundColor != 2) {
-        for (i = 0; i < 0x30; i++)
-            dacValues[0x30 + i] = g_dacGroundPaletteSrc[i];
+        memcpy(dayPalette + 0x30, g_dacGroundPaletteSrc, 0x30);
     }
-    gfx_setDacRange(0x60, 0xA0, g_nightMode != 0 ? otherDacValues : dacValues);
+    gfx_setDacRange(0x60, 0xA0, g_nightMode != 0 ? otherDacValues : dayPalette);
 }

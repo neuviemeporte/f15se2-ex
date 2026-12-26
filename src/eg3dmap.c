@@ -120,6 +120,11 @@ struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
 }
 
 void addTileEntry(struct TileObject *rec, int16 value, char tag) {
+    /* The original has no limit here and overruns the table. */
+    if (g_tileEntryCount >= DYN_TILE_ENTRY_MAX) {
+        LogWarn(("addTileEntry: override table full, tile object %d keeps its shape", rec->id));
+        return;
+    }
     rec->shapeOff = value;
     rec->flag = tag;
     memcpy(&g_dynTileEntries[g_tileEntryCount++], &rec->lod, 8);
