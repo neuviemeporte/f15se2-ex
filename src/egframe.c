@@ -139,7 +139,6 @@ static void initMissionState(void) {
     g_takeoffNorthDir = tmp;
     initWeaponLoadout();
     g_initPhase = 2;
-    gfx_flipPage();
     g_finalThreatScore = computeThreatScore();
 }
 

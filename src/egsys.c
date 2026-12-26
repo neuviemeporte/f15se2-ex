@@ -336,15 +336,25 @@ void gameMainLoop(void) {
     CamSnapshot camPrev, camNext;
     SimObjSnap simPrev[SIM_OBJ_MAX], simNext[SIM_OBJ_MAX];
     ProjSnap projPrev[PROJ_MAX], projNext[PROJ_MAX];
-    uint64 simStepNs = simStepNsNow();
+    uint64 simStepNs;
     uint64 accumNs = 0;
-    uint64 prevNs = timerNowNs();
+    uint64 prevNs;
     int steps;
 
+    /* Diverges from the original, which drew a frame before the first step. The
+     * first step sets up the mission; the second brings the view altitude and map
+     * position in line with the start position it chose. */
+    for (steps = 0; steps < 2; steps++) {
+        stepFlightModel();
+        updateFrame();
+    }
+
     camCapture(&camNext);
-    camPrev = camNext; /* first frame renders the spawn state, no interpolation */
+    camPrev = camNext; /* first frame renders the start state, no interpolation */
     objCapture(simNext, projNext);
     objCapture(simPrev, projPrev);
+    simStepNs = simStepNsNow();
+    prevNs = timerNowNs();
 
     do {
         uint64 nowNs = timerNowNs();
@@ -361,11 +371,6 @@ void gameMainLoop(void) {
             updateFrame();
             camCapture(&camNext);
             objCapture(simNext, projNext); /* next = live = this step's result */
-            if (g_initPhase < 2) {
-                /* don't interpolate across mission init's state jumps */
-                camPrev = camNext;
-                objCapture(simPrev, projPrev); /* live == next here, so prev = next */
-            }
             simStepNs = simStepNsNow(); /* slow-motion changes the sim rate */
             if (g_missionEndedFlag[0] != 0) {
                 accumNs = 0;
