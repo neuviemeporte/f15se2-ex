@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "eg3dmap.h"
 #include "egcode.h"
 #include "egcombat.h"
@@ -116,7 +115,6 @@ void fireAirThreat(int16 objIdx) {
         clampRange(g_simObjects[objIdx].damage, 0, 0xff);
 }
 
-// ==== seg000:0x783A ====
 void spawnEnemyAircraft(int16 slot, int16 objType) {
     int16 spec;
 
@@ -153,7 +151,6 @@ void spawnEnemyAircraft(int16 slot, int16 objType) {
     }
 }
 
-// ==== seg000:0x79ee ====
 void updateThreatTargeting(void) {
     int16 slot, scan, mode, spec, locked, aimY, bestIdx, step, delta;
     int16 viewX, viewY, alt0, bear, wpX, wpY, ring, acq, wp;
@@ -484,7 +481,6 @@ void updateThreatTargeting(void) {
     }
 }
 
-// ==== seg000:0x85be ====
 int samCanAcquireTarget(int slot, int targetX, int targetY, int targetAlt, int mode) {
     int bearDiff, range, dx, dy;
 
@@ -522,7 +518,6 @@ int samCanAcquireTarget(int slot, int targetX, int targetY, int targetAlt, int m
     return 0;
 }
 
-// ==== seg000:0x86f8 ====
 void destroyAircraft(int16 objIdx) {
     int16 eventType;
 
@@ -615,7 +610,6 @@ void destroyGroundTarget(int16 targetIdx) {
     }
 }
 
-// ==== seg000:0x89aa ====
 int16 markTargetReached(int16 targetIdx) {
     if (g_playerPlaneFlags & (PLAYERF_PRIMARY_DONE >> targetIdx)) {
         return 0;
@@ -655,8 +649,6 @@ void bombTarget(void) {
         makeSound(SOUND_BIG_EXPLOSION, 2);
     }
 }
-
-// ==== seg000:0x8aa6 ====
 
 void fireMissile() {
     int16 spec, tmp, weaponIdx, slot;
@@ -771,7 +763,6 @@ check_end:
 end:;
 }
 
-// ==== seg000:0x8df4 ====
 void testWorldPosVisible(int16 worldX, int16 worldY, int16 worldZ) {
     *(char *)&g_posVisibleFlag = 0;
     drawNearestTileObject((int32)worldX << 5, -((int32)worldY - 0x8000L) << 5, (int32)worldZ);

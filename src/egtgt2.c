@@ -42,7 +42,6 @@ int16 computeMapTargetRange(int16 targetIdx);
 int16 computeSimObjectRange(int16 objIdx);
 int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing);
 
-// ==== seg000:0xc488 ====
 void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ) {
     int16 relX;
     int32 camX;
@@ -176,7 +175,6 @@ void projectWorldToHudFine(int32 fineX, int32 fineY, int fineZ) {
     }
 }
 
-// ==== seg000:0xc661 ====
 int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ) {
     int32 sum;
 
@@ -209,17 +207,14 @@ int16 findWaypointEntry(int16 mapX, int16 mapY) {
     }
 }
 
-// ==== seg000:0xc7a2 ====
 int16 computeMapTargetRange(int16 targetIdx) {
     return computeTargetBearing(g_mapTargets[targetIdx].mapX, g_mapTargets[targetIdx].mapY, 1);
 }
 
-// ==== seg000:0xc7c6 ====
 int16 computeSimObjectRange(int16 objIdx) {
     return computeTargetBearing(g_simObjects[objIdx].posX, g_simObjects[objIdx].posY, 0);
 }
 
-// ==== seg000:0xc7ea ====
 int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
     int16 dx, dy;
     dx = g_playerMapX - targetX;
@@ -231,12 +226,10 @@ int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing) {
     return g_targetRange;
 }
 
-// ==== seg000:0xc82d ====
 int16 computeLoftAngle() {
     return (int16)((uint32)((int32)(0x4000 - abs(g_ourPitch)) << 12) / (uint32)(uint16)(g_playerViewAlt + 0x1000)) - 0x4000;
 }
 
-// ==== seg000:0xc864 ====
 int16 getTargetSymbol(int16 wpIdx) {
     if (g_mapTargets[wpIdx].flags & TARGETF_DESTROYED) {
         return (isTargetOverWater(wpIdx) ? (int16)(char)g_waterTargetId[0] : (int16)(char)g_landTargetId[0]) + 0x100;
@@ -245,7 +238,6 @@ int16 getTargetSymbol(int16 wpIdx) {
     }
 }
 
-// ==== seg000:0xc8a4 ====
 int16 isTargetOverWater(int16 wpIdx) {
     int16 category;
 

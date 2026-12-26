@@ -1,4 +1,3 @@
-// seg000 non-debug code (/Gs, no /Zi)
 // Functions whose block scheduling only matches when compiled without /Zi.
 #include "egcombat.h"
 #include "egdata.h"
@@ -22,7 +21,6 @@
 /* Private helpers for this translation unit. */
 void fireGroundThreat(int16 targetIdx);
 
-// ==== seg000:0x6172 ====
 void updateThreatSites() {
     int16 arcRadius, siteIdx;
 
@@ -167,7 +165,6 @@ void fireGroundThreat(int16 targetIdx) {
     }
 }
 
-// ==== seg000:0x660e routine_324 ====
 int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange) {
     int16 bearing, range, deltaX, deltaY;
     uint16 score;
@@ -185,7 +182,6 @@ int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, i
     return score;
 }
 
-// ==== seg000:0x66be ====
 void updateThreatAlert(void) {
     int16 planeIdx;
     g_threatActiveTimer = g_threatTimerInit;
@@ -206,7 +202,6 @@ void updateThreatAlert(void) {
     }
 }
 
-// ==== seg000:0x6742 ====
 int16 computeThreatScore(void) {
     int16 threatType, idx, score;
 
@@ -221,7 +216,6 @@ int16 computeThreatScore(void) {
     return score;
 }
 
-// ==== seg000:0x67b4 ====
 void updateObjects(void) {
     int16 candBearing, pitchCmd, viewBearing, aggrIdx, bearing, relBearing, tgtIdx, acRange, hdg, aspect, best, range, moveAmt, mode, fireOffset, objIdx, vel, scanIdx, pitchDelta, trackSlot, tgtX, deltaX, deltaY, rollCmd, horizMove, tgtY, smokeSlot, tgtZ;
 

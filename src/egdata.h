@@ -1,6 +1,6 @@
 #ifndef F15_SE2_EGDATA
 #define F15_SE2_EGDATA
-/* Public egame globals (defined in egdata.c / egslots.asm). */
+/* Public egame globals (defined in egdata.c). */
 #include "inttype.h"
 #include "struct.h"
 #include "comm.h"
@@ -16,14 +16,8 @@ typedef struct SDL_IOStream SDL_IOStream;
  * difference &g_aircraftModels[off] - g_world3dData and drawWorldObject() re-adds it, so the
  * round-trip only resolves at that exact spacing.
  *
- * Reference build (asm): g_world3dData and g_aircraftModels are two distinct symbols pinned
- * at the right offsets by egfarbu2.asm, matching the original's codegen (which loads
- * the model segment dynamically because the two symbols are independent).
- *
- * Asm-free builds (NO_ASM / 64-bit): g_world3dData is a single contiguous buffer
- * (egfarbuf.c) and g_aircraftModels is a view into it at the fixed offset. The spacing is
- * then guaranteed by construction and is correct under both the 16-bit far model and
- * the flat 64-bit layout, with no dependence on linker placement.
+ * g_world3dData is a single contiguous buffer (egfarbuf.c) and g_aircraftModels is a view
+ * into it at the fixed offset, so the spacing is guaranteed by construction.
  */
 extern char far g_world3dData[];
 #define g_aircraftModels (g_world3dData + AIRCRAFT_MODELS_OFFSET)

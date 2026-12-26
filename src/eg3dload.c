@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "eg3dload.h"
 #include "egcode.h"
 #include "egdata.h"
@@ -21,7 +20,6 @@ void load3D3(char *);
 void load3DT(char *);
 void load3DG();
 
-// ==== seg000:0x2874 ====
 void load3DAll() {
     load3DG();
     load3DT(regnStr);
@@ -29,7 +27,6 @@ void load3DAll() {
     g_unusedLoadDoneFlag = 0;
 }
 
-// ==== seg000:0x2898 ====
 void load3D3(char *fileName) {
     char FAR *objDataEnd;
     char FAR *dstPtr;
@@ -112,7 +109,6 @@ void load3D3(char *fileName) {
     }
 }
 
-// ==== seg000:0x2c82 ====
 void load3DT(char *fileName) {
     int16 shape, cat, byteOff, tile, obj;
     strcpyFromDot(fileName, ".3dT");
@@ -156,7 +152,6 @@ void load3DT(char *fileName) {
     fileClose(fileHandle);
 }
 
-// ==== seg000:0x2e54 ====
 void load3DG() {
     strcpyFromDot(regnStr, ".3dG");
     while ((fileHandle = openFile(regnStr, 0)) == NULL) {
@@ -181,14 +176,12 @@ void load3DG() {
     memcpy(g_topLodGrid, g_theaterGrids + ((gameData->theater & 7) * 64), 64);
 }
 
-// ==== seg000:0x2f8c ====
 void printError(const char *msg) {
     gfx_flipPage();
     drawStringBothPages(msg, 0, 96, 0xf);
     misc_getKey();
 }
 
-// ==== seg000:0x2faf ====
 void strcpyFromDot(char *dst, const char *src) {
     char ch;
     while ((ch = *dst) != '.' && ch != 0) {

@@ -1,6 +1,6 @@
 #ifndef F15_SE2_STCODE
 #define F15_SE2_STCODE
-/* assembly routines in stcode.asm called from C */
+/* routines that were assembly in the original */
 #include "inttype.h"
 #include <dos.h>
 

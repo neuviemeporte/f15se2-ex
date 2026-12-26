@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "eg3dmap.h"
 #include "eg3dview.h"
 #include "egcode.h"
@@ -33,13 +32,10 @@ void drawColorPoint(int, int, int);
 void drawPanelText(int, const char *, int);
 int readScreenPixel(int screenX, int screenY);
 
-// ==== seg000:0x8e38 ====
-
 void clearStatusPanel(void) {
     drawPanelText(2, "", 0);
 }
 
-// ==== seg000:0x8e50 ====
 void renderHudFrame(void) {
     int climbMarkerY, angleFixed, waypointMarkerX, circleX, angle, circleY, prevX, speedBarLen, prevY, markerX, deltaX, markerY, deltaY;
     char seekerShift;
@@ -172,7 +168,6 @@ void renderHudFrame(void) {
     }
 }
 
-// ==== seg000:0x94d0 routine_189 ====
 void setActivePanel(int panelId) {
     if (g_hudVisible == 0) {
         return;
@@ -200,14 +195,12 @@ void setActivePanel(int panelId) {
     g_activePanelMode = panelId;
 }
 
-// ==== seg000:0x957a ====
 void refreshActivePanel(int panelId) {
     if (panelId == g_activePanelMode) {
         setActivePanel(panelId);
     }
 }
 
-// ==== seg000:0x9595 ====
 void initTacMapView(void) {
     g_mapMode = MAPMODE_MAP;
     g_scopeClipLeft = 24;
@@ -218,8 +211,6 @@ void initTacMapView(void) {
     g_scopeCenterY = 56;
     zoomIn();
 }
-
-// ==== seg000:0x95c9 ====
 
 /* Recompute the map centre and render the terrain + plane/waypoint markers into
  * the left-MFD region. Shared by redrawTacMap (which then caches the region to
@@ -288,7 +279,6 @@ void renderTacMapOverlay(void) {
     }
 }
 
-// ==== seg000:0x9875 ====
 void zoomIn(void) {
     if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist--;
@@ -303,7 +293,6 @@ void zoomIn(void) {
     }
 }
 
-// ==== seg000:0x98b1 ====
 void zoomOut(void) {
     if (g_viewMode & VIEWF_EXTERNAL) {
         g_externalCamDist++;
@@ -318,17 +307,14 @@ void zoomOut(void) {
     }
 }
 
-// ==== seg000:0x98fa ====
 int mapXToScreen(int mapX) {
     return ((mapX - g_mapCenterX) >> (10 - g_mapZoomLevel)) + 60;
 }
 
-// ==== seg000:0x9915 ====
 int mapYToScreen(int mapY) {
     return (((mapY - g_mapCenterY) >> (10 - g_mapZoomLevel)) * 3 >> 1 >> 1) + 140;
 }
 
-// ==== seg000:0x993a ====
 int plotMapObject(int mapX, int mapY, int color, int big) {
     int screenX;
     int screenY;
@@ -350,7 +336,6 @@ int plotMapObject(int mapX, int mapY, int color, int big) {
     }
 }
 
-// ==== seg000:0x99ec ====
 int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScreenY) {
     if (g_hudVisible == 0) {
         return 0;
@@ -365,7 +350,6 @@ int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScreenY) {
     }
 }
 
-// ==== seg000:0x9a4d ====
 extern int mapXToScreen(int);
 extern int mapYToScreen(int);
 
@@ -385,7 +369,6 @@ int readMapPixelColor(int mapX, int mapY) {
     return color;
 }
 
-// ==== seg000:0x9adb ====
 void drawMapRangeArc(int centerX, int centerY, int radius, int color, int connectLines, int startAngle, int endAngle) {
     int angleFixed;
     int x;
@@ -418,17 +401,14 @@ void drawMapRangeArc(int centerX, int centerY, int radius, int color, int connec
     }
 }
 
-// ==== seg000:0x9b98 ====
 void drawMapLine(int x1, int y1, int x2, int y2) {
     drawClippedLineRegion(mapXToScreen(x1), mapYToScreen(y1), mapXToScreen(x2), mapYToScreen(y2), g_scopeClipLeft, g_scopeClipRight, g_scopeClipTop, g_scopeClipBottom, 1);
 }
 
-// ==== seg000:0x9be1 ====
 void drawFullscreenLine(int x1, int y1, int x2, int y2) {
     drawClippedLineRegion(x1, y1, x2, y2, 0, 319, 0, 199, 1);
 }
 
-// ==== seg000:0x9c0c ====
 void drawViewportLine(int x1, int y1, int x2, int y2) {
     int height, width;
 
@@ -446,7 +426,6 @@ void drawViewportLine(int x1, int y1, int x2, int y2) {
     gfx_nop23();
 }
 
-// ==== seg000:0x9c84 ====
 void drawClippedLineRegion(int x1, int y1, int x2, int y2, int clipLeft, int clipRight, int clipTop, int clipBottom, int drawBothPages) {
     int height, width;
 
@@ -468,7 +447,6 @@ void drawClippedLineRegion(int x1, int y1, int x2, int y2, int clipLeft, int cli
     gfx_setBlitOffset(0);
 }
 
-// ==== seg000:0x9db0 ====
 void drawHudViewLine(int x1, int y1, int x2, int y2) {
     if (g_halfScaleRender != 0) {
         if (gameData->flightRealism < 2) {
@@ -517,23 +495,19 @@ void drawHudViewLineF(float x1, float y1, float x2, float y2) {
     r2d_submitScopeLine(x1, y1, x2, y2, g_pageFront[2], l, t, r, b, 1.0f);
 }
 
-// ==== seg000:0x9e44 ====
 void setDrawColor(int color) {
     g_pageFront[2] = color;
 }
 
-// ==== seg000:0x9e5d ====
 void fillRectBoth(int x1, int y1, int x2, int y2) {
     fillSpanRect(g_pageFront, x1, y1, x2, y2);
 }
 
-// ==== seg000:0x9e94 ====
 void drawColorPoint(int screenX, int screenY, int color) {
     setDrawColor(color);
     drawFullscreenLine(screenX, screenY, screenX, screenY);
 }
 
-// ==== seg000:0x9eb6 ====
 void switchIndicatorColor(int indicatorIdx, int color) {
     if (g_hudVisible == 0) goto done;
     if (*(g_tacmapIndicators + indicatorIdx * 5 + 7) != color) {
@@ -543,13 +517,11 @@ void switchIndicatorColor(int indicatorIdx, int color) {
 done:;
 }
 
-// ==== seg000:0x9fad ====
 void drawPanelText(int panel, const char *text, int color) {
     fillPanelBox(panel, color);
     drawCenteredLabelBox(panel, text);
 }
 
-// ==== seg000:0x9fcc ====
 void fillPanelBox(int panelId, int color) {
     setDrawColor(color);
     if (panelId == 1) {
@@ -563,17 +535,14 @@ void fillPanelBox(int panelId, int color) {
     }
 }
 
-// ==== seg000:0xa0cb ====
 void drawStringBothPages(const char *text, int screenX, int screenY, int color) {
     egDrawStringCentered(g_pageFront, text, screenX, screenY, color);
 }
 
-// ==== seg000:0xa0fe ====
 void drawStringActivePage(const char *text, int screenX, int screenY, int color) {
     egDrawStringCentered(g_pageFront, text, screenX, screenY, color);
 }
 
-// ==== seg000:0xa13a ====
 void egDrawStringCentered(int16 *strStruct, const char *text, int screenX, int screenY, int color) {
     char buf[256];
     strStruct[6] = 0;
@@ -585,14 +554,12 @@ void egDrawStringCentered(int16 *strStruct, const char *text, int screenX, int s
     gfx_drawString(strStruct, strupr(buf));
 }
 
-// ==== seg000:0xa183 ====
 void drawNumber(int value, int x, int y, int color) {
     char buf[20];
     itoa(value, buf, 10);
     drawStringBothPages(buf, x, y, color);
 }
 
-// ==== seg000:0xa1b1 ====
 /* Recover the tac-scope terrain colour under a moving blip so callers can erase
  * the blip by re-plotting it (see plotMapObject/targetLock). The DOS original read
  * the live VGA page via INT 10h AH=0Dh; we sample g_eg2dBacking, the clean cached
@@ -604,19 +571,16 @@ int readScreenPixel(int screenX, int screenY) {
     return gfx_readImagePixel(g_eg2dBacking, screenX, screenY);
 }
 
-// ==== seg000:0xa1e4 ====
 void hudMessage(const char *src) {
     strcpy(tempString, src);
     g_hudMsgTimer = g_frameRateScaling * 3;
 }
 
-// ==== seg000:0xa204 ====
 void setTimedMessage(char *message) {
     strcpy(string_3C04A, message);
     g_dirMsgTimer = g_frameRateScaling * 3;
 }
 
-// ==== seg000:0xa224 ====
 int missileTargetCompat(int weaponType, int objIdx) {
     return (int)(char)g_targetCompatTable[weaponType * 13 + ((int)(char)g_unitSideTable[g_mapTargets[objIdx].nameIndex & 0x7f] & 0xf)];
 }

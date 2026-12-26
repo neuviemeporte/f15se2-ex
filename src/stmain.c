@@ -110,7 +110,7 @@ int start_main(void) {
     clearKeybuf();
     if (commData->setupUseJoy == 1) {
         /*
-            This data of length 0x14 is copied in su.exe at seg0001(683):d1 from dseg(692):eb4 to COMM:48, then later this copies it from there onto the stack (???)
+            This data of length 0x14 is copied by su.exe into the COMM block, then later this copies it from there onto the stack (???)
             1CC2:0CDE     6D 01 6D 01 00 00 00 00 73 01 73 01 00 00 00 00  m.m.....s.s.....\n            1CC2:0CEE     6E 01 6E 01 00 00 00 00 01 00 01 00 00 00 00 00  n.n.............\n        */
         copyJoystickData(commData->joyData);
     } else {

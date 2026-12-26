@@ -1,20 +1,13 @@
 /*
  * eghudr.c - HUD instrument gauges for the egame C renderer.
  *
- * Hand-written ASM original: egseg2.asm (drawInstrumentGauges /
- * setupInstrumentLayout). These were never compiled C, so this is a
+ * The originals (drawInstrumentGauges / setupInstrumentLayout) were hand-written
+ * assembly, never compiled C, so this is a
  * functionally-equivalent reimplementation rather than a 1:1 reconstruction:
- * it drives the same gfx_* backend slots with the same parameters to paint the
+ * it drives the same gfx_* calls with the same parameters to paint the
  * same speed/altitude tapes, compass strip, pitch ladder and gauge frame.
  * The gauge tables and layout scalars it reads (g_tapeText*, g_compassTapeBuf,
- * g_tapeDigitStrip, ...) live in egdata.c.
- *
- * Like egseg2.asm (seg002) this TU is too large for the shared 64K _TEXT, so it
- * is compiled into its own code segment (EGHUD_TEXT, via /NT) and far-calls
- * everything outside it: the gfx overlay through the cdecl slot trampolines
- * (slot.h), and the 32-bit-math / register-only HUD primitives through the
- * helpers in eghudm.c (which stay in _TEXT so MSC's near long-arithmetic runtime
- * helpers remain reachable — a far segment cannot near-call them). */
+ * g_tapeDigitStrip, ...) live in egdata.c. */
 #include "egtypes.h"
 #include "egcode.h"
 #include "egdata.h"
@@ -43,14 +36,11 @@ extern void FAR hudLabelBasis(float *exX, float *exY, float *eyX, float *eyY);
 static float g_ladderFx[64];
 static float g_ladderFy[64];
 
-/* cdecl->register shim (egregsh.asm) for MGRAPHIC's clipped glyph engine
- * (register-called slots 0x01-0x06): BP=descriptor, BX=string. The slot index
- * picks the clip mode, so each tape passes the slot the original egseg2.asm
- * used. */
+/* Clipped glyph engine. The slot index picks the clip mode. */
 extern void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot);
 
-/* fillSpanRect — solid-rectangle fill of one page (egseg1.asm fillSpanRect /
- * fillRectBoth's primitive). pageDesc[0] = page number, (uint8)pageDesc[2] =
+/* fillSpanRect — solid-rectangle fill of one page (fillRectBoth's
+ * primitive). pageDesc[0] = page number, (uint8)pageDesc[2] =
  * fill colour, (x1,y1)-(x2,y2) inclusive. The original feeds MGRAPHIC's span
  * engine (per-scanline g_spanMinX/MaxX then gfx_dirtyRect2); that engine is
  * register-called, so we fill the page directly (the plan's "reimplement

@@ -1,7 +1,7 @@
 #ifndef F15_SE2_EG3DRAST
 #define F15_SE2_EG3DRAST
 /*
- * eg3drast.c — portable C reimplementation of the egseg1.asm 2D rasterizer and
+ * eg3drast.c — portable C reimplementation of the original assembly 2D rasterizer and
  * model-display-list decoder (the NO_ASM / noasm-egame renderer). This is the
  * 2D-emission backend of the 3D pipeline: model-stream decode, Cohen-Sutherland
  * edge clip, per-scanline span fill, filled-polygon outline, and the sorted

@@ -26,8 +26,8 @@ typedef struct {
     uint8 fillColor;                      /* replaces g_fillColor   */
     uint8 dacCounter;                     /* replaces g_dacCounter  */
     uint8 rowOffsetsReady;                /* replaces g_rowOffsetsReady */
-    uint16 dacPhase;                      /* MGRAPHIC data-seg 0x1ccc — the DAC fire-cycle phase
-                                           * counter advanced by gfx_dacCycle (slot 0x2e) each
+    uint16 dacPhase;                      /* the DAC fire-cycle phase
+                                           * counter advanced by gfx_dacCycle each
                                            * frame (LCG x*5+1); seeded 0x4d2 in gfx_initState. */
     struct SDL_Surface *pageSurfaces[16]; /* SDL draw buffers. Pages 0/1 alias to index 0, the
                                            * single hidden back buffer everything composites into. */
@@ -103,8 +103,7 @@ typedef struct {
 } DirtyRectBuf;
 
 /* Sprite blit parameter block.
- * Passed to slots 0x11/0x47/0x49 as int16* pointer.
- * The overlay loads BP from the pointer and accesses [bp+N].
+ * gfx_blitSpriteClipped and gfx_blitSpriteOpaque take it as an int16* pointer.
  */
 typedef struct {
     int16 page;   /* [0] destination page index */

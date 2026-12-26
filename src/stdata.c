@@ -278,7 +278,7 @@ extern const struct Plane planes[19] = {
     {{"767"}, {"Boeing"}, 400, 1000, {1, 0, -1, -1, 18, 0, 2, 0, 0, 0}},
 };
 
-/* === Mission generation coordinate tables (from stslots.asm) === */
+/* === Mission generation coordinate tables === */
 
 /* Unit type remapping table - maps unit type to alternative types */
 extern const struct UnitTypeRemap unitTypeRemapTable[] = {

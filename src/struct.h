@@ -308,8 +308,7 @@ struct ReplayEvent {
 STATIC_ASSERT(sizeof(struct ReplayEvent) == 6);
 
 /* g_replayLog: a single 0x640-byte buffer with two unrelated roles packed together
- * (the original reuses one allocation). egseg1.asm reaches the vertexX table at the
- * fixed offset _g_replayLog+0x600, so the layout split is a hard contract. */
+ * (the original reuses one allocation). */
 #pragma pack(1)
 struct ReplayLog {
     struct ReplayEvent events[256]; // +0x000  event log (moveNearFar saves this 0x600 region)
@@ -567,7 +566,7 @@ struct MapEvent {
 STATIC_ASSERT(sizeof(struct MapEvent) == 12);
 
 /* Vertex-projection cluster (block 0x34684..0x35AF7). One contiguous block
- * consumed by the egseg1.asm 3D pipeline plus the C HUD/targeting code. The
+ * consumed by the 3D pipeline plus the HUD/targeting code. The
  * genuine member overlaps (the HUD X is the low word of x.v[0]; the depth-sort
  * scratch starts at y.v[120]) are intrinsic to the original data, hence the
  * unions. */
@@ -595,17 +594,16 @@ STATIC_ASSERT(sizeof(struct VertexProj) == 0x1474);
 
 /* VtxScratch: the full overlaid scratch region. The original deliberately
  * time-shares this memory: the LZW
- * pic-decoder dictionary (egcode.asm picMakeDict writes 6144 bytes from the
+ * pic-decoder dictionary (6144 bytes from the
  * base) during cockpit-PIC load, and the render-header / per-vertex numerator
  * arrays + the vertex-projection cluster during flight. They never overlap in
- * time, so one allocation serves both. The egseg1.asm / egcode.asm consumers
- * reach the individual sub-objects via offset EQUs off the _vtxScratch base;
- * the C flight code uses the typed vproj member. dictHead covers the pre-cluster
- * portion (dict base + scattered asm scratch; unused gaps are harmlessly
+ * time, so one allocation serves both. The flight
+ * code uses the typed vproj member. dictHead covers the pre-cluster
+ * portion (dict base + scattered scratch; unused gaps are harmlessly
  * overlaid by the dict). */
 #pragma pack(1)
 struct VtxScratch {
-    uint8 dictHead[0x404];   /* LZW dict base + asm scratch (asm reaches sub-objects via EQU) */
+    uint8 dictHead[0x404];   /* LZW dict base + scratch */
     struct VertexProj vproj; /* +0x404 vertex cluster */
 };
 #pragma pack()

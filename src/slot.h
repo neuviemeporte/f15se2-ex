@@ -4,7 +4,7 @@
 #include <dos.h>
 #include "inttype.h"
 
-/* ---- misc / input (first slot 0x5a, 6 used) ----
+/* ---- misc / input ----
  * Swappable input overlay (keyboard + joystick). */
 
 /* Return 0 when an event is queued, 0xFFFF otherwise. */
@@ -20,7 +20,6 @@ int FAR CDECL misc_readJoystick(int16 axis);
 /* Flush the event queue / reset modifier state. */
 void FAR CDECL misc_clearKeyFlags(void);
 
-/* slots 0x5f-0x63: unknown/unused input slots. */
 int FAR CDECL misc_slot5f(void);
 int FAR CDECL misc_slot60(void);
 int FAR CDECL misc_slot61(void);

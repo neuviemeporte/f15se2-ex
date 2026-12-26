@@ -1,5 +1,5 @@
 /*
- * eg3drast.c — C reimplementation of the egseg1.asm 2D rasterizer + model
+ * eg3drast.c — C reimplementation of the original assembly 2D rasterizer + model
  * display-list decoder for the NO_ASM / noasm-egame build. See eg3drast.h.
  *
  * Scope of this TU: everything the tac-map terrain (left MFD) and the wireframe
@@ -109,7 +109,7 @@ static struct EdgeRec g_clipVtx;
 
 /* ===================================================================== */
 /* 32/16 divides.                                                        */
-/* Saturate to +/-0x7f00 on overflow, matching the egseg1 INT0 stubs.    */
+/* Saturate to +/-0x7f00 on overflow, matching the original's INT0 stubs. */
 /* ===================================================================== */
 static unsigned udiv32by16(unsigned long num, unsigned den) {
     uint32 q;
@@ -119,8 +119,8 @@ static unsigned udiv32by16(unsigned long num, unsigned den) {
 }
 
 /* Full-precision unsigned 32/16 divide: returns the complete 32-bit quotient,
- * NO saturation. projectVertexToScreen needs this — the egseg1 perspective
- * divide stores the full quotient into the 32-bit var_279/var_282 fields (the
+ * NO saturation. projectVertexToScreen needs this — the original perspective
+ * divide stores the full quotient into 32-bit fields (the
  * downstream Cohen-Sutherland clip works in 32-bit), so a near-plane vertex
  * projects to a large off-screen coord rather than a clamped ±0x7f00. */
 static unsigned long udiv32by16_full(unsigned long num, unsigned den) {
@@ -160,11 +160,11 @@ static int sdiv32by16(long num, int den) {
     return neg ? -(int)q : (int)q;
 }
 
-/* Combine an egseg1 lo/hi int16 pair into a signed 32-bit value. */
+/* Combine a lo/hi int16 pair into a signed 32-bit value. */
 #define JOIN32(lo, hi) (((long)(int16)(hi) << 16) | (unsigned)(uint16)(lo))
 /* High word of a 32-bit lvalue, read directly. */
 #define HI16(lv) (((int16 *)&(lv))[1])
-/* The carry the egseg1 horizon math folds into the high word when it doubles
+/* The carry the original horizon math folds into the high word when it doubles
  * only the low word (`SHL AX,1; ADC DX,..`): bit 15 of the 32-bit value's low
  * word. Combined with HI16(p<<1) this reproduces fixedMulQ14's Q15 rounding. */
 #define LOCARRY(v) ((((uint16)(v)) & 0x8000u) ? 1 : 0)
@@ -179,7 +179,7 @@ static long imul16(int a, int b) {
 static long lshr_s(long v, int n) { return v >> n; }
 
 /* ===================================================================== */
-/* seg000 lookupSine/lookupCosine — identical to eg3dmath.c's sine() and */
+/* lookupSine/lookupCosine — identical to eg3dmath.c's sine() and        */
 /* cosine() (g_angleLut + linear interpolation).                         */
 /* ===================================================================== */
 static int16 hsine(int angle) {
@@ -193,7 +193,7 @@ static int16 hsine(int angle) {
 }
 static int16 hcosine(int angle) { return hsine(angle + 0x4000); }
 
-/* HI16 of a doubled Q15 product — the egseg1 `IMUL x; SHL AX,1; RCL DX,1; ..DX`
+/* HI16 of a doubled Q15 product — the original's `IMUL x; SHL AX,1; RCL DX,1; ..DX`
  * idiom that takes the high word of (a*b)<<1. */
 static int16 q15hi(int a, int b) {
     long p = imul16(a, b);
@@ -220,9 +220,9 @@ static int16 q15sum(int a, int b, int c, int d, int sub) {
 }
 
 /* ===================================================================== */
-/* seg001 0x135F — buildRotationMatrix: lookup sin/cos of the three Euler */
+/* buildRotationMatrix: lookup sin/cos of the three Euler */
 /* angles into the sphere terms (also consumed by the horizon renderer)   */
-/* and compose the 3x3 view rotation matrix at *m. Mirrors the egseg1 ASM */
+/* and compose the 3x3 view rotation matrix at *m. Mirrors the original   */
 /* (angleX=yaw, angleY=pitch ring, angleZ=roll); each matrix entry is the */
 /* high word of a doubled Q15 product or product-sum.                     */
 /* ===================================================================== */
@@ -259,7 +259,7 @@ int far buildRotationMatrixFar(int16 *matrix, int angleX, int angleY, int angleZ
 }
 
 /* ===================================================================== */
-/* seg001 0x0A09 — skip the model display list down to the active LOD.   */
+/* skip the model display list down to the active LOD.                   */
 /* ===================================================================== */
 static void skipDisplayListByLod(unsigned char far **pp) {
     unsigned char far *p = *pp;
@@ -276,7 +276,7 @@ static void skipDisplayListByLod(unsigned char far **pp) {
     *pp = p;
 }
 
-/* seg001 0x0CFB — advance g_modelStreamPtr to the LOD-selected display list. */
+/* advance g_modelStreamPtr to the LOD-selected display list. */
 int far advanceModelPointerLod(void) {
     unsigned char far *p = (unsigned char far *)g_modelStreamPtr;
     skipDisplayListByLod(&p);
@@ -284,7 +284,7 @@ int far advanceModelPointerLod(void) {
     return 0;
 }
 
-/* seg001 0x0A36 — storeObjTransformByOpcode: g_objTransform[opcode] = spinAngle */
+/* storeObjTransformByOpcode: g_objTransform[opcode] = spinAngle */
 void storeObjTransformByOpcode(void) {
     unsigned char far *p = (unsigned char far *)g_modelStreamPtr;
     int idx = (*p) & MODEL_TRANSFORM_SLOT_MASK;
@@ -292,7 +292,7 @@ void storeObjTransformByOpcode(void) {
 }
 
 /* ===================================================================== */
-/* seg001 0x1BA2 — testVisibilityMask: read 1 (or 2) mask words from the */
+/* testVisibilityMask: read 1 (or 2) mask words from the */
 /* stream, AND against the vertex sign masks. Returns 0 => not visible.  */
 /* ===================================================================== */
 static int testVisibilityMask(unsigned char far **pp) {
@@ -336,7 +336,7 @@ static void setVtxDepth(int vtx, int32 depth) {
 }
 
 /* ===================================================================== */
-/* seg001 0x0078 — projectVertexToScreen: perspective divide of the      */
+/* projectVertexToScreen: perspective divide of the                      */
 /* per-vertex camera-space coords (g_vtxCamX/g_vtxCamY) by the depth      */
 /* (vproj.in[].div) into the screen-space var_279/var_282 arrays.        */
 /* Flight-path only (the tac map writes vproj directly and never calls it).*/
@@ -365,7 +365,7 @@ static void projectVertexToScreen(int vtx) /* BX = vtx*4 in the asm */
 }
 
 /* ===================================================================== */
-/* seg001 0x1282 — clipEdgeNearPlane: intersect an edge with the near    */
+/* clipEdgeNearPlane: intersect an edge with the near                    */
 /* plane (front vertex depth>=1, behind vertex depth<1) and write the    */
 /* clipped P1 + cv into the edge record. Flight-path only.               */
 /* ===================================================================== */
@@ -377,7 +377,7 @@ static void clipEdgeNearPlane(struct EdgeRec *rec, int behind, int front) {
     {
         unsigned div = (unsigned)(vtxScratch.vproj.in[front].div - vtxScratch.vproj.in[behind].div);
         unsigned long num = ((unsigned long)(vtxScratch.vproj.in[front].div - 1) << 16) | (uint16)vtxScratch.vproj.in[front].num;
-        /* egseg1's `DIV CX` yields the full 16-bit quotient (0..0xffff); the
+        /* The original's `DIV CX` yields the full 16-bit quotient (0..0xffff); the
          * saturating udiv32by16 (cap 0x7f00) would clamp ratios above 0x7fff and
          * under-interpolate the clip point (visible as the ocean flipping when
          * pitched). Use the uncapped divide; >>1 keeps cx in 0..0x7fff. */
@@ -412,12 +412,12 @@ static void clipEdgeNearPlane(struct EdgeRec *rec, int behind, int front) {
 
 /* ===================================================================== */
 /* Cohen-Sutherland edge clip to [0,clipMaxX] x [0,clipMaxY], 32-bit fixed */
-/* coords with recursive midpoint subdivision. seg001 0x015D..0x05BB.      */
+/* coords with recursive midpoint subdivision.                             */
 /* The working endpoint is carried as (wx,wy) longs; the partner endpoint  */
 /* and midpoint targets live in the g_clip* globals, matching the asm.     */
 /* ===================================================================== */
 
-/* seg001 0x0383 — outcode of (wx,wy): bit3 left, bit0 right, bit2 below,  */
+/* outcode of (wx,wy): bit3 left, bit0 right, bit2 below,                  */
 /* bit1 above (relative to the clip rect). Returns combined outcode.       */
 static int clipComputeOutcode(long wx, long wy) {
     int al = 0x0c;
@@ -432,7 +432,7 @@ static int clipComputeOutcode(long wx, long wy) {
     return al & 0xff;
 }
 
-/* seg001 0x052D — computeClipOutcode (16-bit variant used in subdivide). */
+/* computeClipOutcode (16-bit variant used in subdivide). */
 static int computeClipOutcode(int bx, int si) {
     int al = 0x0c;
     if (!(bx < 0)) {
@@ -446,15 +446,15 @@ static int computeClipOutcode(int bx, int si) {
     return al & 0xff;
 }
 
-/* seg001 0x0334 — clipPointInside: is the 32-bit point a usable boundary point?
+/* clipPointInside: is the 32-bit point a usable boundary point?
  * x = (xhi:xlo), y = (yhi:ylo). */
 static int clipPointInside(int xlo, int xhi, int ylo, int yhi) {
-    if (xhi == 0 && (xlo == 0 || xlo == g_clipMaxX)) { /* loc_0355 */
+    if (xhi == 0 && (xlo == 0 || xlo == g_clipMaxX)) {
         if (yhi != 0) return 0;
         if ((uint16)ylo > (uint16)g_clipMaxY) return 0;
         return 1;
     }
-    if (yhi == 0 && (ylo == 0 || ylo == g_clipMaxY)) { /* loc_036C */
+    if (yhi == 0 && (ylo == 0 || ylo == g_clipMaxY)) {
         if (xhi != 0) return 0;
         if ((uint16)xlo > (uint16)g_clipMaxX) return 0;
         return 1;
@@ -462,7 +462,7 @@ static int clipPointInside(int xlo, int xhi, int ylo, int yhi) {
     return 0;
 }
 
-/* seg001 0x04F2 — pointOnClipEdge (16-bit). */
+/* pointOnClipEdge (16-bit). */
 static int pointOnClipEdge(int bx, int si) {
     if (bx == 0 || bx == g_clipMaxX) {
         if (si < 0 || si > g_clipMaxY) return 0;
@@ -475,7 +475,7 @@ static int pointOnClipEdge(int bx, int si) {
     return 0;
 }
 
-/* seg001 0x03BA — clampToClipEdge: clamp (wx,wy) to the boundary selected   */
+/* clampToClipEdge: clamp (wx,wy) to the boundary selected                   */
 /* by outcode `al`; returns clamped X, *outY = clamped Y; ORs g_clipNeedsSubdiv*/
 /* when the source coords are large (need recursive subdivision).            */
 static int clampToClipEdge(int al, long wx, long wy, int *outY) {
@@ -509,7 +509,7 @@ static int clampToClipEdge(int al, long wx, long wy, int *outY) {
 static int clipMidpointSubdivide(int *bx, int *cx, int *si, int *dx);
 static int clipLineMidpoint(int *bx, int *cx, int *si, int *dx);
 
-/* seg001 0x040E — clipMidpointSubdivide: walk from (bx,si) toward the saved */
+/* clipMidpointSubdivide: walk from (bx,si) toward the saved */
 /* midpoint target, halving, until a usable interior point is found.         */
 /* Returns the final point via bxp/cxp/sip/dxp. Result of clipPointInside in   */
 /* the asm is the AL flag; here clipMidpointSubdivide returns it.            */
@@ -518,7 +518,7 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
     int bp;
     int al;
     if (g_clipNeedsSubdiv == 0) {
-        /* loc_058A: bisection toward midpoint using pointOnClipEdge */
+        /* bisection toward midpoint using pointOnClipEdge */
         int mcx = g_clipMidxLo, mdx = g_clipMidyLo;
         int di, esv;
         bp = 16;
@@ -543,7 +543,7 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
                     return 0;
                 }
                 al = computeClipOutcode(bx, si);
-                if (al != 0) break; /* avg outside: JNZ loc_0596, re-save & continue */
+                if (al != 0) break; /* avg outside: re-save & continue */
                 mcx = bx;
                 mdx = si;
                 bx = di;
@@ -582,7 +582,7 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
                 return 0;
             }
             al = clipComputeOutcode(JOIN32(bx, cx), JOIN32(si, dx));
-            if (al != 0) break; /* JNZ loc_041B: re-save and continue */
+            if (al != 0) break; /* re-save and continue */
             g_clipMidxLo = bx;
             g_clipMidxHi = cx;
             g_clipMidyLo = si;
@@ -595,13 +595,13 @@ static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
     }
 }
 
-/* seg001 0x0484 — clipLineMidpoint: like the above but bisects against both */
+/* clipLineMidpoint: like the above but bisects against both */
 /* endpoints' outcodes (g_clipOutcode1/2). Returns AL (0 => settled inside). */
 static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
     int bx = *bxp, cx = *cxp, si = *sip, dx = *dxp;
     int bp, al;
     if (g_clipNeedsSubdiv == 0) {
-        /* loc_0550: bisection with computeClipOutcode against outcode1/2 */
+        /* bisection with computeClipOutcode against outcode1/2 */
         int mcx = g_clipMidxLo, mdx = g_clipMidyLo;
         int di, esv;
         bp = 16;
@@ -691,7 +691,7 @@ static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
     }
 }
 
-/* seg001 0x029D — writeClippedStart: emit the clipped P1 into the record. */
+/* writeClippedStart: emit the clipped P1 into the record. */
 static void writeClippedStart(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
     int rx, rcx, rsi, rdx;
     g_clipMidxLo = bx;
@@ -708,7 +708,7 @@ static void writeClippedStart(struct EdgeRec *rec, int bx, int cx, int si, int d
     if (rec->y1 != rec->y1h) rec->flags |= 0x20;
 }
 
-/* seg001 0x02D2 — writeClippedEnd: emit the clipped P2 into the record. */
+/* writeClippedEnd: emit the clipped P2 into the record. */
 static void writeClippedEnd(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
     int rx, rcx, rsi, rdx;
     g_clipMidxLo = bx;
@@ -725,7 +725,7 @@ static void writeClippedEnd(struct EdgeRec *rec, int bx, int cx, int si, int dx)
     if (rec->y2 != rec->y2h) rec->flags |= 0x10;
 }
 
-/* seg001 0x0308 — rejectClippedLine: both endpoints share an outside half- */
+/* rejectClippedLine: both endpoints share an outside half- */
 /* plane, or a degenerate edge -> mark reject / boundary as the asm does.    */
 static void rejectClippedLine(struct EdgeRec *rec, int al) {
     int cl = rec->flags | 0x80;
@@ -739,7 +739,7 @@ static void rejectClippedLine(struct EdgeRec *rec, int al) {
     rec->flags = (uint8)cl;
 }
 
-/* seg001 0x023F — clipLineSubdivP1Outside */
+/* clipLineSubdivP1Outside */
 static void clipLineSubdivP1Outside(struct EdgeRec *rec) {
     int bx = g_clipP2xLo, cx = g_clipP2xHi, si = g_clipP2yLo, dx = g_clipP2yHi;
     int al;
@@ -765,7 +765,7 @@ static void clipLineSubdivP1Outside(struct EdgeRec *rec) {
     writeClippedEnd(rec, bx, cx, si, dx);
 }
 
-/* seg001 0x015D — clipLineSegment: clip a 32-bit edge record in place. */
+/* clipLineSegment: clip a 32-bit edge record in place. */
 static void clipLineSegment(struct EdgeRec *rec) {
     long x1 = JOIN32(rec->x1, rec->x1h);
     long y1 = JOIN32(rec->y1, rec->y1h);
@@ -802,27 +802,27 @@ static void clipLineSegment(struct EdgeRec *rec) {
     }
 
     al = g_clipOutcode2;
-    if (g_clipOutcode1 & g_clipOutcode2) { /* loc_023B: share an outside region */
+    if (g_clipOutcode1 & g_clipOutcode2) { /* share an outside region */
         rejectClippedLine(rec, al);
         return;
     }
-    if (g_clipOutcode2 == 0) { /* loc_0223: P2 inside -> clip P1 toward P2 */
+    if (g_clipOutcode2 == 0) { /* P2 inside -> clip P1 toward P2 */
         writeClippedStart(rec, g_clipP2xLo, g_clipP2xHi, g_clipP2yLo, g_clipP2yHi);
         return;
     }
-    if (g_clipOutcode1 == 0) { /* loc_0227: P1 inside -> clip P2 toward P1 */
+    if (g_clipOutcode1 == 0) { /* P1 inside -> clip P2 toward P1 */
         writeClippedEnd(rec, g_clipP1xLo, g_clipP1xHi, g_clipP1yLo, g_clipP1yHi);
         return;
     }
-    /* loc_023F: both endpoints outside (non-overlapping regions) */
+    /* both endpoints outside (non-overlapping regions) */
     clipLineSubdivP1Outside(rec);
 }
 
 /* ===================================================================== */
-/* Span buffer fill primitives. seg001 0x1EA0 / 0x1ED6 / 0x1F34.          */
+/* Span buffer fill primitives.                                           */
 /* ===================================================================== */
 
-/* seg001 0x1EA0 — resetScanlineSpansImpl: reset spans for the accumulated  */
+/* resetScanlineSpansImpl: reset spans for the accumulated                  */
 /* dirty Y range, then clear the dirty bounds.                             */
 static void resetScanlineSpansImpl(void) {
     int y = g_dirtyRectMinY;
@@ -848,7 +848,7 @@ int far flushSpanDirtyRect(void) {
     return 0;
 }
 
-/* seg001 0x1ED6 — clampScanlineSpan: fill a vertical run of one span buffer  */
+/* clampScanlineSpan: fill a vertical run of one span buffer                  */
 /* (min or max, selected by x==0 vs x==clipMaxX) from row dx to row cx with x.*/
 static void clampScanlineSpan(int x, int yA, int yB) {
     int16 *buf;
@@ -876,7 +876,7 @@ static void clampScanlineSpan(int x, int yA, int yB) {
     }
 }
 
-/* seg001 0x1F34 — rasterizeEdgeSpan: walk the edge (g_lineX1,Y1)-(X2,Y2),    */
+/* rasterizeEdgeSpan: walk the edge (g_lineX1,Y1)-(X2,Y2),                    */
 /* updating per-scanline min/max span extents (Bresenham, 16-bit only).      */
 static void rasterizeEdgeSpan(void) {
     enum { ROWS = sizeof(g_spanBuf.minX) / sizeof(g_spanBuf.minX[0]) };
@@ -954,7 +954,7 @@ static void rasterizeEdgeSpan(void) {
 }
 
 /* ===================================================================== */
-/* seg001 0x193A — drawPrimitiveEdges: rasterize one edge record into the  */
+/* drawPrimitiveEdges: rasterize one edge record into the                  */
 /* span buffers, plus the boundary vertical-fill for clipped endpoints.    */
 /* ===================================================================== */
 static void drawPrimitiveEdges(struct EdgeRec *rec) {
@@ -970,7 +970,7 @@ static void drawPrimitiveEdges(struct EdgeRec *rec) {
 }
 
 /* ===================================================================== */
-/* seg001 0x05DC — decodeRleEdgeRow: expand the run-length edge ordering    */
+/* decodeRleEdgeRow: expand the run-length edge ordering                    */
 /* table into a flat sequence at DI, terminated by 0xFF. Depth-first walk   */
 /* of the adjacency table at g_rleRowBase using an explicit stack.          */
 /* ===================================================================== */
@@ -1039,13 +1039,13 @@ static void decodeRleEdgeRow(unsigned char far *src, unsigned char *dst, unsigne
             stParent[sp] = (uint8)cx;
             sp++;
             cx = al;
-            break; /* JMP loc_05EA */
+            break;
         }
     }
 }
 
 /* ===================================================================== */
-/* seg001 0x17F5 — renderPrimitiveCommand: decode one display-list command */
+/* renderPrimitiveCommand: decode one display-list command */
 /* (filled face or line) and emit it. Walks ES:SI via *pp.                 */
 /* ===================================================================== */
 static void renderPrimitiveCommand(unsigned char far **pp) {
@@ -1054,7 +1054,7 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
     int bl = opcode;
 
     if ((opcode & 3) == 1) {
-        /* ---- filled face (loc_184E) ---- */
+        /* ---- filled face ---- */
         int countByte = *p++;
         int cl = bl >> 2;                             /* opcode >> 2 */
         uint16 mask = g_vtxBitMask[(cl & 0x1e) >> 1]; /* g_vtxScale+3 lookup */
@@ -1175,7 +1175,7 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
         return;
     }
 
-    /* ---- line (loc_1808) ---- */
+    /* ---- line ---- */
     if (!testVisibilityMask(&p)) {
         p += 2;
         *pp = p;
@@ -1192,7 +1192,7 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
         } /* rejected: skip colour */
         colorByte = *p++;
         gfx_setColor((unsigned char)(g_shadowDraw ? SHADOW_COLOR_INDEX : (colorLut[colorByte] + g_objShade)));
-        /* egseg1's loc_1808 draws this edge with a raw gfx_drawLine, relying on
+        /* The original draws this edge with a raw gfx_drawLine, relying on
          * the projection keeping the coords inside the viewport. MGRAPHIC's
          * gfx_drawLine clips only to the full page (0..199), NOT to g_clipMaxY,
          * so a model edge that projects with an out-of-viewport Y (the still-
@@ -1212,7 +1212,7 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
 }
 
 /* ===================================================================== */
-/* seg001 0x176A — renderPrimitiveList: iterate the display-list commands. */
+/* renderPrimitiveList: iterate the display-list commands. */
 /* ===================================================================== */
 static void renderPrimitiveList(unsigned char far *p) {
     int count = *p++;
@@ -1221,7 +1221,7 @@ static void renderPrimitiveList(unsigned char far *p) {
         while (count--) renderPrimitiveCommand(&p);
         return;
     }
-    /* ---- 0xFF: RLE-reordered shared-edge path (loc_1781) ---- */
+    /* ---- 0xFF: RLE-reordered shared-edge path ---- */
     {
         unsigned long mask = ((unsigned long)(uint16)g_vtxSignMask.Hi << 16) | (uint16)g_vtxSignMask.Lo;
         int cnt = g_modelEdgeCount;
@@ -1255,14 +1255,14 @@ static void renderPrimitiveList(unsigned char far *p) {
     }
 }
 
-/* seg001 0x1764 — drawModelDisplayList. */
+/* drawModelDisplayList. */
 int far drawModelDisplayList(void) {
     renderPrimitiveList((unsigned char far *)g_modelStreamPtr);
     return 0;
 }
 
 /* ===================================================================== */
-/* seg001 0x11D8 — projectModelEdges: build clipped 2D edge records from    */
+/* projectModelEdges: build clipped 2D edge records from                    */
 /* the projected vertex arrays (vproj.x/y), near-clipping behind vertices.  */
 /* ===================================================================== */
 static void projectModelEdges(unsigned char far **pp) {
@@ -1324,7 +1324,7 @@ int far projectModelEdgesFar(void) {
 }
 
 /* ===================================================================== */
-/* seg001 0x2028 — clipAndRasterizeEdge: clip the edge (g_lineX1..) to the  */
+/* clipAndRasterizeEdge: clip the edge (g_lineX1..) to the                  */
 /* clip rect, then rasterizeEdgeSpan, filling the boundary span columns for */
 /* endpoints that land on the left/right edge. Used by drawPolygonOutline   */
 /* (egsphere) and the egflight wireframe overlay.                           */
@@ -1342,7 +1342,7 @@ static int crOutcode(int x, int y) {
     return al;
 }
 
-/* seg001 0x1F25 — when x is off the left/right of the clip rect, fill that    */
+/* when x is off the left/right of the clip rect, fill that                    */
 /* vertical boundary column (minX at x=0, maxX at x=clipMaxX) from row yA to    */
 /* yB. This is how the off-screen horizontal overhang of a polygon edge — and   */
 /* an edge lying entirely off one vertical side — gets projected onto the       */
@@ -1449,11 +1449,11 @@ int far clipAndRasterizeEdge(void) {
 int far clipLineToWindow(void) { return clipToWindow(0); }
 
 /* ===================================================================== */
-/* seg001 0x1CB6 — clip the global segment (g_lineX1,g_lineY1)-(g_lineX2,   */
+/* clip the global segment (g_lineX1,g_lineY1)-(g_lineX2,                   */
 /* g_lineY2) to [0,g_clipMaxX]x[0,g_clipMaxY], write the                    */
 /* clipped endpoints back to the globals, and draw the visible part via     */
 /* gfx_drawLine. Returns 1 when the segment is fully outside (the ASM's CF   */
-/* set), 0 when it was drawn. The egseg1 horizon path needs both the clipped */
+/* set), 0 when it was drawn. The horizon path needs both the clipped */
 /* coords (left in the globals) and the inside/outside result.             */
 /* ===================================================================== */
 static int clipHorizonLineDraw(void) {
@@ -1463,7 +1463,7 @@ static int clipHorizonLineDraw(void) {
 }
 
 /* ===================================================================== */
-/* seg001 0x067E — renderHorizonSky: draw the roll-tilted flat horizon at   */
+/* renderHorizonSky: draw the roll-tilted flat horizon at                   */
 /* the lowest detail level. Projects a single horizon line from the view's  */
 /* pitch/roll/radius/distance (the sphere terms set by buildRotationMatrix), */
 /* clips+draws it, then fills the sky half and (unless detail==2) the ground */
@@ -1529,7 +1529,7 @@ static void renderHorizonSky(void) {
         for (;;) {
             int sx1 = g_lineX1, sy1 = g_lineY1, sx2 = g_lineX2, sy2 = g_lineY2;
             int edgeX, far_, near_, sx, sy;
-            /* egseg1 loc_07D5 calls loc_2028 (clipAndRasterizeEdge), NOT the raw
+            /* The original calls clipAndRasterizeEdge here, NOT the raw
              * rasterizeEdgeSpan: the roll/pitch-tilted horizon line runs off the
              * viewport at most attitudes, and only the clipping rasterizer lays
              * down the boundary-column spans for the off-screen overhang. Calling
@@ -1595,11 +1595,10 @@ int far drawFlatHorizon(int skyColor) {
 }
 
 /* ===================================================================== */
-/* seg001 0x0002 — drawPolygonOutline: clip+rasterize each edge of a closed */
+/* drawPolygonOutline: clip+rasterize each edge of a closed */
 /* polygon into the span buffers, then flush via gfx_dirtyRect.            */
-/* The fill colour is edgeColor: egseg1 loads it into AH and calls MGRAPHIC */
-/* slot 0x20. The sphere's sky/ground gradient comes entirely from it       */
-/* (ringIx+0x60/+0x70 per ring). gfx_setColor (0x21) sets the same colour.  */
+/* The fill colour is edgeColor. The sphere's sky/ground gradient comes entirely from it       */
+/* (ringIx+0x60/+0x70 per ring). gfx_setColor sets the same colour.  */
 /* ===================================================================== */
 int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
     int n = pointCount - 1;
@@ -1613,8 +1612,8 @@ int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
     g_lineY1 = firstY;
     while (n--) {
         /* The next edge must start from the ORIGINAL vertex, not the clipped
-         * endpoint. egseg1 (loc_0025) pushes lineX2/lineY2 before loc_2028 and
-         * pops them back into lineX1/lineY1 afterward; clipAndRasterizeEdge
+         * endpoint. The original saves lineX2/lineY2 before the call and restores
+         * them into lineX1/lineY1 afterward; clipAndRasterizeEdge
          * overwrites g_lineX2/g_lineY2 with the clipped coords, so reusing them
          * would trace from a clipped point. Sphere-ring quads have vertices far
          * off-screen (+-0x5848); at level the axis-aligned geometry hid it, but
@@ -1638,7 +1637,7 @@ int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
 }
 
 /* ====================================================================== */
-/* The perspective scene pipeline (egseg1.asm front half).                  */
+/* The perspective scene pipeline.                                          */
 /*                                                                          */
 /* projectObjects (eg3dproj.c) spawns each tile/world object through        */
 /* projectSceneObject; transformAndCullObject transforms the object origin  */
@@ -1694,7 +1693,7 @@ static int dirRound(long s) {
     return (int)(int16)(HI16(v) + LOCARRY(v));
 }
 
-/* seg001 0x15CD — 3x3 Q15 matrix multiply, result = A * B (each entry the high
+/* 3x3 Q15 matrix multiply, result = A * B (each entry the high
  * word of the doubled dot product). A/B are 9-element row-major matrices. */
 static void multiplyMatrix3x3(const int16 *A, const int16 *B, int16 *R) {
     int row, col;
@@ -1707,7 +1706,7 @@ static void multiplyMatrix3x3(const int16 *A, const int16 *B, int16 *R) {
     }
 }
 
-/* seg001 0x147B — buildInverseRotationMatrix: like buildRotationMatrix but it
+/* buildInverseRotationMatrix: like buildRotationMatrix but it
  * lays the transpose/inverse orientation into *m (used for per-object rotation
  * relative to the already-built view matrix). Sets the same sphere terms. */
 static void buildInverseRotationMatrix(int16 *m, int angleX, int angleY, int angleZ) {
@@ -1737,7 +1736,7 @@ static void buildInverseRotationMatrix(int16 *m, int angleX, int angleY, int ang
     m[8] = q15hi(CY, D);
 }
 
-/* seg001 0x1599 — transpose the 3x3 object orientation matrix in place. */
+/* transpose the 3x3 object orientation matrix in place. */
 static void transposeOrientationMatrix(void) {
     int16 *m = g_objOrientMatrix;
     int16 t;
@@ -1767,7 +1766,7 @@ void r3d_setObjCullWiden(int numX, int denX, int numY, int denY) {
     g_cullWidenDenY = (denY > 0) ? denY : 1;
 }
 
-/* seg001 0x0908 — transformAndCullObject: rotate the object origin (relX/Y/Z)
+/* transformAndCullObject: rotate the object origin (relX/Y/Z)
  * into camera space (g_camBaseX / g_camTransX / g_camTransY) and frustum-cull.
  * Returns 0 if visible, 1 if culled. */
 static int transformAndCullObject(int relY, int relZ, int relX) {
@@ -1818,7 +1817,7 @@ static int transformAndCullObject(int relY, int relZ, int relX) {
     return g_objDistance > COLW(0x20);
 }
 
-/* seg001 0x0CB4 — rotatePoint3d: compute the object facing direction (g_objDir*)
+/* rotatePoint3d: compute the object facing direction (g_objDir*)
  * in camera space, then read the per-face visibility table and build the vertex
  * sign masks (g_vtxSignMask*) that gate back-facing primitives. Advances *pp
  * past the face-visibility records. */
@@ -1886,7 +1885,7 @@ static void emitModelVertex(int bx, int vx, int vy, int vz) {
     projectVertexToScreen(bx >> 2);
 }
 
-/* seg001 0x10F0 — transformVertexList: project this object's vertices. Three
+/* transformVertexList: project this object's vertices. Three
  * encodings: 0x80 + precomputed shared verts (dword_34C2C, transformModelVertices
  * filled them), 0x80 + on-the-fly indexed verts (offscreen render), or explicit
  * inline coords. */
@@ -1898,7 +1897,7 @@ static void transformVertexList(unsigned char far **pp) {
     if (al & 0x80) {
         int count = al & 0x7f;
         if (g_offscreenRender == 0) {
-            /* loc_107D — precomputed shared vertices */
+            /* precomputed shared vertices */
             for (bx = 0; count-- > 0; bx += 4) {
                 int vis = testVisibilityMask(&p);
                 int ref = (*p++) * 4;
@@ -1909,7 +1908,7 @@ static void transformVertexList(unsigned char far **pp) {
                 projectVertexToScreen(bx >> 2);
             }
         } else {
-            /* loc_0F78 — on-the-fly indexed transform */
+            /* on-the-fly indexed transform */
             int loopEnd = count * 4;
             for (bx = 0; bx < loopEnd; bx += 4) {
                 int vis = testVisibilityMask(&p);
@@ -1922,7 +1921,7 @@ static void transformVertexList(unsigned char far **pp) {
             }
         }
     } else if ((al & 0x7f) != 0) {
-        /* loc_10F0 body — explicit inline coords (X,Y,Z words) */
+        /* explicit inline coords (X,Y,Z words) */
         int loopEnd = (al & 0x7f) * 4;
         for (bx = 0; bx < loopEnd; bx += 4) {
             int vis = testVisibilityMask(&p);
@@ -1937,7 +1936,7 @@ static void transformVertexList(unsigned char far **pp) {
     *pp = p;
 }
 
-/* seg001 0x0DF4 — transformModelVertices: precompute camera-space coordinates
+/* transformModelVertices: precompute camera-space coordinates
  * for the shared vertex pool (the X/Y/Z coordinate tables indexed via buf3d3),
  * caching matrix*coordinate products so each tile object reuses them. */
 int far transformModelVerticesFar(void) {
@@ -1973,7 +1972,7 @@ int far transformModelVerticesFar(void) {
     return 0;
 }
 
-/* seg001 0x198A — processSceneObject opcode 0x3F: draw the object origin as a
+/* processSceneObject opcode 0x3F: draw the object origin as a
  * single shaded point. */
 static void sceneObjPoint(unsigned char far *p) {
     if (g_camTransYHi < 1) return;
@@ -1988,7 +1987,7 @@ static void sceneObjPoint(unsigned char far *p) {
     drawClipLineGlobal();
 }
 
-/* Distance-shaded point colour for the edge-run path (loc_1ABC / loc_1B6C). */
+/* Distance-shaded point colour for the edge-run path. */
 static int edgeRunColor(int depthHi) {
     int bx;
     if (depthHi > 5000)
@@ -2000,8 +1999,8 @@ static int edgeRunColor(int depthHi) {
     return colorLut[bx];
 }
 
-/* seg001 0x1AF4 — processSceneObject opcode 0x3E: a run of distance-shaded
- * points. Two encodings, precomputed (loc_1B06) and on-the-fly (loc_19E8). */
+/* processSceneObject opcode 0x3E: a run of distance-shaded
+ * points. Two encodings, precomputed and on-the-fly. */
 static void sceneObjEdgeRun(unsigned char far *p) {
     p += 2;
     g_edgeRunCount = *p++;
@@ -2038,7 +2037,7 @@ static void sceneObjEdgeRun(unsigned char far *p) {
     }
 }
 
-/* seg001 0x0BE7 — processSceneObject: render one (depth-sorted) object: compute
+/* processSceneObject: render one (depth-sorted) object: compute
  * its shade, build its combined orientation*view matrix, rotate+cull its faces,
  * project its vertices and draw its display list. */
 static void processSceneObject(void) {
@@ -2088,7 +2087,7 @@ static void processSceneObject(void) {
     renderPrimitiveList(p);
 }
 
-/* seg001 0x0A80 — insertSortedObject: store the current object's transform state
+/* insertSortedObject: store the current object's transform state
  * into a record and insert it into the depth-sorted list (farthest first). */
 static void insertSortedObject(unsigned char far *p) {
     int slot, i, pos;
@@ -2148,7 +2147,7 @@ static void insertSortedObject(unsigned char far *p) {
     g_sortedObjCount++;
 }
 
-/* seg001 0x0BE7 thunk path — projectSceneObject: entry from the scene walk.
+/* projectSceneObject: entry from the scene walk.
  * Transforms+culls the object origin, then either renders it immediately (when
  * coplanar with the viewer Z) or queues it into the depth-sorted list. */
 void far projectSceneObject(char far *model, int yaw, int pitch, int roll,
@@ -2286,7 +2285,7 @@ void far r3d_worldPointToCameraFar(int relY, int relZ, int relX,
     *camY = (imul16(m[8], relY) + imul16(m[5], relZ) + imul16(m[2], relX)) << 1;
 }
 
-/* seg001 0x0CB4 thunk — rotatePoint3dFar: rotate the object origin on the
+/* rotatePoint3dFar: rotate the object origin on the
  * g_modelStreamPtr stream (used by the tac-map nearest-tile path). */
 int far rotatePoint3dFar(void) {
     unsigned char far *p = (unsigned char far *)g_modelStreamPtr;
@@ -2295,12 +2294,12 @@ int far rotatePoint3dFar(void) {
     return 0;
 }
 
-/* seg001 0x1562 — transformAndCullObjectFar: cdecl entry (relX, relY, relZ). */
+/* transformAndCullObjectFar: cdecl entry (relX, relY, relZ). */
 int far transformAndCullObjectFar(int a, int b, int c) {
     return transformAndCullObject(b, c, a);
 }
 
-/* seg001 0x2853 — multiplyMatrix3x3Far: cdecl entry. matA/matB are pointers to
+/* multiplyMatrix3x3Far: cdecl entry. matA/matB are pointers to
  * 9-element matrices. */
 int far multiplyMatrix3x3Far(const int16 *matA, const int16 *matB, int16 *result) {
     multiplyMatrix3x3(matA, matB, result);
@@ -2451,7 +2450,7 @@ void far r3d_submitLineFar(long baseXA, long camXA, long camYA,
 }
 
 /* ===================================================================== */
-/* seg001 0x0B60 — renderSortedListFar: dispatch the depth-sorted scene     */
+/* renderSortedListFar: dispatch the depth-sorted scene                     */
 /* objects farthest first (painter's order); the 3D line list (tracers /    */
 /* explosion sparks) is merge-walked in the same order so lines occlude and  */
 /* are occluded by scene geometry.                                           */

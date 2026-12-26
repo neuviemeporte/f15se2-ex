@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "inttype.h"
 #include "eg3dcam.h"
 #include "eg3dload.h"
@@ -18,8 +17,6 @@
 
 #include <dos.h>
 #include <memory.h>
-
-// ==== seg000:0xc8de ====
 
 void load15Flt3d3() {
     int16 bytesLeft, chunkSize;
@@ -200,7 +197,6 @@ int16 computeBearing32(int32 deltaX, int32 deltaY) {
     return computeBearing((int)(deltaX >> sh), (int)(deltaY >> sh));
 }
 
-// ==== seg000:0xcb42 ====
 /* worldX/worldY are the target's FINE world position (mapX<<5 scale, matching
  * g_playerWorldX/g_playerWorldY and SimObject.worldX). The original took the coarse map coords
  * (posX/mapX) and subtracted the coarse g_playerMapX; with the port's render/sim
@@ -360,7 +356,6 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
     g_extraScaleShift = 0;
 }
 
-// ==== seg000:0xcf32 ====
 int shapeDataOffset(int shapeId) {
     if (shapeId & 0x100) {
         return buf3d3[shapeId & 0x7f];
@@ -368,7 +363,6 @@ int shapeDataOffset(int shapeId) {
     return (int)(&g_aircraftModels[((int16 *)flt15_buf1)[shapeId]] - g_world3dData);
 }
 
-// ==== seg000:0xcf64 clamp ====
 int16 clampRange(int16 value, int16 minVal, int16 maxVal) { /* Original: rng(x,a,b). Clamp value, preserving the <= -0x4000 wrap-to-max case. */
     enum { RNG_WRAP_FLOOR = -0x4000 };
     /* Unlike a plain clamp, very negative wrapped angles select the high end. */
@@ -384,7 +378,6 @@ int16 clampRange(int16 value, int16 minVal, int16 maxVal) { /* Original: rng(x,a
     return minVal;
 }
 
-// ==== seg000:0xcf8e ====
 int egClampValue(int value, int minVal, int maxVal) { /* Original: rng2(x,a,b). Plain clamp between min and max. */
     if (value > maxVal) {
         return maxVal;
@@ -395,7 +388,6 @@ int egClampValue(int value, int minVal, int maxVal) { /* Original: rng2(x,a,b). 
     return value;
 }
 
-// ==== seg000:0xcfa6 ====
 int rangeApprox(int deltaX, int deltaY) { /* Original: xydist(x,y). Fast 2D distance approximation capped at 0x7fff. */
     enum { XYDIST_MAX = 0x7FFF };
     long dist;
@@ -410,7 +402,6 @@ int rangeApprox(int deltaX, int deltaY) { /* Original: xydist(x,y). Fast 2D dist
     return (int16)dist;
 }
 
-// ==== seg000:0xd008 ====
 int16 computeBearing(int16 deltaX, int16 deltaY) {
     int16 angle, result;
     int32 numer;
@@ -449,13 +440,11 @@ int16 computeBearing(int16 deltaX, int16 deltaY) {
     return result;
 }
 
-// ==== seg000:0xd178 sinMul ====
 int16 sinMul(int16 angle, int16 value) { /* Original: sinX(angle,x). Fixed-point sine lookup multiplied by value. */
     /* Sine table values are fixed-point; fixedMulQ14 applies the scale. */
     return fixedMulQ14(sine(angle), value);
 }
 
-// ==== seg000:0xd190 cosMul ====
 int16 cosMul(int16 angle, int16 value) { /* Original: cosX(angle,x). Cosine via sine phase shift. */
     enum { WORD_DEGREES_QUARTER_TURN = 0x4000 };
     return sinMul(angle + WORD_DEGREES_QUARTER_TURN, value);
@@ -472,7 +461,6 @@ long cosMulQ8(int angle, int value) {
     return sinMulQ8(angle + 0x4000, value);
 }
 
-// ==== seg000:0xd1c8 ====
 int16 signOf(int16 value) { /* Original: sgn(x). Return -1, 0, or 1. */
     if (value == 0) {
         return 0;
@@ -490,7 +478,6 @@ void seedRng(void) {
     srand(g_rngSeed);
 }
 
-// ==== seg000:0xd200 randomRange ====
 int randomRange(int maxVal) { /* Original: rnd(Max). Deterministic ((long)Max * rand()) >> 15 range scaling. */
     enum { RAND_SCALE_SHIFT = 15 };
     /* DOS rand() is 15-bit (RAND_MAX 0x7fff); mask to match so the >>15 scaling yields [0, maxVal). */
@@ -504,7 +491,6 @@ int16 gunSpreadAngle(void) {
     return (int16)(randomRange(45) + randomRange(45) - 44);
 }
 
-// ==== seg000:0xd21e ====
 int16 readAxisInput(int16 axisIdx) {
     int16 value;
 

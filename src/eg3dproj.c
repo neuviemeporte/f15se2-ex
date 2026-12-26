@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "eg3dcam.h"
 #include "eg3dgrid.h"
 #include "eg3dmap.h"
@@ -261,7 +260,6 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
 }
 // Once implemented, try merging egame2.c + egame1e.c (if register spill doesn't affect codegen)
 
-// ==== seg000:0x26b4 ====
 uint32 scaleCoordToLod(int16 level, uint32 coord) {
     switch (level) {
     case 4:

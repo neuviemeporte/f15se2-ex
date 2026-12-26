@@ -21,7 +21,7 @@ extern int16 fileHandle;
  * drives menu navigation). The rest of the game is unchanged: it masks with
  * `& 0xff` for text and compares the full word against KEYCODE_UPARROW etc. */
 
-/* Original MISC.EXE slot 0x5a: 0 if a key is waiting, 0xFFFF if empty. */
+/* 0 if a key is waiting, 0xFFFF if empty. */
 int far cdecl misc_checkKeyBuf(void) {
     input_setMode(INPUT_MODE_MENU);
     /* Callers poll this in tight wait loops; yield a sub-tick slice so those

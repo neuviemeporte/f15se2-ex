@@ -935,7 +935,6 @@ void drawTargetBoxF(float centerX, float centerY, int size, int mode) {
     }
 }
 
-// ==== seg000:0xC2F8 ====
 void drawMissileLock(void) {
     int16 markX, markY;
     if (g_lockToneFlag != 0 && g_hudVisible != 0) {
@@ -948,7 +947,6 @@ void drawMissileLock(void) {
     }
 }
 
-// ==== seg000:0xc371 ====
 void drawTargetLabel(const char *text, int16 color, int16 size) {
     if (vtxScratch.vproj.x.lo == -1) {
         return;
@@ -964,7 +962,6 @@ void drawTargetLabel(const char *text, int16 color, int16 size) {
     }
 }
 
-// ==== seg000:0xc40b ====
 void buildRangeString(int16 rangeRaw) {
     strcpy(strBuf, "Range ");
     strcat(strBuf, itoa(rangeRaw >> 6, g_itoaScratch, 10));

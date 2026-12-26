@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "eg3dload.h"
 #include "eg3dmap.h"
 #include "eg3dproj.h"
@@ -20,7 +19,6 @@ void loadRegion3D() {
     load3DAll();
 }
 
-// ==== seg000:0x21ca ====
 //
 void render3DView(int16 camX, int16 camY, int16 camZ, int32 worldX, int32 worldY, int32 worldZ, int16 clipLeft, int16 clipTop, int16 clipWidth, int16 clipHeight) {
     g_viewParams[7] = clipTop;
@@ -43,7 +41,6 @@ void render3DView(int16 camX, int16 camY, int16 camZ, int32 worldX, int32 worldY
     g_renderPageToggle ^= 1;
 }
 
-// ==== seg000:0x2278 ====
 void waitFrameSync(int16 frames) {
     uint8 targetTick;
     if (frames > 0) {
@@ -52,9 +49,6 @@ void waitFrameSync(int16 frames) {
     }
 }
 
-// ==== seg000:0x229a loadColorPalette ====
 void loadColorPalette(int16 idx) {
     memcpy(colorLut, g_colorPalettes + idx * 16, 16);
 }
-
-// ==== seg000:0x3224 ====

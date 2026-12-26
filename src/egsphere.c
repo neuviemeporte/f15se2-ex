@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "egcode.h"
 #include "egdata.h"
 #include "egsphere.h"
@@ -11,7 +10,6 @@
 #include <dos.h>
 #include <memory.h>
 
-// ==== seg000:0x0334 ====
 void drawProjectionSphere(int16 skyColor) {
     int16 radiusScale; // on-screen radius scale of the sphere
     int16 ringIx;      // ring/loop index

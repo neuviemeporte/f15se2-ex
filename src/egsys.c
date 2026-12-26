@@ -397,7 +397,7 @@ void runGameLoop(void) {
     gameMainLoop();
 }
 
-/* setupDac (egcode.asm _setupDac) - load the 256-colour palette: dacValues1 →
+/* setupDac - load the 256-colour palette: dacValues1 →
  * DAC entries 0x10-0x5F, dacValues (otherDacValues at night) → 0x60-0xFF, and
  * unless g_horizonGroundColor==2 the 16-entry ground ramp (g_dacGroundPaletteSrc)
  * is copied over g_dacGroundPalette (= dacValues+0x30) first. */

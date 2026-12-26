@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "egcode.h"
 #include "egdata.h"
 #include "egmath.h"
@@ -230,7 +229,6 @@ void drawTacticalMap(char page) {
     }
 }
 
-// ==== seg000:0xa740 ====
 void drawMapMarkerBox(int color) {
     /* Centre on the sub-pixel projected blip (g_scopeFx/y, set by the immediately
      * preceding projectMapPoint); the ±4×±3 box reads square after the 1.2 stretch. */
@@ -241,8 +239,6 @@ void drawMapMarkerBox(int color) {
     scopeLine(x + 4, y + 3, x - 4, y + 3, 0.5f);
     scopeLine(x - 4, y + 3, x - 4, y - 3, 0.5f);
 }
-
-// ==== seg000:0xa7c4 ====
 
 void projectMapPoint(int mapX, int mapY) {
     char shift = 7 - (char)g_radarScopeRange;
@@ -271,7 +267,6 @@ void projectMapPoint(int mapX, int mapY) {
     }
 }
 
-// ==== seg000:0xa872 ====
 void blitGaugeSprite(int srcCol, int srcRow, int destX, int destY) {
     int srcX = srcCol * 8 + 1;
     int srcY = srcRow * 8 + 31;
@@ -306,7 +301,6 @@ static int drawRotatedGaugeSprite(int srcCol, int srcRow, float cx, float cy, in
                               cx, cy, 7.0f, 7.0f, rad, 0);
 }
 
-// ==== seg000:0xa8c8 ====
 void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int spriteHeight, int transparent) {
     blitSpriteParams.bufPtr = gfxBufPtr;
     blitSpriteParams.srcX = srcX;
@@ -326,12 +320,10 @@ void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int s
     gfx_blitSpriteOpaque((int16 *)&blitSpriteParams);
 }
 
-// ==== seg000:0xa962 ====
 void restoreScopePanel(void) {
     gfx_restoreFromImage(g_eg2dBacking, *g_pageFront, 24, 112, 24, 112, 73, 57);
 }
 
-// ==== seg000:0xa9bc ====
 void captureScopePanel(void) {
     gfx_restoreFromImage(g_eg2dBacking, *g_pageFront, 24, 112, 24, 112, 73, 57);
 }

@@ -29,8 +29,7 @@ extern "C" {
  * - reuse the stream parser and timing model here
  * - map resulting events into SDL audio, MIDI, OPL emulation, or PCM playback
  *
- * The DOS wrapper in asdrv51.c/.asm exists only to match the historical
- * overlay ABI. SDL code should not need most of that wrapper.
+ * SDL code should not need the historical overlay ABI.
  */
 
 typedef enum AsoundEventType {
@@ -185,7 +184,7 @@ void asound_event_dispatch(const AsoundEvent *event,
                            AsoundEventCallback callback, void *callback_user);
 
 /*
- * Compatibility entry used by the historical slot 6d sample call.
+ * Compatibility entry used by the historical sample call.
  * In a modern port this can become "queue/play sample effect N" instead of
  * blocking on hardware timer loops.
  */

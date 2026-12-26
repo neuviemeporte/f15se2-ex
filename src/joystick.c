@@ -2,8 +2,8 @@
  * joystick.c - SDL3 gamepad / joystick input.
  *
  * The original game read a 2-axis, 2-button PC joystick straight off the game
- * port (0x201): an RC-discharge timing loop in egseg2.asm (routine_246) counted
- * the decay on each axis line and routine_247 auto-calibrated those raw counts
+ * port (0x201): an RC-discharge timing loop counted
+ * the decay on each axis line and a second routine auto-calibrated those raw counts
  * into the 0..255 byte pair the game uses (joyAxes[0] = X/roll, joyAxes[1] =
  * Y/pitch, 0x80 = centre). The two fire buttons were read via the MISC overlay
  * slot misc_readJoystick(button). None of that survives the move off DOS, so the
@@ -19,8 +19,8 @@
  * Device selection follows SDL's layering: prefer the Gamepad API (a mapped
  * controller, so face buttons and triggers have known meanings), and fall back
  * to the raw Joystick API for a stick SDL has no gamepad mapping for. SDL
- * pre-calibrates both, so the original's runtime calibration (routine_247,
- * initJoystickCalibration) and its cross-EXE save/restore (copy/restoreJoystick
+ * pre-calibrates both, so the original's runtime calibration
+ * (initJoystickCalibration) and its cross-EXE save/restore (copy/restoreJoystick
  * Data) have nothing to do here.
  *
  * commData->setupUseJoy is the game's master "use the stick" flag; we raise it
@@ -223,7 +223,7 @@ void far pollJoystick(void) {
     updateAxes();
 }
 
-/* MISC overlay slot 0x5d/0x5e: fire button n, nonzero while held. Flight uses
+/* Fire button n, nonzero while held. Flight uses
  * this for the fire triggers; in menu mode the triggers are handled (edge, one
  * press = one action) by the event pump's menu navigation, so report nothing
  * here to keep the menus' own level-triggered accept paths inert. */

@@ -1,4 +1,3 @@
-// seg000 optimization disabled (/Od) code
 #include "shared/common.h"
 #include "egcode.h"
 #include "egpic.h"

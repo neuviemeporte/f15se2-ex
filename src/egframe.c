@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi) - split from egmain.c
 #include "eg3dmap.h"
 #include "eg3dview.h"
 #include "egcode.h"
@@ -39,7 +38,6 @@ void moveStuff();
 void moveNearFar(void *nearPtr, int16 count);
 int16 setCommWorldbufPtr();
 
-// ==== seg000:0x0720 ====
 void updateFrame(void) {
     int16 tmp;
     uint16 val;
@@ -423,12 +421,10 @@ skip_autopilot:
     dispatchKeyScancode();
 }
 
-// ==== seg000:0x14e8 ====
 void dispatchKeyScancode(void) {
     keyDispatch(keyScancode);
 }
 
-// ==== seg000:0x14fc ====
 void countermeasures(int16 eventType) {
     const char *name;
     int16 i, slot;
@@ -468,7 +464,6 @@ void countermeasures(int16 eventType) {
     }
 }
 
-// ==== seg000:0x1636 ====
 void tickMessageTimers(void) {
     int16 i;
     for (i = 0; i < 4; i++) {
@@ -526,7 +521,6 @@ done_fire:
     }
 }
 
-// ==== seg000:0x1841 ====
 void updateTracerParticles() {
     int16 i, slot;
 
@@ -547,7 +541,6 @@ void updateTracerParticles() {
     }
 }
 
-// ==== seg000:0x18d5 ====
 void applyGravityFall() {
     if (g_wreckAlt > 0) {
         if (g_wreckFallVel > -16) {
@@ -557,7 +550,6 @@ void applyGravityFall() {
     }
 }
 
-// ==== seg000:0x18f6 ====
 void initFrameRandom(void) {
     int16 seedSum;
 
@@ -573,12 +565,10 @@ void initFrameRandom(void) {
     g_missionTick = 0;
 }
 
-// ==== seg000:0x1971 ====
 void resetSimObjectLocks() {
     g_trackedEnemyIdx = -1;
 }
 
-// ==== seg000:0x19a3 ====
 void initWeaponLoadout() {
     int16 i;
 
@@ -596,7 +586,6 @@ void initWeaponLoadout() {
     UpdateThrottleState();
 }
 
-// ==== seg000:0x1a18 routine_131 ====
 void drawWeaponAmmo() {
     int16 x, i;
 
@@ -611,7 +600,6 @@ void drawWeaponAmmo() {
     }
 }
 
-// ==== seg000:0x1a88 ====
 void drawWeaponSelectMarker(int16 weaponIdx) {
     if (g_hudVisible == 0) return;
     g_pageFront[2] = 0;
@@ -625,7 +613,6 @@ void drawWeaponSelectMarker(int16 weaponIdx) {
     g_weaponMarkerSel = weaponIdx;
 }
 
-// ==== seg000:0x1b37 routine_148 ====
 void finalizeMission(int outcome) {
     if (g_ejectState != 0 && outcome != 0) {
         return;
@@ -650,7 +637,6 @@ void finalizeMission(int outcome) {
     appendMapEvent(8, 0);
 }
 
-// ==== seg000:0x1bc3 ====
 void scheduleEventCheck(int16 eventObjIdx, uint16 priority) {
     if (priority > (uint16)g_directorMode) return;
     if (g_directorEventDeadline != -1) return;
@@ -658,7 +644,6 @@ void scheduleEventCheck(int16 eventObjIdx, uint16 priority) {
     scheduleTimedEvent(VIEW_MISSILE, g_directorMode == 1 ? 3 : 4);
 }
 
-// ==== seg000:0x1bfd scheduleTimedEvent ====
 void scheduleTimedEvent(ViewMode viewMode, int16 delay) {
     if (g_directorMode == 0) {
         return;
@@ -667,7 +652,6 @@ void scheduleTimedEvent(ViewMode viewMode, int16 delay) {
     g_directorEventDeadline = delay * g_frameRateScaling + frameTick;
 }
 
-// ==== seg000:0x1c21 routine_180 ====
 void generateRandomRadioMessage(void) {
     int16 idx;
 
@@ -701,7 +685,6 @@ void generateRandomRadioMessage(void) {
     }
 }
 
-// ==== seg000:0x1d10 ====
 void appendMapEvent(int16 eventType, int16 eventArg) {
     if (g_eventLogCount >= 255) {
         return;
@@ -715,7 +698,6 @@ void appendMapEvent(int16 eventType, int16 eventArg) {
     g_replayLog.events[g_eventLogCount].type = 0;
 }
 
-// ==== seg000:0x1d6e placeString ====
 void placeString(int16 waypointIdx) {
     strcpy(strBuf, g_targetNameTable[(g_mapTargets[waypointIdx].nameIndex) & 0x7f]);
     if (strlen(g_targetNameTable[g_mapTargets[waypointIdx].placeIndex])) {
@@ -730,7 +712,6 @@ void placeString(int16 waypointIdx) {
     }
 }
 
-// ==== seg000:0x1e0e ====
 void initMissionStrings() {
     int16 nameIdx, i;
     worldImportToEgame();
@@ -752,7 +733,6 @@ void initMissionStrings() {
     g_playerMapY = 0x8000 - ((g_playerWorldY + 0x10) >> 5);
 }
 
-// ==== seg000:0x1f3e ====
 void findWaypointFeatures() {
     int16 nameIdx, slot;
 

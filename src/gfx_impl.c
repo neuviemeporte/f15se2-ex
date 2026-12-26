@@ -775,7 +775,7 @@ static void initRowOffsets(void) {
     gfx_getState()->rowOffsetsReady = 1;
 }
 
-/* ---- Slot 0x3c: gfx_setMode13 ----
+/* ---- gfx_setMode13 ----
  * Switch to the 320x200 game resolution (the native equivalent of the DOS INT
  * 10h mode-13h set): the renderer presents the 320x200 logical surface through
  * SDL. This is also the lo-res restore after the (possibly hi-res) title. */
@@ -800,12 +800,10 @@ bool video_setHiRes(void) {
     return true;
 }
 
-/* ---- Slot 0x45: gfx_waitRetrace ---- */
 void FAR CDECL gfx_waitRetrace(void) {
     /* Frame pacing comes from the present in gfx_flipPage/gfx_presentPage. */
 }
 
-/* ---- Slot 0x46: gfx_flipPage ---- */
 void FAR CDECL gfx_flipPage(void) {
     gfx_presentPage(0);
 }
@@ -836,7 +834,7 @@ void gfx_repaint(void) {
 }
 
 
-/* Slot 0x3a: DI = y -> AX = row byte offset (y*320). */
+/* Row byte offset (y*320). */
 int FAR CDECL gfx_getRowOffset(int y) {
     GfxState FAR *s = gfx_getState();
     initRowOffsets();
@@ -845,35 +843,26 @@ int FAR CDECL gfx_getRowOffset(int y) {
     return (int)((uint16)y * 320);
 }
 
-/* ---- Slot 0x3f: gfx_getModecode ---- */
 int FAR CDECL gfx_getModecode(void) {
     return 3; /* MCGA mode code */
 }
 
-/* ---- Slot 0x22: gfx_nop22 ---- */
 void FAR CDECL gfx_nop22(void) {
     return; /* bare RETF in MGRAPHIC — does NOT reset blitOffset */
 }
 
-/* ---- Slot 0x1a: gfx_setBlitOffset ---- */
 void FAR CDECL gfx_setBlitOffset(int offset) {
     GfxState FAR *s = gfx_getState();
     s->blitOffset = (uint16)offset;
     return;
 }
 
-/* ---- Slot 0x25: gfx_dirtyRect ---- */
 /* eg3drast.c hands us the real span buffer pointer; gfx_dirtyRect2 walks rows
  * [yMin..yMax]. */
 void FAR CDECL gfx_dirtyRect(int16 *spanBuf, int yMin, int yMax) {
     gfx_dirtyRect2(spanBuf, (uint16)yMin, (uint16)yMax);
 }
 
-/* Slot 0x01 (gfx_fillDirty), 0x02 (gfx_blitTransparent), 0x03 (gfx_blitVariant),
- * 0x04 (gfx_copyBlock) and 0x06 (gfx_drawStringUnclipped) are register-called
- * glyph slots — their slot symbols are asm shims in regshim.asm that marshal
- * BP (param block) + BX (string) into gfx_drawStringClipped_impl (defined below
- * next to gfx_drawString). No C stub here; the shim provides the symbol. */
 
 /* ---- Font data ---- */
 
@@ -916,19 +905,19 @@ static uint8 *g_fontBitmapPtrs[8] = {
     (uint8 *)g_font4_bitmaps, (uint8 *)g_font5_bitmaps, NULL, NULL};
 static const uint8 g_fontBitmapRowSize[8] = {5, 8, 0, 6, 7, 6, 0, 0};
 
-/* ---- Shared glyph engine (slots 0x01-0x06) ----
- * MGRAPHIC has one core blitter (0x04 @0x4ab) that the string slots fall into
+/* ---- Shared glyph engine ----
+ * MGRAPHIC has one core blitter that the string routines fall into
  * after running 0-3 clip stages. The clip stages cut partial glyphs at the
  * edges of a window whose bounds live in the param block:
  *   [bp+0xe]/word[7] = top Y     [bp+0x10]/word[8] = bottom Y
  *   [bp+0x12]/word[9] and [bp+0x14]/word[10] = the two X bounds
  * Rather than reproduce MGRAPHIC's char-count clip math (which divides by the
  * font width table — different data in this build), we render with our proven C
- * font path (same as the working slot 0x05) and clip every glyph pixel to the
+ * font path (same as gfx_drawString) and clip every glyph pixel to the
  * window rectangle. Edge glyphs are pixel-clipped; this confines each tape/label
  * to its sub-window exactly as the original clip chain does. The param-block
- * field mapping (page[0], color[2], x[4], y[5], font[6]) is shared with the
- * cdecl slot 0x05 caller, so one core serves both. */
+ * field mapping (page[0], color[2], x[4], y[5], font[6]) is shared with
+ * gfx_drawString, so one core serves both. */
 static void drawStringCore(int16 *params, const char *string,
                            int clipL, int clipR, int clipT, int clipB) {
     SDL_Surface *surf;
@@ -1068,14 +1057,12 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
     }
 }
 
-/* ---- Slot 0x05: gfx_drawString (cdecl, unclipped) ---- */
 void FAR CDECL gfx_drawString(int16 *pageNum, const char *string) {
     drawStringCore(pageNum, string, 0, 319, 0, 199);
     return;
 }
 
-/* Register-called glyph slots (0x01/0x02/0x03/0x06) — entered via regshim.asm
- * with BP = param block (near, caller DS) and BX = string. `mode` selects which
+/* Core of the clipped glyph variants. `mode` selects which
  * clip stages the variant ran: bit0 = horizontal window (params word 9/10),
  * bit1 = vertical window (params word 7/8). The two X (resp. Y) bounds are
  * stored without a fixed min/max order across blocks, so normalise them. */
@@ -1099,7 +1086,7 @@ void gfx_drawStringClipped_impl(int16 *params, const char *string, int mode) {
     drawStringCore(params, string, clipL, clipR, clipT, clipB);
 }
 
-/* Slots 0x01/0x02/0x03/0x04/0x06: the clipped glyph variants. Each selects which
+/* The clipped glyph variants. Each selects which
  * clip stages run (bit0 = horizontal window, bit1 = vertical window) and shares
  * the gfx_drawStringClipped_impl core. They take the param block + string as real
  * arguments. */
@@ -1109,7 +1096,7 @@ void FAR CDECL gfx_blitVariant(int16 *params, const char *string) { gfx_drawStri
 void FAR CDECL gfx_copyBlock(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 0); }
 void FAR CDECL gfx_drawStringUnclipped(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 3); }
 
-/* Slots 0x01-0x06: the clipped glyph engine. The egame HUD selects the clip mode
+/* The clipped glyph engine. The egame HUD selects the clip mode
  * by slot index; map each to the real glyph function. */
 void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot) {
     switch (slot) {
@@ -1132,7 +1119,6 @@ void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot) {
     }
 }
 
-/* ---- Slot 0x2a: gfx_copyRect ---- */
 /* Opaque copy of a width x height rect between two page surfaces (clipped to
  * each). The original streamed rows between DOS page segments via movedata;
  * natively both pages are SDL surfaces, copied by the shared r2d_blit. */
@@ -1177,7 +1163,6 @@ void gfx_drawSpriteOpaque(int handle, int srcX, int srcY, int dstPage,
     r2d_submitImage(gfx_spriteImage(handle), srcX, srcY, w, h, dstX, dstY, -1);
 }
 
-/* ---- Slot 0x29: gfx_switchColor ---- */
 void FAR CDECL gfx_switchColor(int16 *pageDesc, int x1, int y1,
                                int x2, int y2, int oldColor, int newColor) {
     SDL_Surface *surf = gfx_getPageSurface((int)*pageDesc);
@@ -1225,7 +1210,6 @@ void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
     }
 }
 
-/* ---- Slot 0x44: gfx_setDac ---- */
 /* Palette data extracted from original MGRAPHIC.EXE overlay */
 static const uint8 g_palettes[5][48] = {
     /* Palette 0: standard VGA 16-color */
@@ -1292,18 +1276,16 @@ void FAR CDECL gfx_setDac(uint16 palIdx) {
     gfx_waitRetrace();
 }
 
-/* ---- Slot 0x21: gfx_setColor ---- */
 void FAR CDECL gfx_setColor(int color) {
     GfxState FAR *s = gfx_getState();
     s->fillColor = (uint8)color;
     return;
 }
 
-/* Slot 0x11 (≡0x49): thunk to the sprite core (MGRAPHIC @0x7ca -> @0x7db). The
- * core is UNCONDITIONALLY transparent — `lodsb; or al,al; jz skip; mov [es:di],al`
+/* Sprite blit. The original core is UNCONDITIONALLY transparent — `lodsb; or al,al; jz skip; mov [es:di],al`
  * over width*height — with NO flags test (flags lives at SpriteParams+0x18, past
- * the 8-word block the core reads). egame chooses transparent (0x11) vs opaque
- * (copyRect 0x2a / blitToCurrent 0x30) at the C level, so slot 0x11 must always
+ * the 8-word block the core reads). egame chooses transparent (gfx_blitSprite)
+ * vs opaque (gfx_copyRect) at the call site, so this must always
  * skip zero bytes — a flags test here would copy the gun-sight's black background
  * as a square behind the reticle. */
 int FAR CDECL gfx_blitSprite(struct SpriteParams *p) {
@@ -1319,12 +1301,6 @@ int FAR CDECL gfx_blitSprite(struct SpriteParams *p) {
                     (int)p->dstX, (int)p->dstY, 0);
     return 0;
 }
-/* Slot 0x1f: register-called via the _gfx_drawLine shim (regshim.asm).
- * MGRAPHIC's slot 0x1f takes its endpoints in registers: AX=x1, BX=y1,
- * CX=x2, DX=y2 (verified by disassembly), drawing to the current page with
- * the stored fill colour. The shim marshals those registers into these cdecl
- * stack args. (Calling this body directly with cdecl stack args — as the
- * noasm child trampolines do — also works.) */
 /* Cohen-Sutherland region code against the 320x200 page. */
 static int gfx_lineOutcode(int x, int y) {
     int code = 0;
@@ -1403,7 +1379,7 @@ void FAR CDECL gfx_drawLine(uint16 ux1, uint16 uy1, uint16 ux2, uint16 uy2) {
     int x1, y1, x2, y2; /* endpoints translated into absolute page coords */
     int code1, code2;
 
-    /* MGRAPHIC slot 0x1f adds the blitOffset ([cs:0x1a0]) viewport base to the
+    /* MGRAPHIC's line drawer adds the blitOffset viewport base to the
      * start offset and is loop-counter-bounded; for off-screen endpoints it
      * just wraps writes inside the 64K page. Our earlier position-based loop
      * (while x0!=x2) infinite-looped once a delta overflowed a 16-bit int —
@@ -1468,11 +1444,10 @@ void drawLineWrapper(void) {
     gfx_drawLine((uint16)lineX1, (uint16)lineY1, (uint16)lineX2, (uint16)lineY2);
 }
 void FAR CDECL gfx_nop23(void) { return; }
-/* Slot 0x25/0x28: fill the per-row dirty spans. minBuf points at the per-row
+/* Fill the per-row dirty spans. minBuf points at the per-row
  * dirtyMinBuf; the matching dirtyMaxBuf sits 0x1b8 bytes after it. For each row
  * y in [yMin..yMax] fill the span [minBuf[y]..maxBuf[y]] of the back buffer with
- * fillColor. This is the actual rectangle clear behind clearRect (MGRAPHIC slot
- * 0x25==0x28). A row whose min==max==0 or ==0x13F is treated as empty and
+ * fillColor. This is the actual rectangle clear behind clearRect. A row whose min==max==0 or ==0x13F is treated as empty and
  * skipped, matching the original's range guard. (The DOS build passed BX = a
  * near offset into the caller's DS; the merged build passes a real pointer.) */
 void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax) {
@@ -1489,7 +1464,7 @@ void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax)
     int pitch;
     uint8 *dst;
 
-    /* MGRAPHIC slot 0x25: `or ax,ax; js exit` */
+    /* negative yMin draws nothing, as in the original */
     if (!surf || y < 0) return;
     if (lastRow > LOGICAL_HEIGHT - 1 - top) lastRow = LOGICAL_HEIGHT - 1 - top;
     pitch = surf->pitch;
@@ -1526,7 +1501,7 @@ void FAR CDECL gfx_setFadeSteps(int steps) {
     (void)steps;
     return;
 }
-/* Slot 0x3e: linear byte offset of pixel (col,row) = col + rowTable[row].
+/* Linear byte offset of pixel (col,row) = col + rowTable[row].
  * MGRAPHIC's arg order is col FIRST ([ss:bx+4]), row SECOND ([ss:bx+6]) — the
  * opposite of the natural (y,x). egame computes every MFD viewport origin via
  * gfx_setBlitOffset(gfx_calcRowAddr(xOrigin, yOrigin)); an earlier (y,x) reading
@@ -1538,7 +1513,7 @@ int FAR CDECL gfx_calcRowAddr(int col, int row) {
     if (!s->rowOffsetsReady) return (int)(row * 320 + col);
     return (int)(s->rowOffsets[row] + col);
 }
-/* Slots 0x40/0x41: MGRAPHIC stored the arg to absolute 0000:0x00CC / 0x00CE — a
+/* MGRAPHIC stored the arg to absolute 0000:0x00CC / 0x00CE — a
  * 4-byte scratch (the unused INT 0x33 vector) the asm overlay's clip/draw paths
  * read back as the active clip rectangle. The native line drawer (gfx_drawLine)
  * clips to the page itself and folds blitOffset in as the viewport origin, so
@@ -1554,7 +1529,7 @@ void FAR CDECL gfx_setOvlVal2(int val) {
     return;
 }
 int FAR CDECL gfx_getPresetOffset1(void) {
-    return 0x5580; /* baked constant — NOT live blitOffset (that is slot 0x1e) */
+    return 0x5580; /* baked constant — NOT live blitOffset (that is gfx_getBlitOffset) */
 }
 int FAR CDECL gfx_getModeFlag(void) {
     GfxState FAR *s = gfx_getState();
@@ -1581,8 +1556,8 @@ int FAR CDECL gfx_getBlitOffset(void) {
     GfxState FAR *s = gfx_getState();
     return (int)s->blitOffset;
 }
-/* Slot 0x2c: advance the fire colour-cycle and present the frame, once per frame
- * from gameMainLoop (egame_rc.asm). With a single back buffer, compose and
+/* Advance the fire colour-cycle and present the frame, once per frame
+ * from gameMainLoop. With a single back buffer, compose and
  * present target the one surface, so there is no back->front copy — just present
  * it. Args (AX/BX) ignored. */
 void FAR CDECL gfx_dacAnimate(void) {
@@ -1603,18 +1578,15 @@ void FAR CDECL gfx_dacAnimate(void) {
     gfx_presentPage(0);
     return;
 }
-/* ---- Slot 0x2e: gfx_dacCycle — DAC fire/target colour-cycle ----
- * MGRAPHIC code @0x9be. Per frame it advances a phase counter (LCG x*5+1) at
- * data-seg 0x1ccc, picks one of 4 palette indices from the table at 0x1cc8
- * ({0x0c,0x04,0x0c,0x0e}), looks up that RGB triple in the 16-entry palette at
- * 0x1b85, and writes it to 9 DAC registers starting at 0x8d stepping +0x10
+/* ---- gfx_dacCycle — DAC fire/target colour-cycle ----
+ * Per frame it advances a phase counter (LCG x*5+1), picks one of 4 palette
+ * indices ({0x0c,0x04,0x0c,0x0e}), looks up that RGB triple in the 16-entry
+ * palette, and writes it to 9 DAC registers starting at 0x8d stepping +0x10
  * (0x8d,0x9d,..,0xfd,0x0d) via ports 0x3C8/0x3C9 — pulsing the fire/target
- * colour ramp red->dark-red->red->yellow. If the screen-shake countdown (the
- * cs:0x9b2 byte, our dacCounter, seeded by slot 0x4f) is nonzero it also jitters
+ * colour ramp red->dark-red->red->yellow. If the screen-shake countdown
+ * (dacCounter, seeded by gfx_setDacAnimCount) is nonzero it also jitters
  * CRTC start-address-low (reg 0x0D) and decrements it, resetting it to 0 on the
- * final frame. The 0x1ccc/0x1cc8/0x1b85 tables are baked into MGRAPHIC's data
- * segment (the disasm's `mov ds,0` immediate is relocated to the overlay's data
- * base, so they are NOT segment-0 BSS and ARE statically extractable). */
+ * final frame. */
 static const uint8 g_dacFirePalette[16][3] = {
     {0x00, 0x00, 0x00}, {0x00, 0x00, 0x2a}, {0x00, 0x2a, 0x00}, {0x00, 0x2a, 0x2a}, {0x2a, 0x00, 0x00}, {0x2a, 0x00, 0x2a}, {0x2a, 0x15, 0x00}, {0x2a, 0x2a, 0x2a}, {0x15, 0x15, 0x15}, {0x15, 0x15, 0x3f}, {0x15, 0x3f, 0x15}, {0x15, 0x3f, 0x3f}, {0x3f, 0x15, 0x15}, {0x3f, 0x15, 0x3f}, {0x3f, 0x3f, 0x15}, {0x3f, 0x3f, 0x3f}};
 static const uint8 g_dacFireIndex[4] = {0x0c, 0x04, 0x0c, 0x0e};
@@ -1673,6 +1645,6 @@ void gfx_initState(void) {
     GfxState FAR *s = gfx_getState();
 
     s->modeFlag = 1;
-    s->dacPhase = 0x4d2; /* MGRAPHIC data-seg 0x1ccc seed (dacCycle phase) */
+    s->dacPhase = 0x4d2; /* gfx_dacCycle phase seed */
     /* rowOffsetsReady is zero by default (file-scope global). */
 }

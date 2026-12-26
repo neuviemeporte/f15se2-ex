@@ -1,7 +1,7 @@
 /*
  * eginput.c - flight-loop keyboard/joystick entry points.
  *
- * Replaces the hand-written INT 09h keyboard ISR from egseg3.asm
+ * Replaces the hand-written INT 09h keyboard ISR
  * (setInt9Handler / restoreInt9Handler / kbdInt9Handler). The single SDL event
  * pump and the BIOS-style key ring now live in input.c; these are the thin
  * flight-loop wrappers over it, selecting INPUT_MODE_FLIGHT (letters are

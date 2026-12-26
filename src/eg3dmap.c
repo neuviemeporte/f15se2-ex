@@ -1,4 +1,3 @@
-// seg000 optimized code (/Ot)
 #include "eg3dcam.h"
 #include "eg3dgrid.h"
 #include "eg3dmap.h"
@@ -30,8 +29,6 @@ void drawModelPoint(int16 x, int16 y);
 void buildVertexSignMask(int16 screenX, int16 screenY);
 void projectModelVertices(int16 screenX, int16 screenY);
 int16 aspectScaleY(int16 screenY);
-
-// ==== seg000:0x2fda ====
 
 struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
     // These locals keep single-letter names on purpose: MSC 5.1 hashes each
@@ -129,7 +126,6 @@ void addTileEntry(struct TileObject *rec, int16 value, char tag) {
     rec->entry->shape |= 0x80;
 }
 
-// ==== seg000:0x3266 ====
 int16 lookupTileEntry(int16 lod, int16 subIndex, int16 tileX, int16 tileY) {
     for (g_tileEntryIdx = g_tileEntryCount - 1; g_tileEntryIdx >= 0; g_tileEntryIdx--) {
         if (g_dynTileEntries[g_tileEntryIdx].lod == lod &&
@@ -192,7 +188,6 @@ void drawNearestTileObject(uint32 coord1, uint32 coord2, uint32 coord3) {
     }
 }
 
-// ==== seg000:0x345e ====
 void renderMapTerrain(const int16 *transform, int16 mapX, int16 mapY, int16 zoomShift) {
     g_objShade = 0;
     setup3DTransform(transform, 0, 0, 0, 0, 0, 0, 0);
@@ -201,8 +196,6 @@ void renderMapTerrain(const int16 *transform, int16 mapX, int16 mapY, int16 zoom
     drawMapTiles(mapX, mapY, zoomShift);
     rasterize3DWorld();
 }
-
-// ==== seg000:0x51f9 ====
 
 void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
     int16 maxTileY, screenY, minTileX, minTileY, subIdx, col, row, cell, maxTileX, screenX;
@@ -240,7 +233,6 @@ void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
     }
 }
 
-// ==== seg000:0x3638 ====
 void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 *maxTileY) {
     worldToTileIndex(0, 0, minTileX, minTileY);
     if (*minTileX < 0) {
@@ -258,13 +250,11 @@ void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 
     }
 }
 
-// ==== seg000:0x3694 ====
 void worldToTileIndex(int16 worldX, int16 worldY, int16 *outCol, int16 *outRow) {
     *outCol = (worldX - g_viewCenterX + g_mapOriginX) / g_tileWorldSize;
     *outRow = ((worldY - g_viewCenterY) * 4 / 3 + g_mapOriginY) / g_tileWorldSize;
 }
 
-// ==== seg000:0x36d2 ====
 void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
     *(char FAR **)&g_modelStreamPtr = modelData;
     g_modelStreamPtr++;
@@ -287,7 +277,6 @@ void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
     drawModelDisplayList();
 }
 
-// ==== seg000:0x374a ====
 void drawModelPoint(int16 x, int16 y) {
     g_lineX2 = g_lineX1 = x + g_viewCenterX;
     g_lineY2 = g_lineY1 = -y + g_viewCenterY;
@@ -296,7 +285,6 @@ void drawModelPoint(int16 x, int16 y) {
     drawClipLineGlobal();
 }
 
-// ==== seg000:0x378e ====
 void buildVertexSignMask(int16 screenX, int16 screenY) {
     int32 bit;
     int16 edgeIdx;
@@ -320,7 +308,6 @@ void buildVertexSignMask(int16 screenX, int16 screenY) {
     }
 }
 
-// ==== seg000:0x3816 ====
 void projectModelVertices(int16 screenX, int16 screenY) {
     int16 vtxIdx, vtxRef, packed, screenVtxX, screenVtxY;
 
@@ -345,12 +332,10 @@ void projectModelVertices(int16 screenX, int16 screenY) {
     }
 }
 
-// ==== seg000:0x3922 ====
 int16 aspectScaleY(int16 screenY) {
     return screenY - (screenY >> 2);
 }
 
-// ==== seg000:0x3932 ====
 void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angleZ, int16 posX, int16 posY, int16 posZ, int16 renderScene) {
     setupViewport(model);
     setViewRotation(angleX, angleY, angleZ);
@@ -371,12 +356,9 @@ void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angl
     g_spinAngle -= g_simStepsThisFrame * (0x3000 / g_frameRateScaling);
 }
 
-// ==== seg000:0x39aa ====
 void rasterize3DWorld(void) {
     renderSortedListFar();
     gfx_setBlitOffset2();
     gfx_nop23();
     g_offscreenRender = 0;
 }
-
-// ==== seg000:0x3a6c ====

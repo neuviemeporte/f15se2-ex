@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "eg3dview.h"
 #include "egcode.h"
 #include "egdata.h"
@@ -56,7 +55,6 @@ void resetMissionRuntimeState(void) {
     g_tacmapIndicators[22] = 3;
 }
 
-// ==== seg000:0x10 ====
 int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
     resetMissionRuntimeState(); /* GCOVR_EXCL_LINE: reset body is covered directly */
     installCBreakHandler();
@@ -81,7 +79,6 @@ int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
     return exitCode;
 }
 
-// ==== seg000:0x147 ====
 void drawCockpit() {
     initMissionStrings();
     load15Flt3d3();
@@ -117,7 +114,6 @@ void drawCockpit() {
     gfx_captureToImage(g_eg2dBacking, 1, 0, 96, 0, 96, 320, 104);
 }
 
-// ==== seg000:0x211 ====
 void runGameSession() {
     /* The original capped the BIOS floppy motor-off countdown in the BDA;
        there is no floppy access natively, so that poke is dropped. */

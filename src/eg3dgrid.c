@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "eg3dgrid.h"
 #include "egdata.h"
 #include "egtypes.h"

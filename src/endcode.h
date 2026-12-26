@@ -2,7 +2,7 @@
 #define F15_SE2_ENDCODE
 #include "inttype.h"
 #include <dos.h>
-/* assembly routines in endcode.asm called from C */
+/* routines that were assembly in the original */
 
 typedef struct SDL_IOStream SDL_IOStream;
 

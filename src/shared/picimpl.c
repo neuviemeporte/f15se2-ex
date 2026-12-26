@@ -1,6 +1,5 @@
 /*
  * picimpl.c - PIC image LZW decoder.
- * Replaces: pic_decodepic.inc, pic_lzw.inc, pic_showpicfile.inc
  *
  * Two-phase decode: LZW produces raw bytes, then RLE (0x90 escape) is applied.
  */
@@ -335,8 +334,8 @@ void decodePicRaw(SDL_IOStream *handle, int segment) {
 }
 
 /* picBlit is start.exe's EGA hi-res title decoder (Title640.pic). The original
- * (stcode.asm _picBlit) decodes 700 rows of 320 pixels and writes them through
- * the EGRAPHIC driver's planar fillRow/copyRow (slots 0x33/0x35):
+ * decodes 700 rows of 320 pixels and writes them through
+ * the EGRAPHIC driver's planar fillRow/copyRow:
  *   - each 320-pixel row is bit-packed into 4 EGA planes of 40 bytes;
  *   - copyRow rep-movs 40 bytes/plane to A000:rowOffset, rowOffset += 0x28 (40).
  * The EGA pitch is 80 bytes (640 px), so consecutive 40-byte writes tile the

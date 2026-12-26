@@ -1,18 +1,11 @@
 /*
  * eghudm.c - HUD math/raster helpers for the egame C renderer.
  *
- * Companion to eghudr.c. eghudr is the large C analogue of egseg2.asm and lives
- * in its own code segment (EGHUD_TEXT) so it does not push the shared _TEXT past
- * 64K. MSC emits NEAR calls to the C runtime's 32-bit arithmetic helpers
- * (__aNlmul/__aNlshr/__aNldiv/__aNlrem/__aNulmul), which live in _TEXT and are
- * unreachable by a near call from a different segment. egseg2.asm sidesteps this
- * by doing its 32-bit math inline in assembly; the C port instead keeps every
- * routine that needs `long` arithmetic here in _TEXT (where those helpers are
- * near) and lets eghudr far-call them. Each is a thin far entry point.
+ * Companion to eghudr.c.
  *
  * Routines: hudSine (roll sine), hudPitchScale (pitch->ladder offset),
  * drawClipLineGlobal (clipLineFar, also used by the tac map / flight overlay),
- * hudComplex (pitch-ladder column, MGRAPHIC slot 0x0b), hudRotateLadder (rotate
+ * hudComplex (pitch-ladder column), hudRotateLadder (rotate
  * the built ladder vertices by roll).
  */
 #include "egtypes.h"
@@ -69,8 +62,7 @@ int FAR drawClipLineGlobal(void) {
     return 0;
 }
 
-/* slot 0x0b — the pitch-ladder column. No cdecl trampoline
- * exists, so draw it directly into the current page. base/loY/hiY come from the
+/* hudComplex — the pitch-ladder column, drawn directly into the current page. base/loY/hiY come from the
  * overlay's 12-word geometry table (baked here); thickness cycles 1..10. */
 static const int16 g_ladderGeom[12] = {
     71, 248, 120, 200, 26, 26, 68, 68, 86, 86, 98, 98};
@@ -125,7 +117,7 @@ void FAR CDECL hudComplex(int16 bxArg, int16 dxArg, int16 cxArg, int16 siArg) {
     }
 }
 
-/* rotate each built ladder vertex pair (x,y) by roll, mirroring asm loc_0764:
+/* rotate each built ladder vertex pair (x,y) by roll, mirroring the original:
  *   newX = hi(sinR*x*2) - hi(cosR*y*2)
  *   newY = (hi(3*sinR*y) >> 1) + (hi(3*cosR*x) >> 1)
  * sinR = sine(0x4000-roll), cosR = sine(-roll); the high-word extraction is the

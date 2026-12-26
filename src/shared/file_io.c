@@ -110,7 +110,7 @@ void dos_printstring(const char *str) {
     LogInfo(("%.*s", (int)len, str));
 }
 
-/* file_error.inc: Print error and exit */
+/* Print error and exit */
 void errorAndExit(const char *msg) {
     dos_printstring(msg);
     SDL_Quit();

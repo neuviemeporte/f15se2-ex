@@ -1,8 +1,7 @@
 /*
  * eg3dmath.c - fixed-point math primitives for the egame renderer.
  *
- * Hand-written ASM original: egcode.asm (sine/cosine/fixedMulQ14/shiftLong*).
- * These were never compiled C, so this is a functionally-equivalent
+ * The originals were hand-written assembly, never compiled C, so this is a functionally-equivalent
  * reimplementation rather than a 1:1 reconstruction.
  *
  * Angles are 16-bit: the high byte indexes the 256-entry sine table, the low

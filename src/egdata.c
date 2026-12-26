@@ -602,7 +602,7 @@ int16 g_unusedLoadDoneFlag = 0;
 char a15flt_xxx[] = "15FLT.xxx";
 
 
-/* Working state for the egseg1 midpoint-subdivide line clipper. The two
+/* Working state for the midpoint-subdivide line clipper. The two
  * endpoints (P1, P2) and the midpoint accumulator each carry X and Y as
  * 32-bit fixed-point values, so every coordinate is a contiguous lo/hi word
  * pair. g_clipOutcode1/2 are the Cohen-Sutherland trivial-reject outcodes,
@@ -636,7 +636,7 @@ int16 g_clipSaved2yHi = 0;
    the tile-object draw loop; feeds g_curLod / process3dg. */
 extern const int16 g_mapTileLodTable[5] = {3, 4, 2, 3, 4};
 
-/* egseg1 earth/sky horizon renderer (renderHorizonSky). g_rleRowBase is a table base
+/* Earth/sky horizon renderer (renderHorizonSky). g_rleRowBase is a table base
  * pointer indexed per row; g_horizonNegPitch is the negated view pitch used as
  * the line-projection multiplier; g_horizonEdgeX is the screen edge X the line
  * snaps to at top/bottom; g_horizonSkyColor/g_horizonGroundColor are the fill
@@ -655,7 +655,7 @@ uint8 g_objShade = 0;
 
 /* colorLut: 256-entry colour-remap table for 3D shape rendering, indexed by a
  * shape/display-list colour byte (egflight.c drawVectorShape, eg3dview.c,
- * egmath.c, egseg1). The low entries double as the LOD/clip control words the
+ * egmath.c, eg3drast.c). The low entries double as the LOD/clip control words the
  * projection code reads, and several are overwritten at runtime:
  *   [0x00..0x0F] colour palette (loadColorPalette copies g_colorPalettes[idx] here)
  *   [0x10..0x1F] LOD distance-threshold table (setupLodDistances writes [0..5])
@@ -684,8 +684,8 @@ int16 g_overlayBaseY[32] = {3, 50, 197, 394, 786, 1570, 3139, 6278,
 int16 g_posVisibleFlag = 0;
 
 /* g_modelStreamPtr: model-data read cursor (far pointer into the loaded 3D model data).
- * egseg1/egcode advance it through the model byte stream as they decode shapes;
- * eg3dmap.c/eg3dproj.c walk it the same way. */
+ * eg3drast.c, eg3dmap.c and eg3dproj.c advance it through the model byte stream
+ * as they decode shapes. */
 char far *g_modelStreamPtr = 0;
 int16 g_objRelX = 0;
 int16 g_objRelY = 0;
@@ -693,13 +693,11 @@ int16 g_objRelY = 0;
  * (BX in {0,2,4,6}). One contiguous C array so the index stays valid; element
  * 0 is also used as the scalar g_objTransform. */
 int16 g_objTransform[4] = {0, 0, 0, 0};
-/* Overlaid LZW-dict / vertex-projection scratch. egcode.asm (pic dict) and
- * egseg1.asm (render/numerator scratch +
- * vertex cluster) reach the sub-objects via _vtxScratch EQUs; the C flight code
- * uses vtxScratch.vproj. See struct VtxScratch. */
+/* Overlaid LZW-dict / vertex-projection scratch. The flight code uses
+ * vtxScratch.vproj. See struct VtxScratch. */
 struct VtxScratch vtxScratch;
 
-/* egseg1 fixed-point projection accumulators. g_camTransXLo/g_camTransXHi and
+/* Fixed-point projection accumulators. g_camTransXLo/g_camTransXHi and
  * g_camTransYLo/g_camTransYHi are each the low/high words of a 32-bit value;
  * g_rotSinYaw/g_rotCosYaw are 16-bit multiplicands. */
 int16 g_camTransXLo = 0;
@@ -739,7 +737,7 @@ int16 g_spherePitch = 0;
 int16 g_sphereRoll = 0;
 
 /* g_viewRotMatrix: 3x3 (9-word) camera/world rotation matrix, filled by
- * buildRotationMatrixFar and consumed element-by-element by the egseg1
+ * buildRotationMatrixFar and consumed element-by-element by the
  * projection routines. */
 int16 g_viewRotMatrix[9];
 
@@ -760,7 +758,7 @@ int g_simStepsThisFrame = 0;
 int g_renderAlphaQ12 = 0;
 
 /* g_objDirX/g_objDirY/g_objDirZ: rotated 3D point coordinate components
-   (X/Y/Z) produced by rotatePoint3d (egseg1) and consumed by the subsequent
+   (X/Y/Z) produced by rotatePoint3d and consumed by the subsequent
    per-vertex projection scan. g_rotInputX: the point component temp held across
    the rotation-matrix multiplies. */
 int16 g_objDirX = 0;
@@ -772,7 +770,7 @@ int16 g_rotInputX = 0;
 uint8 g_offscreenRender = 0;
 
 /* g_primCoordPtr/g_primCountPtr/g_primDataBase: byte-offset cursors into the current model
-   primitive buffer (index, attribute, and base spans) set up by the egseg1
+   primitive buffer (index, attribute, and base spans) set up by the
    primitive renderer. g_primRunCount/g_faceVtxCount: per-run element countdown counters
    driving the inner draw loops. g_vtxSlotPhase: 0..2 phase counter selecting which
    of the two saved coordinate sets the next primitive writes. */
@@ -784,7 +782,7 @@ uint8 g_faceVtxCount = 0;
 uint8 g_vtxSlotPhase = 0;
 
 /* g_unusedClipFlag: flag cleared before the final clipped-primitive emit pass in the
-   egseg1 renderer. g_edgeRunCount: element countdown counter for the secondary draw
+   renderer. g_edgeRunCount: element countdown counter for the secondary draw
    loop. */
 uint8 g_unusedClipFlag = 0;
 uint8 g_edgeRunCount = 0;
@@ -1079,7 +1077,7 @@ uint16 g_frameTimingAccum = 0;
 /* g_timerTickByte: [0] is the per-frame tick counter (incremented by
  * advanceFrameTick, spun on by the frame sync). The rest is a read-only
  * lookup table of four 64-entry signed-word animation curves at offsets
- * 0x1A/0x9A/0x11A/0x19A, sampled by the egseg2 cockpit-tape renderer. */
+ * 0x1A/0x9A/0x11A/0x19A, sampled by the cockpit-tape renderer. */
 uint8 g_timerTickByte[0x21A] = {
     0,
     0,
@@ -1625,7 +1623,7 @@ uint8 g_timerTickByte[0x21A] = {
 uint8 g_halfScaleRender = 0;
 uint8 g_hudDrawnFlag = 0;
 
-/* g_tapeColumn: column counter for the egseg2 heading/compass tape renderer.
+/* g_tapeColumn: column counter for the heading/compass tape renderer.
    g_tapeChar: the current tape character/digit being drawn. g_tapeCursorX: the
    running screen X offset (DI cursor) advanced as each tape cell is emitted. */
 uint8 g_tapeColumn = 0;
@@ -1673,7 +1671,7 @@ int16 g_matrixScratch[9];
    as int that reads +49152 and breaks abs()/signed compares (eject, high-gee). */
 int16 g_ourPitch = 0;
 int16 g_ourRoll = 0;
-/* player orientation/altitude view state, shared with egseg2 projection. */
+/* player orientation/altitude view state, shared with the HUD projection. */
 int16 g_ourHead = 0;
 
 /* g_playerViewAlt: g_altitude compressed: 1:1 up to 0x2000, half scale up
@@ -1871,7 +1869,7 @@ int16 g_scopeCenterX;
 int16 g_scopeCenterY;
 int16 g_extViewPitch;
 /* g_geeStringBuf: g-meter readout string ("<g>.<tenths>G") built by drawGMeter and
-   drawn by the HUD string-blit (egseg2). */
+   drawn by the HUD string-blit. */
 char g_geeStringBuf[12];
 int g_detailLevel;
 int16 g_autoCrashDive;
@@ -1954,8 +1952,7 @@ int32 g_playerWorldY;
 char egPrimaryTarget[] = "Primary Target";
 
 /* g_replayLog: tactical-replay event log (events[0..0x600]) + 3D model vertex-X
-   table (vertexX[] at +0x600). One 0x640-byte buffer; egseg1.asm reaches
-   vertexX at the fixed offset _g_replayLog+0x600, so it must stay contiguous. */
+   table (vertexX[] at +0x600). One 0x640-byte buffer. */
 struct ReplayLog g_replayLog;
 int16 g_ejectPending;
 int16 g_ejectState;
@@ -2779,9 +2776,7 @@ uint8 *g_tapeDigitStrip = g_hudTapeTables.digitStrip;
 uint8 *g_compassTapeBuf = g_hudTapeTables.compassBuf;
 
 /* g_pitchLabelTable: pitch-ladder rung labels, 4-byte null-terminated entries
- * ("-70".."-90","00","10".."90"..), indexed by g_tapeCursorX. egseg2.asm reaches
- * these bytes as g_tapeSegmentCount+2 (they sit just past that word); the C
- * renderer addresses them by name. */
+ * ("-70".."-90","00","10".."90"..), indexed by g_tapeCursorX. */
 uint8 g_pitchLabelTable[92] = {
     0x2d,
     0x37,

@@ -1,9 +1,8 @@
 /*
- * egtick.c - per-timer-tick game work for the egame C renderer (NO_ASM build).
+ * egtick.c - per-timer-tick game work for the egame renderer.
  *
- * egcode.asm's own timer ISR (seg000:0x3ee2 advanceFrameTick) does work each
- * game tick that the shared C timer ISR (shared/timer.c) does not. The NO_ASM
- * egame registers egAdvanceFrameTick() as that ISR's tick hook (egmain.c).
+ * The original egame's timer ISR does work each game tick that the shared timer
+ * (shared/timer.c) does not. egame registers egAdvanceFrameTick() as that ISR's tick hook (egmain.c).
  * Two effects matter to the renderer:
  *   1. Bump g_timerTickByte[0] - the tick counter waitFrameSync() busy-waits on.
  *      Without it the frame never paces: waitFrameSync returns instantly, the
@@ -30,7 +29,7 @@
 void FAR egAdvanceFrameTick(void) {
     /* Clear the per-frame sync flag the render loop raises each iteration
      * (gameMainLoop). render3DView/setup3DTransform busy-wait on it to pace to
-     * the timer tick; egcode.asm's timerIsr clears it just before calling
+     * the timer tick; the original's timer ISR clears it just before calling
      * advanceFrameTick, so the C tick hook must too or the loop spins forever
      * on the second frame. */
     g_frameSyncPending = 0;

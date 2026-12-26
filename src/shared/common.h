@@ -37,20 +37,20 @@ void loadPic(const char *filename, int segment);
 void openShowPic(const char *filename, int page);
 void showPicFile(SDL_IOStream *handle, int pageNum);
 
-/* functions provided by file_io.c / file_*.inc - case-insensitive asset I/O */
+/* functions provided by file_io.c - case-insensitive asset I/O */
 SDL_IOStream *openFile(const char *filename, int mode);
 SDL_IOStream *createFile(const char *filename, int attr);
 void fileClose(SDL_IOStream *handle);
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle);
 size_t fileWrite(const void *ptr, size_t size, size_t count, SDL_IOStream *handle);
 
-/* functions provided by miscimpl.c / overlay_dispatch.inc */
+/* functions provided by miscimpl.c */
 void intDispatch(int16 intNum, uint8 *inRegs, uint8 *outRegs);
 void restoreCbreakHandler(void);
 void installCBreakHandler(void);
 int getTimeOfDay(void);
 
-/* functions provided by timer.c / timer_*.inc */
+/* functions provided by timer.c */
 void setTimerIrqHandler(void);
 void restoreTimerIrqHandler(void);
 /* Advance the 60 Hz tick counters from the monotonic clock (call while polling

@@ -3,7 +3,6 @@
 #include "egtypes.h"
 #include "gfx_impl.h"
 
-// ==== seg000:0x39c0 ====
 void setupViewport(const int16 *rect) {
     int16 height, width;
     /* The clip-rect fields are 16-bit words (descriptor indices 7..10). */

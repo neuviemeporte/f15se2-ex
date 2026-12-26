@@ -1,4 +1,3 @@
-// seg000 debug code (/Zi)
 #include "egcode.h"
 #include "egcombat.h"
 #include "egdata.h"
@@ -22,7 +21,6 @@
 /* Private helpers for this translation unit. */
 void selectMissile();
 
-// ==== seg000:0xd260 ====
 void keyDispatch(uint16 scanCode) {
     char memStr[14]; /* local buffer at BP-0e, used by itoa for memory display */
 
@@ -301,8 +299,6 @@ end_dispatch:
     switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & PLAYERF_BRAKES) ? 14 : 2);
 }
 
-// ==== seg000:0xd9db ====
-
 void selectMissile() {
     strcpy(strBuf, missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
     strcat(strBuf, missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
@@ -310,7 +306,6 @@ void selectMissile() {
     hudMessage(strBuf);
 }
 
-// ==== seg000:0xda35 ====
 void makeSound(int soundId, int priority) {
     if (priority >= g_axisInputAccum[2]) {
         if (g_ejectState == 0 || priority > 1) {
@@ -320,7 +315,6 @@ void makeSound(int soundId, int priority) {
     updateEngineSound();
 }
 
-// ==== seg000:0xda5f ====
 void playVoiceCue(int weaponIdx) {
     if (g_axisInputAccum[2] < 2 && g_ejectState == 0 &&
         (unsigned)voiceCueThresholds[weaponIdx] < (unsigned)f15DgtlResult) {
@@ -328,7 +322,6 @@ void playVoiceCue(int weaponIdx) {
     }
 }
 
-// ==== seg000:0xda8d ====
 void updateEngineSound(void) {
     if (g_axisInputAccum[2] != 0 || g_ejectState != 0) {
         audio_engineDroneOff();
@@ -337,7 +330,6 @@ void updateEngineSound(void) {
     }
 }
 
-// ==== seg000:0xdaae ====
 void recalcTimeScale(void) {
     if (g_frameRateScaling > 15) {
         g_frameSyncWait = clampRange((-(120 / g_frameRateScaling - 9)) >> 1, 1, 4);
@@ -350,7 +342,6 @@ void recalcTimeScale(void) {
     g_threatDisplayTtl = 200 * g_frameRateScaling;
 }
 
-// ==== seg000:0xdb2b ====
 void setupLodDistances(void) {
     int lod;
     /* Detail level 4 ("extended"): every object keeps its finest model and is
@@ -371,7 +362,6 @@ void setupLodDistances(void) {
         extended ? 0x7fff : ((g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel) * 0xD05 + 0xD05);
 }
 
-// ==== seg000:0xdb9c ====
 void exitSlowMotion() {
     if (g_slowMotionMode == 2) {
         g_slowMotionMode = 1;

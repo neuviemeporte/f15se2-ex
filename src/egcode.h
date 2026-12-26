@@ -1,6 +1,6 @@
 #ifndef F15_SE2_EGCODE
 #define F15_SE2_EGCODE
-/* assembly routines (egcode.asm/egseg*.asm) called from C */
+/* routines that were assembly in the original */
 #include "inttype.h"
 #include <dos.h>
 #include "egtypes.h"
@@ -75,8 +75,7 @@ extern long _aNlmul(long, long);
 void installCBreakHandler();
 void setTimerIrqHandler();
 void restoreTimerIrqHandler();
-/* per-tick game work + its registration hook (shared/timer.c + egsys.c); the
- * verify ASM build runs egcode.asm's own timer ISR instead, so this is NO_ASM. */
+/* per-tick game work + its registration hook (shared/timer.c + egsys.c) */
 void setTimerTickHook(void(far *fn)(void));
 void far egAdvanceFrameTick(void);
 /* Advance the 60 Hz tick counters from the monotonic clock (call while polling
