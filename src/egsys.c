@@ -37,6 +37,7 @@ void updateFrame(void);
 #define NS_PER_SEC 1000000000ULL
 #define SIM_OBJ_MAX 20
 #define PROJ_MAX 12
+#define PLAYER_PROJ_FIRST 8 /* slots below are threat shots */
 #define OBJ_TELEPORT_GUARD 0x2000 /* world units/axis; a real step moves << this */
 #define SEEKER_TELEPORT_GUARD 0x400 /* seeker units/axis; a lock switch jumps >> a tracking step */
 
@@ -253,6 +254,23 @@ static void objCapture(SimObjSnap *sim, ProjSnap *proj) {
     }
 }
 
+/* A missile fired this step appears where the step left the player, but the camera
+ * is still on its way there. Give it a previous position that moves along with the
+ * player, so it stays under the aircraft instead of showing up ahead of it. */
+static void carryLaunchedMissiles(ProjSnap *pp, const ProjSnap *pn,
+                                  const CamSnapshot *camPrev, const CamSnapshot *camNext) {
+    int i;
+    for (i = PLAYER_PROJ_FIRST; i < PROJ_MAX; i++) {
+        if (pp[i].ttl != 0 || pn[i].ttl == 0)
+            continue;
+        pp[i] = pn[i];
+        pp[i].ttl = (int16)(pn[i].ttl + 1); /* reads as one step of flight */
+        pp[i].fineX -= camNext->viewX - camPrev->viewX;
+        pp[i].fineY += camNext->viewY - camPrev->viewY; /* map Y runs opposite to world Y */
+        pp[i].alt -= camNext->viewZ - camPrev->viewZ;
+    }
+}
+
 static void objApplyInterp(const SimObjSnap *sp, const SimObjSnap *sn,
                            const ProjSnap *pp, const ProjSnap *pn,
                            int64 num, int64 den) {
@@ -371,6 +389,7 @@ void gameMainLoop(void) {
             updateFrame();
             camCapture(&camNext);
             objCapture(simNext, projNext); /* next = live = this step's result */
+            carryLaunchedMissiles(projPrev, projNext, &camPrev, &camNext);
             simStepNs = simStepNsNow(); /* slow-motion changes the sim rate */
             if (g_missionEndedFlag[0] != 0) {
                 accumNs = 0;

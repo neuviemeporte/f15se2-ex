@@ -25,6 +25,7 @@ the original DOS game (v451.03). Downloads are on the
 
 - Aircraft shot down with the gun leave a falling wreck.
 - Flights no longer open with an empty frame and the camera gliding to the aircraft.
+- A missile no longer flashes up in front of the cockpit for a moment when fired.
 - Short hit flashes are no longer over in a single frame.
 - The bomb sight's range bars work when banked more than 45 degrees.
 - The HUD only shows a HARM lock on radar sites that are active.
