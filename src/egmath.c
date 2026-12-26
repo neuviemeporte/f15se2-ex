@@ -51,7 +51,8 @@ void load15Flt3d3() {
 void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, int16 objYaw, int16 objPitch, int16 objRoll, int16 scaleShift) {
     int16 dataOff, *drawPg;
     int32 relX;
-    int16 rightShift, relHeight;
+    char rightShift;
+    int16 relHeight;
     int32 relY;
     dataOff = shapeDataOffset(shapeId);
     drawPg = (g_drawPage == 0) ? g_pageFront : g_pageBack;
@@ -65,15 +66,15 @@ void drawWorldObject(int16 shapeId, int32 worldX, int32 worldY, int16 altitude, 
     }
     scaleShift = (g_halfScaleRender != 0) ? (scaleShift - 2) : (scaleShift - 3);
     if (scaleShift > 0) {
-        shiftLongLeftInPlace(scaleShift, &relX);
-        shiftLongLeftInPlace(scaleShift, &relY);
-        relHeight <<= (char)scaleShift;
+        relX <<= scaleShift;
+        relY <<= scaleShift;
+        relHeight <<= scaleShift;
     }
     if (scaleShift < 0) {
-        *(char *)&rightShift = -scaleShift;
-        shiftLongRightInPlace(rightShift, &relX);
-        shiftLongRightInPlace(rightShift, &relY);
-        relHeight >>= (char)rightShift;
+        rightShift = -scaleShift;
+        relX >>= rightShift;
+        relY >>= rightShift;
+        relHeight >>= rightShift;
     }
     if ((int32)(int16)labs(relX) < (int32)0x7FFF) {
         if ((int32)(int16)labs(relY) < (int32)0x7FFF) {

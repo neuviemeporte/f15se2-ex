@@ -1,7 +1,7 @@
 /*
  * eg3dmath.c - fixed-point math primitives for the egame renderer.
  *
- * Hand-written ASM original: egcode.asm (sine/cosine/fixedMulQ14/shiftLong*).
+ * Hand-written ASM original: egcode.asm (sine/cosine/fixedMulQ14).
  * These were never compiled C, so this is a functionally-equivalent
  * reimplementation rather than a 1:1 reconstruction.
  *
@@ -43,15 +43,4 @@ int16 cosine(int16 angle) {
 int16 fixedMulQ14(int16 a, int16 b) {
     int32 p = (int32)a * (int32)b;
     return (int16)((p >> 15) + ((p >> 14) & 1L));
-}
-
-/* In-place 32-bit shifts (pascal: args pushed left-to-right, callee cleans up).
- * The ASM dispatches to the MSC long-shift helpers; >>= on a signed int32 is the
- * arithmetic shift those helpers perform. */
-void pascal shiftLongLeftInPlace(int16 count, int32 *ptr) {
-    *ptr <<= count;
-}
-
-void pascal shiftLongRightInPlace(int16 count, int32 *ptr) {
-    *ptr >>= count;
 }

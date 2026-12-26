@@ -169,37 +169,52 @@ calcMissionScore: Code1 NEAR 3ebd-41d2 R3ebd-409c U409d-409e R409f-41b6 U41b7-41
 showEventPopup: Code1 NEAR 41d3-4533 R41d3-4224 U4225-42d1 R42d2-42e1 U42e2-42f9 R42fa-4533 complete
 debriefMainLoop: Code1 NEAR 4534-4919 R4534-4919 complete
 # ================ libc ===========================
-start: Code1 NEAR 491c-49cd R491c-49cd external
-__cinit: Code1 NEAR 49ce-4a91 R49ce-4a91 R4ea4-4ea9 external
+__astart: Code1 NEAR 491c-49af R491c-49af external
+__cintDIV: Code1 NEAR 49b0-49be R49b0-49be external
+__amsg_exit: Code1 NEAR 49bf-49cd R49bf-49cd external
+__cinit: Code1 NEAR 49ce-4a91 R49ce-4a91 external
 _exit: Code1 NEAR 4a92-4aa8 R4a92-4aa8 external
 __exit: Code1 NEAR 4aa9-4aed R4aa9-4aed external
-__ctermsub: Code1 NEAR 4aee-4b1a R4aee-4b1a external
-_unk_libc1: Code1 NEAR 4b1b-4b29 R4b1b-4b29 external
-_unk_libc2: Code1 NEAR 4b2a-4b3c R4b2a-4b3c external
+__ctermsub: Code1 NEAR 4aee-4b3c R4aee-4b3c external
 _fclose: Code1 NEAR 4b3e-4bf7 R4b3e-4bf7 external
 _fopen: Code1 NEAR 4bf8-4c1e R4bf8-4c1e external
+_lseek: Code1 NEAR 4c20-4c99 U4c20-4c99 external
 _movedata: Code1 NEAR 4c9a-4cb7 R4c9a-4cb7 external
 _srand: Code1 NEAR 4cb8-4cc8 R4cb8-4cc8 external
+_rand: Code1 NEAR 4cca-4cef U4cca-4cef external
 __aNldiv: Code1 NEAR 4cf0-4d8b R4cf0-4d8b external
+__aNlmul: Code1 NEAR 4d8c-4dbf U4d8c-4dbf external
 __aNlrem: Code1 NEAR 4dc0-4e61 R4dc0-4e61 external
 __aNNaldiv: Code1 NEAR 4e62-4e83 R4e62-4e83 external
-__amsg_exit: Code1 NEAR 4e84-4ea3 R4e84-4ea3 external
+__FF_MSGBANNER: Code1 NEAR 4e84-4ea3 R4e84-4ea3 external
+__fptrap: Code1 NEAR 4ea4-4ea9 R4ea4-4ea9 external
 __nullcheck: Code1 NEAR 4eaa-4ecb R4eaa-4ecb external
 __NMSG_TEXT: Code1 NEAR 4ecc-4ef6 R4ecc-4ef6 external
 __NMSG_WRITE: Code1 NEAR 4ef7-4f1f R4ef7-4f1f external
-_unk_libc3: Code1 NEAR 4f46-4f73 R4f46-4f73 external
+__dosret0: Code1 NEAR 4f20-4f27 R4f20-4f27 external
+__dosreturn: Code1 NEAR 4f28-4f32 U4f28-4f32 external
+__dosretax: Code1 NEAR 4f33-4f3f R4f33-4f3f external
+__maperror: Code1 NEAR 4f40-4f73 U4f40-4f45 R4f46-4f73 external
 __freebuf: Code1 NEAR 4f74-4fa0 R4f74-4fa0 external
-__openfile: Code1 NEAR 4fa2-5099 R4fa2-4fff R5000-5099 external
+__openfile: Code1 NEAR 4fa2-5099 R4fa2-5099 external
 _fflush: Code1 NEAR 509a-5107 R509a-5107 external
 __getstream: Code1 NEAR 5108-5141 R5108-5141 external
-_close: Code1 NEAR 5142-5161 R4f20-4f27 R5142-5161 external
+_close: Code1 NEAR 5142-5161 R5142-5161 external
 _unlink: Code1 NEAR 5162-516e R5162-516e external
-_open: Code1 NEAR 5170-5302 R4f33-4f3f R5170-5302 external
-_unk_libc5: Code1 NEAR 5303-5313 R5303-5313 external
-_write: Code1 NEAR 5314-53b9 R5314-53b9 R53fa-543b external
-_unk_libc4: Code1 NEAR 53ba-53f9 R53ba-53f9 external
+_open: Code1 NEAR 5170-5177 R5170-5177 external
+__copensub: Code1 NEAR 5178-5302 R5178-5302 external
+__cXENIXtoDOSmode: Code1 NEAR 5303-5313 R5303-5313 external
+_write: Code1 NEAR 5314-543b R5314-543b external
 __nfree: Code1 NEAR 543c-544d R543c-544d external
+_malloc: Code1 NEAR 544e-5493 U544e-5493 external
+_flushall: Code1 NEAR 5494-54c5 U5494-54c5 external
 _stackavail: Code1 NEAR 54c6-54d7 R54c6-54d7 external
+__amalloc: Code1 NEAR 54db-55bd U54d8-54da U54db-55bd external
+__amexpand: Code1 NEAR 55be-55f7 U55be-55f7 external
+__amlink: Code1 NEAR 55f8-5619 U55f8-5619 external
+__amallocbrk: Code1 NEAR 561a-5638 U561a-5638 external
+__chkstk: Code1 NEAR 563a-564f U563a-564f external
+_brkctl: Code1 NEAR 5650-5713 U5650-5713 external
 # ================ libc end ===========================
 # ======= code segment 2, utils
 centerJoystick: Code2 FAR 0004-0013 U0004-0013 detached

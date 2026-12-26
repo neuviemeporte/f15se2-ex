@@ -11,8 +11,6 @@ EXTRN _drawFuelGauge:PROC
 EXTRN _fillRectBoth:PROC
 EXTRN _strupr:PROC
 EXTRN _strlen:PROC
-EXTRN __aNlshl:PROC
-EXTRN __aNlshr:PROC
 
 
 EXTRN _drawStringBothPages:PROC
@@ -592,40 +590,6 @@ _drawStringCentered endp
 ; ------------------------------seg000:0xd1a4------------------------------
     nop
     nop
-; ------------------------------seg000:0xddc4------------------------------
-; These are compiler helper wrappers called by game code
-shiftLongLeftInPlace proc near
-    push BP
-    mov BP,SP
-    mov BX,word ptr [BP + 4h]
-    mov AX,word ptr [BX]
-    mov DX,word ptr [BX + 2h]
-    mov CX,word ptr [BP + 6h]
-    call __aNlshl
-    mov BX,word ptr [BP + 4h]
-    mov word ptr [BX],AX
-    mov word ptr [BX + 2h],DX
-    mov SP,BP
-    pop BP
-    ret 4h
-shiftLongLeftInPlace endp
-PUBLIC shiftLongLeftInPlace
-shiftLongRightInPlace proc near
-    push BP
-    mov BP,SP
-    mov BX,word ptr [BP + 4h]
-    mov AX,word ptr [BX]
-    mov DX,word ptr [BX + 2h]
-    mov CX,word ptr [BP + 6h]
-    call __aNlshr
-    mov BX,word ptr [BP + 4h]
-    mov word ptr [BX],AX
-    mov word ptr [BX + 2h],DX
-    mov SP,BP
-    pop BP
-    ret 4h
-shiftLongRightInPlace endp
-PUBLIC shiftLongRightInPlace
 ; ==============================================================================
 ; NOTE: The first 0x42 bytes of DGROUP (NULL segment) are provided by slibce.lib.
 ; The seg001 raw binary code uses DGROUP-relative offsets for data access.

@@ -14,8 +14,6 @@ int16 sine(int16 angle);
 void runGameLoop();
 void gameMainLoop();
 int16 drawCenteredLabelBox(int16 panel, const char *text);
-void pascal shiftLongLeftInPlace(int16 count, int32 *ptr);
-void pascal shiftLongRightInPlace(int16 count, int32 *ptr);
 int16 FAR drawPolygonOutline(int16 fillColor, int16 pointCount, int16 *points, int16 edgeColor);
 int16 FAR drawFlatHorizon(int16);
 int16 FAR advanceModelPointerLod();

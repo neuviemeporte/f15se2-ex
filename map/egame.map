@@ -96,6 +96,8 @@ calibrateTimerSpeed: seg000 NEAR 3df2-3e86 R3df2-3e86 assembly
 manipulateTimer: seg000 NEAR 3e87-3edb R3e87-3edb assembly
 getTimeOfDay: seg000 NEAR 3edc-3ee2 R3edc-3ee2 assembly
 increaseTimerCounters: seg000 NEAR 3ee3-3f01 R3ee3-3f01 assembly
+clearScreen: seg000 NEAR 3f02-3f0c U3f02-3f0c detached
+copyVgaLatched: seg000 NEAR 3f0e-3f71 U3f0e-3f71 detached
 stepFlightModel: seg000 NEAR 3f72-51f8 R3f72-41e8 U41e9-41ea R41eb-51f8 complete
 applyRotationDelta: seg000 NEAR 51f9-5236 R51f9-5236 complete
 computeAttitudeAngles: seg000 NEAR 5237-5410 R5237-5410 complete
@@ -241,68 +243,76 @@ picMakeDict: seg000 NEAR e2d3-e308 Re2d3-e308 assembly
 doPicDecode: seg000 NEAR e309-e381 Re309-e381 assembly
 dictionaryLookup: seg000 NEAR e382-e430 Re382-e430 assembly
 # ================ libc ===========================
-start: seg000 NEAR e432-e4e3 Re432-e4e3 external
-cinit: seg000 NEAR e4e4-e5a7 Re4e4-e5a7 Reda6-edab external
+__astart: seg000 NEAR e432-e4c5 Re432-e4c5 external
+__cintDIV: seg000 NEAR e4c6-e4d4 Re4c6-e4d4 external
+__amsg_exit: seg000 NEAR e4d5-e4e3 Re4d5-e4e3 external
+__cinit: seg000 NEAR e4e4-e5a7 Re4e4-e5a7 external
 _exit: seg000 NEAR e5a8-e5be Re5a8-e5be external
 __exit: seg000 NEAR e5bf-e603 Re5bf-e603 external
-_ctermsub: seg000 NEAR e604-e630 Re604-e630 external
-callNearTermTable: seg000 NEAR e631-e63f Re631-e63f external
-callFarTermTable: seg000 NEAR e640-e652 Re640-e652 external
-chkstk: seg000 NEAR e654-e669 Re654-e669 external
+_ctermsub: seg000 NEAR e604-e652 Re604-e652 external
+__chkstk: seg000 NEAR e654-e669 Re654-e669 external
 fclose: seg000 NEAR e66a-e723 Re66a-e723 external
-fopen: seg000 NEAR e724-e74b Re724-e74b external
+fopen: seg000 NEAR e724-e74a Re724-e74a external
 fread: seg000 NEAR e74c-e931 Re74c-e931 external
+_lseek: seg000 NEAR e932-e9ab Ue932-e9ab external
 strcat: seg000 NEAR e9ac-e9ea Re9ac-e9ea external
 strcpy: seg000 NEAR e9ec-ea1d Re9ec-ea1d external
 strlen: seg000 NEAR ea1e-ea38 Rea1e-ea38 external
-itoa: seg000 NEAR ea3a-ea54 Rea3a-ea54 Rf20e-f260 external
+itoa: seg000 NEAR ea3a-ea54 Rea3a-ea54 external
 kbhit: seg000 NEAR ea56-ea65 Rea56-ea65 external
+_getche: seg000 NEAR ea66-ea69 Uea66-ea69 external
 getch: seg000 NEAR ea6a-ea80 Rea6a-ea7d Uea7e-ea7f Rea80-ea80 external
 int86: seg000 NEAR ea82-eaff Rea82-eaff external
 movedata: seg000 NEAR eb00-eb1d Reb00-eb1d external
 segread: seg000 NEAR eb1e-eb32 Reb1e-eb32 external
+_outp: seg000 NEAR eb34-eb41 Ueb34-eb41 external
 strupr: seg000 NEAR eb42-eb63 Reb42-eb63 external
 memcpy: seg000 NEAR eb64-eb8f Reb64-eb8f external
-abs: seg000 NEAR eb90-eba5 Reb90-eba5 external
-labs: seg000 NEAR eba6-ebc7 Reba6-ebc7 external
-srand: seg000 NEAR ebc8-ebd9 Rebc8-ebd9 external
+abs: seg000 NEAR eb90-eba4 Reb90-eba4 external
+labs: seg000 NEAR eba6-ebc6 Reba6-ebc6 external
+srand: seg000 NEAR ebc8-ebd8 Rebc8-ebd8 external
 rand: seg000 NEAR ebda-ebff Rebda-ebff external
-bios_keybrd: seg000 NEAR ec00-ec13 Rec00-ec13 external
+__bios_keybrd: seg000 NEAR ec00-ec13 Rec00-ec13 external
 __aNldiv: seg000 NEAR ec14-ecaf Rec14-ecaf external
 __aNlmul: seg000 NEAR ecb0-ece3 Recb0-ece3 external
-_unk_libc1: seg000 NEAR ece4-ed02 Rece4-ed02 external
-_unk_libc2: seg000 NEAR ed04-ed22 Red04-ed22 external
-anuldiv: seg000 NEAR ed24-ed84 Red24-ed84 external
+__aNNalshl: seg000 NEAR ece4-ed02 Rece4-ed02 external
+__aNNalshr: seg000 NEAR ed04-ed22 Red04-ed22 external
+__aNuldiv: seg000 NEAR ed24-ed84 Red24-ed84 external
 __FF_MSGBANNER: seg000 NEAR ed86-eda5 Red86-eda5 external
+__fptrap: seg000 NEAR eda6-edab Reda6-edab external
 __nullcheck: seg000 NEAR edac-edcd Redac-edcd external
 __NMSG_TEXT: seg000 NEAR edce-edf8 Redce-edf8 external
 __NMSG_WRITE: seg000 NEAR edf9-ee21 Redf9-ee21 external
-__maperror: seg000 NEAR ee42-ee47 Ree42-ee47 external
-_unk_libc3: seg000 NEAR ee48-ee75 Ree48-ee75 external
+__dosret0: seg000 NEAR ee22-ee29 Ree22-ee29 external
+__dosreturn: seg000 NEAR ee2a-ee34 Uee2a-ee34 external
+__dosretax: seg000 NEAR ee35-ee41 Ree35-ee41 external
+__maperror: seg000 NEAR ee42-ee75 Ree42-ee75 external
 __filbuf: seg000 NEAR ee76-ef35 Ree76-ef35 external
-__freebuf: seg000 NEAR ef36-ef63 Ref36-ef63 external
+__freebuf: seg000 NEAR ef36-ef62 Ref36-ef62 external
 __openfile: seg000 NEAR ef64-f05b Ref64-f05b external
 _fflush: seg000 NEAR f05c-f0c9 Rf05c-f0c9 external
 __getstream: seg000 NEAR f0ca-f103 Rf0ca-f103 external
-close: seg000 NEAR f104-f123 Ree22-ee29 Rf104-f123 external
-read: seg000 NEAR f124-f200 Ree35-ee41 Rf124-f200 external
+close: seg000 NEAR f104-f123 Rf104-f123 external
+read: seg000 NEAR f124-f200 Rf124-f200 external
+__cltoasub: seg000 NEAR f202-f20d Uf202-f20d external
+__cxtoa: seg000 NEAR f20e-f260 Rf20e-f260 external
 remove: seg000 NEAR f262-f26e Rf262-f26e external
-anlshl: seg000 NEAR f270-f27a Rf270-f27a external
-anlshr: seg000 NEAR f27c-f286 Rf27c-f286 external
+__aNlshl: seg000 NEAR f270-f27a Rf270-f27a external
+__aNlshr: seg000 NEAR f27c-f286 Rf27c-f286 external
 __getbuf: seg000 NEAR f288-f2f3 Rf288-f2f3 external
-open: seg000 NEAR f2f4-f486 Rf2f4-f486 external
+open: seg000 NEAR f2f4-f2fb Rf2f4-f2fb external
+__copensub: seg000 NEAR f2fc-f486 Rf2fc-f486 external
 __cXENIXtoDOSmode: seg000 NEAR f487-f497 Rf487-f497 external
-write: seg000 NEAR f498-f53d Rf498-f53d Rf57e-f5bf external
-_unk_libc4: seg000 NEAR f53e-f57d Rf53e-f57d external
-_unk_libc5: seg000 NEAR f5c0-f5d1 Rf5c0-f5d1 external
-_unk_libc6: seg000 NEAR f5d2-f617 Rf5d2-f617 external
+write: seg000 NEAR f498-f5bf Rf498-f5bf external
+__nfree: seg000 NEAR f5c0-f5d1 Rf5c0-f5d1 external
+_malloc: seg000 NEAR f5d2-f617 Rf5d2-f617 external
+_flushall: seg000 NEAR f618-f649 Uf618-f649 external
 _stackavail: seg000 NEAR f64a-f65b Rf64a-f65b external
 __amalloc: seg000 NEAR f65f-f741 Rf65c-f65e Rf65f-f741 external
 __amexpand: seg000 NEAR f742-f77b Rf742-f77b external
 __amlink: seg000 NEAR f77c-f79d Rf77c-f79d external
 __amallocbrk: seg000 NEAR f79e-f7bc Rf79e-f7bc external
-_brkctl: seg000 NEAR f7be-f82b Rf7be-f82b external
-_unk_libc7: seg000 NEAR f82c-f881 Rf82c-f87f Rf880-f881 external
+_brkctl: seg000 NEAR f7be-f881 Rf7be-f881 external
 # ================ libc end ===========================
 drawPolygonOutline: seg001 FAR 0002-0064 R0002-0064 assembly
 projectVertexToScreen: seg001 NEAR 0078-00fa R0078-00fa assembly

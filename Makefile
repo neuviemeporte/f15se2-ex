@@ -256,12 +256,12 @@ EGAME_ASM := egcode.asm $(EGAME_BASE) egfarbu2.asm egseg3.asm egseg2.asm egseg1.
 # gfxInit and updateFrame, matching its early position in map/egame.map.
 # The reference build gets byte_228D0/byte_2D6A4 from egfarbu2.asm (two distinct
 # symbols at fixed offsets); the NO_ASM build uses egfarbuf.c (single buffer) instead.
-EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c
+EGAME_SRC := egmain.c egsphere.c egframe.c eg3dview.c eg3dproj.c eg3dgrid.c eg3dload.c eg3dmap.c eg3dvp.c eg3dcam.c egflight.c egthreat.c egcombat.c egtacmap.c egui.c egtarget.c egtgt2.c egmath.c egkeys.c egdata.c egvga.c
 EGAME_BASEHDR = $(addprefix $(SRCDIR)/,egtypes.h egdata.h egcode.h eg3dcam.h eg3dgrid.h eg3dload.h eg3dmap.h eg3dproj.h eg3dview.h eg3dvp.h egcombat.h egflight.h egframe.h egkeys.h egmath.h egsphere.h egtacmap.h egtarget.h egthreat.h egui.h)
 EGAME_COBJ := $(call cobj,$(BUILDDIR),$(EGAME_SRC))
 # In the order of map/egame.map, apart from egcode.asm, which has routines from several places
 EGAME_OBJ := $(call sharedobj,egmain egsphere egovlld slots egframe eg3dview eg3dproj eg3dgrid eg3dload \
-	eg3dmap eg3dvp eg3dcam egcode cbreak egtimer egflight egthreat egcombat egtacmap egui egtarget egtgt2 \
+	eg3dmap eg3dvp eg3dcam egcode cbreak egtimer egvga egflight egthreat egcombat egtacmap egui egtarget egtgt2 \
 	egmath egkeys files fileio egpictur picshow egpicdec egdata egslots egfarbu2 egseg1 egseg2 joystick egseg3)
 $(EGAME_EXE): | $(BUILDDIR)
 $(EGAME_EXE): $(EGAME_OBJ)
@@ -275,6 +275,7 @@ $(BUILDDIR)/eg3dproj.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/eg3dgrid.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/eg3dload.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/eg3dvp.obj: MSC_CFLAGS := /Gs /Zi /Ot /Id:\f15-se2
+$(BUILDDIR)/egvga.obj: MSC_CFLAGS := /Id:\f15-se2
 $(BUILDDIR)/egflight.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
 $(BUILDDIR)/egthreat.obj: MSC_CFLAGS := /Gs /Id:\f15-se2
 $(BUILDDIR)/egtacmap.obj: MSC_CFLAGS := /Gs /Zi /Id:\f15-se2
@@ -544,11 +545,11 @@ verify-strict: $(START_EXE) $(EGAME_EXE) $(END_EXE) $(START_VRF_REF) $(EGAME_VRF
 # routines, including assembly and library ones, match apart from addresses.
 verify-exact: verify-exact-start verify-exact-egame verify-exact-end
 verify-exact-start: $(START_EXE) $(START_VRF_REF)
-	$(TOOLDIR)/exact_check.py start --max-different 9
+	$(TOOLDIR)/exact_check.py start --max-different 1
 verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
-	$(TOOLDIR)/exact_check.py egame --max-different 10
+	$(TOOLDIR)/exact_check.py egame --max-different 0
 verify-exact-end: $(END_EXE) $(END_VRF_REF)
-	$(TOOLDIR)/exact_check.py end --max-different 7
+	$(TOOLDIR)/exact_check.py end --max-different 0
 
 # this does not work yet because the noasm build does not use correct cflags
 verify-noasm: $(MZDIFF) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF) $(START_NOASM) $(EGAME_NOASM) $(END_NOASM)
