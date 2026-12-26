@@ -232,6 +232,15 @@ void test_drawLine() {
         if (pagePixel(0, 10, y) == 7) hits++;
     require(hits == 11, "gfx_drawLine draws the full vertical segment in the fill colour");
 
+    // The ends can be given in either order: drawing is always left to right.
+    fillPageRaw(0, 0);
+    gfx_drawLine(20, 10, 24, 12);
+    gfx_drawLine(24, 22, 20, 20);
+    const int stair[5] = {0, 1, 1, 2, 2};
+    for (int x = 0; x < 5; x++)
+        require(pagePixel(0, 20 + x, 10 + stair[x]) == 7 && pagePixel(0, 20 + x, 20 + stair[x]) == 7,
+                "gfx_drawLine picks the same pixels in both directions");
+
     // blitOffset is the viewport origin: (col,row) = (off%320, off/320).
     fillPageRaw(0, 0);
     gfx_setBlitOffset(5 * kLogicalWidth + 3); /* origin (3,5) */

@@ -12,7 +12,9 @@
 #include "log.h"
 #include "version.h"
 #include <dos.h>
+#include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "fontdata.h"
 
@@ -931,7 +933,7 @@ static void drawStringCore(int16 *params, const char *string,
                            int clipL, int clipR, int clipT, int clipB) {
     SDL_Surface *surf;
     uint8 *base;
-    int pitch, surfW, surfH;
+    int pitch, firstRow, lastRow;
     int x, y, color;
     int charIdx;
     uint8 ch;
@@ -967,8 +969,12 @@ static void drawStringCore(int16 *params, const char *string,
     if (!surf) return;
     base = (uint8 *)surf->pixels;
     pitch = surf->pitch;
-    surfW = surf->w;
-    surfH = surf->h;
+    if (clipL < 0) clipL = 0;
+    if (clipT < 0) clipT = 0;
+    if (clipR >= surf->w) clipR = surf->w - 1;
+    if (clipB >= surf->h) clipB = surf->h - 1;
+    firstRow = clipT > y ? clipT - y : 0;
+    lastRow = clipB - y < height ? clipB - y : height - 1;
 
     for (charIdx = 0; string[charIdx] != 0 && charIdx < 256; charIdx++) {
         ch = (uint8)string[charIdx];
@@ -982,26 +988,20 @@ static void drawStringCore(int16 *params, const char *string,
 
         if (x > clipR) break; /* rest of the string is right of window */
 
-        if (bitmaps && ch >= 0x20) {
-            uint8 *glyph = bitmaps + (ch - 0x20) * (uint16)rowSize;
-            for (row = 0; row < height; row++) {
-                int py = y + row;
-                const uint8 bits = glyph[row];
-                uint8 *dstRow;
-                if (py < clipT || py > clipB) continue; /* row outside window */
-                if (py < 0 || py >= surfH) continue;    /* off the surface */
-                dstRow = base + (size_t)py * pitch;
-                for (col = 0; col < 8; col++) {
-                    int px = x + col;
-                    /* Glyph rows are packed MSB first. Test each source bit
-                     * directly so integer promotion cannot affect later
-                     * columns differently between GCC and MSVC. */
-                    if ((bits & (uint8)(0x80u >> col)) != 0 &&
-                        px >= clipL && px <= clipR &&
-                        px >= 0 && px < surfW) {
-                        if (submit) r2d_submitPoint(px, py, color);
-                        else dstRow[px] = (uint8)color;
-                    }
+        /* Each glyph row is a byte, leftmost pixel in the top bit; mask off the
+         * columns outside the window once instead of testing every pixel. */
+        if (bitmaps && ch >= 0x20 && x > clipL - 8) {
+            const uint8 *glyph = bitmaps + (ch - 0x20) * (uint16)rowSize + firstRow;
+            uint8 columns = 0xff;
+            uint8 *dstRow = base + (ptrdiff_t)(y + firstRow) * pitch + x;
+            if (x < clipL) columns = (uint8)(columns >> (clipL - x));
+            if (x > clipR - 7) columns &= (uint8)(0xff << (x - (clipR - 7)));
+            for (row = firstRow; row <= lastRow; row++, dstRow += pitch) {
+                uint8 bits = *glyph++ & columns;
+                for (col = 0; bits != 0; col++, bits = (uint8)(bits << 1)) {
+                    if (!(bits & 0x80)) continue;
+                    if (submit) r2d_submitPoint(x + col, y + row, color);
+                    else dstRow[col] = (uint8)color;
                 }
             }
         }
@@ -1210,7 +1210,7 @@ void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
     SDL_Surface *surf = gfx_getPageSurface((int)*pageNum);
     uint8 color = (uint8)pageNum[3];
     uint8 *base;
-    int pitch, row, col;
+    int pitch, row;
 
     if (!surf) return;
     base = (uint8 *)surf->pixels;
@@ -1219,10 +1219,9 @@ void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
     if (y1 < 0) y1 = 0;
     if (x2 >= surf->w) x2 = surf->w - 1;
     if (y2 >= surf->h) y2 = surf->h - 1;
+    if (x1 > x2) return;
     for (row = y1; row <= y2; row++) {
-        uint8 *dst = base + (size_t)row * pitch + x1;
-        for (col = x1; col <= x2; col++)
-            *dst++ = color;
+        memset(base + (size_t)row * pitch + x1, color, (size_t)(x2 - x1 + 1));
     }
 }
 
@@ -1347,31 +1346,46 @@ static int gfx_lineOutcode(int x, int y) {
  * submission and replays it at native resolution. */
 static void gfx_swLine(int x1, int y1, int x2, int y2, int colorArg) {
     SDL_Surface *surf = gfx_getCurPageSurface();
-    uint8 *base;
-    int pitch, dx, dy, sx, sy, err, e2;
+    uint8 *pixel;
+    int deltaX = x2 - x1, deltaY = y2 - y1;
+    int rowStep, error, count;
     uint8 color = (uint8)colorArg;
     if (!surf) return;
-    base = (uint8 *)surf->pixels;
-    pitch = surf->pitch;
-    /* Bresenham over the on-screen segment (deltas <= 320, no overflow). */
-    dx = x2 - x1;
-    if (dx < 0) dx = -dx;
-    dy = y2 - y1;
-    if (dy < 0) dy = -dy;
-    sx = x1 < x2 ? 1 : -1;
-    sy = y1 < y2 ? 1 : -1;
-    err = dx - dy;
-    for (;;) {
-        base[(size_t)y1 * pitch + x1] = color;
-        if (x1 == x2 && y1 == y2) break;
-        e2 = err + err;
-        if (e2 > -dy) {
-            err -= dy;
-            x1 += sx;
+    /* Bresenham over the on-screen segment, always from left to right: the two
+     * directions round ties differently. */
+    pixel = (uint8 *)surf->pixels;
+    if (deltaX < 0) {
+        pixel += (size_t)y2 * surf->pitch + x2;
+        deltaX = -deltaX;
+        deltaY = -deltaY;
+    } else {
+        pixel += (size_t)y1 * surf->pitch + x1;
+    }
+    rowStep = surf->pitch;
+    if (deltaY < 0) {
+        deltaY = -deltaY;
+        rowStep = -rowStep;
+    }
+    if (deltaX >= deltaY) {
+        error = -((deltaX + 1) >> 1);
+        for (count = deltaX; count >= 0; count--) {
+            *pixel++ = color;
+            error += deltaY;
+            if (error >= 0) {
+                error -= deltaX;
+                pixel += rowStep;
+            }
         }
-        if (e2 < dx) {
-            err += dx;
-            y1 += sy;
+    } else {
+        error = -((deltaY + 1) >> 1);
+        for (count = deltaY; count >= 0; count--) {
+            *pixel = color;
+            pixel += rowStep;
+            error += deltaX;
+            if (error >= 0) {
+                error -= deltaY;
+                pixel++;
+            }
         }
     }
 }
@@ -1472,53 +1486,30 @@ void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax)
     const uint16 *maxBuf = (const uint16 *)((const char *)spanMinBuf + 0x1b8);
     uint8 fill = s->fillColor;
     SDL_Surface *surf = ensurePage(0);
-    SDL_Rect rects[200];
-    int rectCount = 0;
-    int16 firstRow = (int16)yMin; /* AX */
-    int16 lastRow = (int16)yMax;  /* CX */
-    int y;
-    if (!surf) return;
-    /* MGRAPHIC slot 0x25: `or ax,ax; js exit` — if firstRow < 0, draw nothing. */
-    if (firstRow < 0) return;
-    if (lastRow > 199) lastRow = 199; /* rowOffsets[] safety */
-    for (y = (int)lastRow; y >= (int)firstRow; y--) {
-        uint16 spanLo = minBuf[y];
-        uint16 spanHi = maxBuf[y];
-        uint16 width;
-        uint16 off;
-        int row, col0;
-        /* MGRAPHIC's degenerate-row test is UNSIGNED (`cmp hi,lo; jc skip; ja
-         * draw`): skip when hi < lo, draw when hi > lo, and when equal skip only
-         * if the column is 0 or 0x13f (else a single pixel). The edge-walker in
-         * egame clips real spans to [0,0x13f] before storing, so a "negative"
-         * (large-unsigned) lo is a non-span sentinel that this unsigned compare
-         * skips. An earlier SIGNED reading clamped such a lo to 0 and filled
-         * [0..hi], painting a spurious full-width scanline across the left-MFD
-         * ocean (and the equivalent on 3D fills). */
-        if (spanHi < spanLo) continue; /* unsigned */
-        if (spanHi == spanLo && (spanHi == 0 || spanHi == 319)) continue;
-        /* Clamp the write extent to the visible row. The 3D projection emits
-         * near-plane-clamped columns (e.g. ~0x7000), so an unclamped width would
-         * loop tens of thousands of times per row in C (MGRAPHIC wraps cheaply in
-         * the 64K page; we clip instead). This does NOT change the draw decision
-         * above — only how many bytes land on screen. */
-        if (spanLo > 319) continue; /* span off right edge */
-        if (spanHi > 319) spanHi = 319;
-        width = (uint16)(spanHi - spanLo + 1);
-        /* The original wrote at the linear page offset rowOffsets[y]+blitOffset+
-         * spanLo; split it into (row,col) so the surface pitch (not assumed 320)
-         * applies and the run stays inside one visible row. */
-        off = (uint16)(s->rowOffsets[y] + (uint16)s->blitOffset + spanLo);
-        row = off / LOGICAL_WIDTH;
-        col0 = off % LOGICAL_WIDTH;
-        if (row < 0 || row >= surf->h) continue;
-        if ((int)width > LOGICAL_WIDTH - col0)
-            width = (uint16)(LOGICAL_WIDTH - col0);
-        rects[rectCount++] = SDL_Rect{col0, row, width, 1};
+    int y = (int16)yMin; /* AX */
+    int lastRow = (int16)yMax;
+    int left = (uint16)s->blitOffset % LOGICAL_WIDTH;
+    int top = (uint16)s->blitOffset / LOGICAL_WIDTH;
+    int maxCol = LOGICAL_WIDTH - 1 - left;
+    int pitch;
+    uint8 *dst;
+
+    /* MGRAPHIC slot 0x25: `or ax,ax; js exit` */
+    if (!surf || y < 0) return;
+    if (lastRow > LOGICAL_HEIGHT - 1 - top) lastRow = LOGICAL_HEIGHT - 1 - top;
+    pitch = surf->pitch;
+    dst = (uint8 *)surf->pixels + (size_t)(top + y) * pitch + left;
+    for (; y <= lastRow; y++, dst += pitch) {
+        int lo = minBuf[y];
+        int hi = maxBuf[y];
+        /* Untouched rows are 0xffff..0: the comparison has to be unsigned. A
+         * single pixel in the first or last column is from an edge that only
+         * touches the window. */
+        if (hi < lo || lo > maxCol) continue;
+        if (hi == lo && (hi == 0 || hi == LOGICAL_WIDTH - 1)) continue;
+        if (hi > maxCol) hi = maxCol;
+        memset(dst + lo, fill, (size_t)(hi - lo + 1));
     }
-    /* Fill all rows in one SDL call instead of setting every pixel here. */
-    if (rectCount != 0)
-        SDL_FillSurfaceRects(surf, rects, rectCount, fill);
 }
 
 int FAR CDECL gfx_setFont(uint16 ch, uint16 fontIdx) {

@@ -57,6 +57,7 @@ int far drawModelDisplayList();
 int16 far fillSpanRect(const int16 *dst, int16 left, int16 top, int16 right, int16 bottom);
 int far fillSpanRectImmediate(const int16 *dst, int left, int top, int right, int bottom);
 int far drawClipLineGlobal();
+int far clipLineToWindow(void);
 int far flushSpanDirtyRect();
 int far resetScanlineSpans();
 int far clipAndRasterizeEdge();

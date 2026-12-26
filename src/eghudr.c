@@ -23,6 +23,7 @@
 #include "gfx.h"
 #include "r2d.h"
 #include <dos.h>
+#include <string.h>
 
 /* --- C-defined egame globals not surfaced in a header --- */
 extern uint8 g_tapeColumn;
@@ -55,18 +56,15 @@ extern void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot);
  * register-called, so we fill the page directly (the plan's "reimplement
  * against the page" path). */
 int16 FAR fillSpanRect(const int16 *pageDesc, int16 left, int16 top, int16 right, int16 bottom) {
-    uint8 color = (uint8)pageDesc[2];
-    int pitch, y, x;
+    int pitch, y;
     uint8 *px = gfx_pagePixels((int)pageDesc[0], &pitch);
-    if (px && right >= left && bottom >= top) {
-        for (y = top; y <= bottom; y++) {
-            uint8 *p;
-            if (y < 0 || y >= 200) continue;
-            p = px + (size_t)y * pitch;
-            for (x = (left < 0 ? 0 : left); x <= right && x < 320; x++)
-                p[x] = color;
-        }
-    }
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > LOGICAL_WIDTH - 1) right = LOGICAL_WIDTH - 1;
+    if (bottom > LOGICAL_HEIGHT - 1) bottom = LOGICAL_HEIGHT - 1;
+    if (!px || right < left) return 0;
+    for (y = top; y <= bottom; y++)
+        memset(px + (size_t)y * pitch + left, (uint8)pageDesc[2], (size_t)(right - left + 1));
     return 0;
 }
 

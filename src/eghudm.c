@@ -60,58 +60,12 @@ int FAR CDECL hudPitchScale(int ap) {
 
 /* ===== drawClipLineGlobal (clipLineFar) =====
  * Clip the global segment (g_lineX1,g_lineY1)-(g_lineX2,g_lineY2) to the window
- * [0,g_clipMaxX] x [0,g_clipMaxY] (Cohen-Sutherland), then emit the visible part
- * via gfx_drawLine (which folds in the current blitOffset window origin, clips
- * to the page and uses the stored fill colour). */
-static int16 clipOutcode(int16 x, int16 y, int16 maxX, int16 maxY) {
-    int16 c = 0;
-    if (x < 0)
-        c |= 1;
-    else if (x > maxX)
-        c |= 2;
-    if (y < 0)
-        c |= 4;
-    else if (y > maxY)
-        c |= 8;
-    return c;
-}
-
+ * [0,g_clipMaxX] x [0,g_clipMaxY], then emit the visible part via gfx_drawLine
+ * (which folds in the current blitOffset window origin, clips to the page and
+ * uses the stored fill colour). */
 int FAR drawClipLineGlobal(void) {
-    int16 x1 = g_lineX1, y1 = g_lineY1, x2 = g_lineX2, y2 = g_lineY2;
-    int16 maxX = g_clipMaxX, maxY = g_clipMaxY;
-    int16 c1 = clipOutcode(x1, y1, maxX, maxY);
-    int16 c2 = clipOutcode(x2, y2, maxX, maxY);
-    for (;;) {
-        int16 oc, cx, cy;
-        if ((c1 | c2) == 0) break;    /* fully inside */
-        if ((c1 & c2) != 0) return 0; /* fully outside */
-        oc = c1 ? c1 : c2;
-        cx = 0;
-        cy = 0;
-        if (oc & 8) {
-            cx = x1 + (int32)(x2 - x1) * (maxY - y1) / (y2 - y1);
-            cy = maxY;
-        } else if (oc & 4) {
-            cx = x1 + (int32)(x2 - x1) * (0 - y1) / (y2 - y1);
-            cy = 0;
-        } else if (oc & 2) {
-            cy = y1 + (int32)(y2 - y1) * (maxX - x1) / (x2 - x1);
-            cx = maxX;
-        } else {
-            cy = y1 + (int32)(y2 - y1) * (0 - x1) / (x2 - x1);
-            cx = 0;
-        }
-        if (oc == c1) {
-            x1 = cx;
-            y1 = cy;
-            c1 = clipOutcode(x1, y1, maxX, maxY);
-        } else {
-            x2 = cx;
-            y2 = cy;
-            c2 = clipOutcode(x2, y2, maxX, maxY);
-        }
-    }
-    gfx_drawLine((uint16)x1, (uint16)y1, (uint16)x2, (uint16)y2);
+    if (clipLineToWindow())
+        gfx_drawLine((uint16)g_lineX1, (uint16)g_lineY1, (uint16)g_lineX2, (uint16)g_lineY2);
     return 0;
 }
 

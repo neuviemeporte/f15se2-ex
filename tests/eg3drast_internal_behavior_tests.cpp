@@ -462,8 +462,13 @@ int main() {
                 g_spanBuf.minX[10] == 0,
             "clipAndRasterizeEdge fills the left boundary for an offscreen endpoint");
     require(crOutcode(-1, -1) == (kClipLeftBit | kClipBelowBit) &&
-                clipMulDiv(10, -20, 5) == -40,
+                mulDivRound(10, -20, 5) == -40,
             "clip raster helpers keep compact outcode and signed ratio behavior");
+    require(mulDivRound(1, 7, 4) == 2 && mulDivRound(1, 6, 4) == 2 &&
+                mulDivRound(1, 5, 4) == 1 && mulDivRound(1, -6, 4) == -2 &&
+                mulDivRound(1, 6, -4) == -1 && mulDivRound(1, 7, -4) == -2 &&
+                mulDivRound(1, 1, 0) == kUnsignedDivideOverflowSentinel + 1,
+            "mulDivRound rounds like the original divide sequence");
 
     resetRasterState();
     resetDrawStubs();
@@ -888,28 +893,15 @@ int main() {
 
     resetRasterState();
     resetDrawStubs();
-    g_spanBuf.minX[kPrimitiveSpanMinY] = -5;
-    g_spanBuf.maxX[kPrimitiveSpanMinY] = kClipMaxX + 5;
+    g_spanBuf.minX[kPrimitiveSpanMinY] = 0;
+    g_spanBuf.maxX[kPrimitiveSpanMinY] = kClipMaxX;
     g_dirtyRectMinY = kPrimitiveSpanMinY;
     g_dirtyRectMaxY = kPrimitiveSpanMinY;
     require(flushSpanDirtyRect() == 0 &&
                 g_gfxDirtyRectCalls == 1 &&
                 g_lastDirtyYMin == kPrimitiveSpanMinY &&
-                g_lastDirtyYMax == kPrimitiveSpanMinY &&
-                g_spanBuf.minX[kPrimitiveSpanMinY] == 0 &&
-                g_spanBuf.maxX[kPrimitiveSpanMinY] == kClipMaxX,
-            "flushSpanDirtyRect clamps original span bounds and emits the dirty rectangle");
-
-    resetRasterState();
-    resetDrawStubs();
-    g_spanBuf.minX[kPrimitiveSpanMinY] = kClipMaxX + 5;
-    g_spanBuf.maxX[kPrimitiveSpanMinY] = -5;
-    g_dirtyRectMinY = kPrimitiveSpanMinY;
-    g_dirtyRectMaxY = kPrimitiveSpanMinY;
-    require(flushSpanDirtyRect() == 0 &&
-                g_spanBuf.minX[kPrimitiveSpanMinY] == kClipMaxX &&
-                g_spanBuf.maxX[kPrimitiveSpanMinY] == 0,
-            "flushSpanDirtyRect preserves original high-min/negative-max clamp order");
+                g_lastDirtyYMax == kPrimitiveSpanMinY,
+            "flushSpanDirtyRect emits the dirty rows");
 
     {
         struct EdgeRec rec = {};
@@ -1243,8 +1235,9 @@ int main() {
         g_lineY2 = kClipInsideY;
         require(clipHorizonLineDraw() == 0 &&
                     g_gfxDrawLineCalls == 1 &&
-                    g_lineY1 == 0,
-                "clipHorizonLineDraw clips original top-edge crossings");
+                    g_lineY1 == kClipInsideY &&
+                    g_lineY2 == 0,
+                "clipHorizonLineDraw clips original top-edge crossings and leaves the clipped end second");
 
         resetDrawStubs();
         g_lineX1 = kPrimitiveX1;

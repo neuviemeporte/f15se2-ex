@@ -36,7 +36,7 @@ void r2d_blit(SDL_Surface *src, int sx, int sy,
               int w, int h, int key) {
     const Uint8 *sbase;
     Uint8 *dbase;
-    int spitch, dpitch, c0, c1, r0, r1, row, col;
+    int spitch, dpitch, c0, c1, r0, r1, row;
 
     if (!src || !dst || w <= 0 || h <= 0) return;
 
@@ -64,9 +64,10 @@ void r2d_blit(SDL_Surface *src, int sx, int sy,
         if (key < 0) {
             SDL_memmove(drow + c0, srow + c0, (size_t)(c1 - c0));
         } else {
-            for (col = c0; col < c1; col++) {
-                Uint8 px = srow[col];
-                if (px != (Uint8)key) drow[col] = px;
+            const Uint8 *from = srow + c0, *end = srow + c1;
+            Uint8 *to = drow + c0;
+            for (; from < end; from++, to++) {
+                if (*from != (Uint8)key) *to = *from;
             }
         }
     }

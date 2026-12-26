@@ -14,13 +14,6 @@
  *   - filled polygon outline        (drawPolygonOutline / clipAndRasterizeEdge)
  *   - Cohen-Sutherland edge clip    (clipLineSegment + helpers)
  *   - sorted-object dispatch        (renderSortedListFar / renderSortedList)
- *
- * Compiled into its own far code segment (/NT EG3D_TEXT) and so MUST NOT pull a
- * C `long` runtime helper (__aNldiv/__aNlmul/__aNlshr/...) — those live in _TEXT
- * and a near call to them from this segment is a link fixup overflow. So: 32-bit
- * math is done with inline add/sub and shift-by-1 only, and the perspective
- * divides go through the manual sdiv32by16/udiv32by16 helpers below (no CRT
- * memcpy/abs either — those would also be near-called out of segment).
  */
 #include "egtypes.h"
 #include "egcode.h"
@@ -32,6 +25,7 @@
 #include "gfx.h"
 #include "r2d.h"
 #include "inttype.h"
+#include <string.h>
 
 /* Packed model display-list byte fields. Keep these hexadecimal because they
  * are masks and tags in the original stream, not numeric quantities. */
@@ -118,26 +112,14 @@ static struct EdgeRec *erec(int i) {
 static struct EdgeRec g_clipVtx;
 
 /* ===================================================================== */
-/* Manual 32/16 divides (no long runtime helper; shift-by-1 / mask only).*/
+/* 32/16 divides.                                                        */
 /* Saturate to +/-0x7f00 on overflow, matching the egseg1 INT0 stubs.    */
 /* ===================================================================== */
 static unsigned udiv32by16(unsigned long num, unsigned den) {
-    unsigned long rem = 0;
-    unsigned long q = 0;
-    int i;
+    uint32 q;
     if (den == 0) return 0x7f00;
-    for (i = 0; i < 32; i++) {
-        rem = rem << 1;
-        if (num & 0x80000000UL) rem |= 1;
-        num = num << 1;
-        q = q << 1;
-        if (rem >= (unsigned long)den) {
-            rem -= den;
-            q |= 1;
-        }
-    }
-    if (q > 0x7fffUL) q = 0x7f00;
-    return (unsigned)q;
+    q = (uint32)num / (uint32)den;
+    return q > 0x7fff ? 0x7f00 : (unsigned)q;
 }
 
 /* Full-precision unsigned 32/16 divide: returns the complete 32-bit quotient,
@@ -147,8 +129,6 @@ static unsigned udiv32by16(unsigned long num, unsigned den) {
  * projects to a large off-screen coord rather than a clamped ±0x7f00. */
 static unsigned long udiv32by16_full(unsigned long num, unsigned den) {
     if (den == 0) return 0xffffffffUL;
-    /* The old code calculated the same result one bit at a time. Keep the
-     * original 32-bit values, but use the CPU's division instruction. */
     return (unsigned long)((uint32)num / (uint32)den);
 }
 
@@ -186,7 +166,7 @@ static int sdiv32by16(long num, int den) {
 
 /* Combine an egseg1 lo/hi int16 pair into a signed 32-bit value. */
 #define JOIN32(lo, hi) (((long)(int16)(hi) << 16) | (unsigned)(uint16)(lo))
-/* High word of a 32-bit lvalue, read directly (avoids a `>>16` long helper). */
+/* High word of a 32-bit lvalue, read directly. */
 #define HI16(lv) (((int16 *)&(lv))[1])
 /* The carry the egseg1 horizon math folds into the high word when it doubles
  * only the low word (`SHL AX,1; ADC DX,..`): bit 15 of the 32-bit value's low
@@ -199,18 +179,12 @@ static long imul16(int a, int b) {
     return (long)(int16)a * (long)(int16)b;
 }
 
-/* arithmetic right shift of a long by n (only >>1 is inline in MSC 5.1). */
-static long lshr_s(long v, int n) {
-    while (n-- > 0) v >>= 1;
-    return v;
-}
+/* arithmetic right shift of a long by n */
+static long lshr_s(long v, int n) { return v >> n; }
 
 /* ===================================================================== */
-/* seg000 lookupSine/lookupCosine — far-segment-local sin/cos. Identical */
-/* to eg3dmath.c's sine()/cosine() (g_angleLut + linear interpolation),  */
-/* re-stated here because that TU lives in _TEXT and a near call to it   */
-/* from EG3D_TEXT would be a link fixup overflow. Uses imul16/lshr_s so no  */
-/* long runtime helper is pulled.                                        */
+/* seg000 lookupSine/lookupCosine — identical to eg3dmath.c's sine() and */
+/* cosine() (g_angleLut + linear interpolation).                         */
 /* ===================================================================== */
 static int16 hsine(int angle) {
     unsigned a = (unsigned)angle;
@@ -803,12 +777,9 @@ static void clipLineSegment(struct EdgeRec *rec) {
     long y2 = JOIN32(rec->y2, rec->y2h);
     int al;
 
-    /* trivial accept: every endpoint already a small in-range value */
-    if ((int16)x1 == x1 && (int16)y1 == y1 && (int16)x2 == x2 && (int16)y2 == y2 &&
-        (unsigned)(int16)x1 <= (unsigned)g_clipMaxX &&
-        (unsigned)(int16)x2 <= (unsigned)g_clipMaxX &&
-        (unsigned)(int16)y1 <= (unsigned)g_clipMaxY &&
-        (unsigned)(int16)y2 <= (unsigned)g_clipMaxY) {
+    /* trivial accept: both endpoints inside the clip rect */
+    if ((uint32)x1 <= (uint32)g_clipMaxX && (uint32)x2 <= (uint32)g_clipMaxX &&
+        (uint32)y1 <= (uint32)g_clipMaxY && (uint32)y2 <= (uint32)g_clipMaxY) {
         return;
     }
 
@@ -859,13 +830,13 @@ static void clipLineSegment(struct EdgeRec *rec) {
 /* dirty Y range, then clear the dirty bounds.                             */
 static void resetScanlineSpansImpl(void) {
     int y = g_dirtyRectMinY;
-    int yMax, i;
+    int yMax;
+    size_t bytes;
     if (y < 0) return;
     yMax = g_dirtyRectMaxY;
-    for (i = y; i <= yMax; i++) {
-        g_spanBuf.minX[i] = (int16)0xffff;
-        g_spanBuf.maxX[i] = 0;
-    }
+    bytes = (size_t)(yMax - y + 1) * sizeof(g_spanBuf.minX[0]);
+    memset(&g_spanBuf.minX[y], 0xff, bytes);
+    memset(&g_spanBuf.maxX[y], 0, bytes);
     g_dirtyRectMinY = (int16)0xffff;
     g_dirtyRectMaxY = 0;
 }
@@ -875,53 +846,7 @@ int far resetScanlineSpans(void) {
     return 0;
 }
 
-/* Clamp the accumulated spans to the screen before handing them to MGRAPHIC's
- * dirtyRect slot. That slot trusts the buffer and fills (maxX-minX) bytes from
- * each row's start with no bound check; egseg1.asm kept the spans in range via
- * its clip + INT 0 overflow trap. The C port replaces the trap with explicit
- * guards (see rasterizeEdgeSpan's Y guard and decodeRleEdgeRow's stack guards),
- * but an edge that arrives with an out-of-range X — e.g. a model vertex the
- * still-incomplete flight projection failed to clip — would otherwise store a
- * huge maxX and make the fill run clear across the framebuffer (the whole-screen
- * diagonal-stripe corruption + occasional hang). Clamp X to [0, g_clipMaxX] so a
- * bad coordinate can never overflow the page; untouched rows (minX still 0xFFFF)
- * are left for the slot to skip. */
-static void clampSpansForFill(void) {
-    int i;
-    int yMin = g_dirtyRectMinY;
-    int yMax = g_dirtyRectMaxY;
-    if (yMin < 0) return;
-    /* Clamp the dirty Y range to the viewport bottom. rasterizeEdgeSpan only
-     * guards row against the 220-entry buffer size, but spans are viewport-
-     * relative and positioned by blitOffset, so a row past g_clipMaxY lands
-     * physically below the 3D view — in the static cockpit dashboard, which is
-     * never redrawn, so any model edge with a garbage Y (from the incomplete
-     * flight projection) permanently smears model spans across the dashboard
-     * (the "data band" corruption). egseg1's clip kept rows <= clipMaxY; do the
-     * same here. clampScanlineSpan already clamps its boundary fills to it. */
-    if (yMin > g_clipMaxY) yMin = g_clipMaxY;
-    if (yMax > g_clipMaxY) yMax = g_clipMaxY;
-    g_dirtyRectMinY = yMin;
-    g_dirtyRectMaxY = yMax;
-    for (i = yMin; i <= yMax; i++) {
-        int16 mn = g_spanBuf.minX[i];
-        int16 mx = g_spanBuf.maxX[i];
-        if ((uint16)mn == 0xffff) continue; /* row never touched */
-        if (mn < 0)
-            mn = 0;
-        else if (mn > g_clipMaxX)
-            mn = g_clipMaxX;
-        if (mx < 0)
-            mx = 0;
-        else if (mx > g_clipMaxX)
-            mx = g_clipMaxX;
-        g_spanBuf.minX[i] = mn;
-        g_spanBuf.maxX[i] = mx;
-    }
-}
-
 int far flushSpanDirtyRect(void) {
-    clampSpansForFill();
     gfx_dirtyRect(g_spanBuf.minX,
                   g_dirtyRectMinY, g_dirtyRectMaxY);
     return 0;
@@ -958,89 +883,76 @@ static void clampScanlineSpan(int x, int yA, int yB) {
 /* seg001 0x1F34 — rasterizeEdgeSpan: walk the edge (g_lineX1,Y1)-(X2,Y2),    */
 /* updating per-scanline min/max span extents (Bresenham, 16-bit only).      */
 static void rasterizeEdgeSpan(void) {
-    int dxv, dyv, bp;
-    int16 *minB = g_spanBuf.minX;
-    int16 *maxB = g_spanBuf.maxX;
-    /* The original relied on clipped coords (and an INT 0 trap) keeping the
-     * scanline index in range. In the unvalidated flight path an edge can still
-     * arrive with Y outside the viewport; the row walk stays within
-     * [min(y1,y2),max(y1,y2)], so writing minB[row]/maxB[row] then runs off the
-     * span buffer and corrupts the data segment. Per the plan's "explicit C
-     * guards instead of the INT 0 trap", skip any edge whose endpoints fall
-     * outside the buffer extent. */
-    if ((unsigned)g_lineY1 >= (sizeof(g_spanBuf.minX) / sizeof(g_spanBuf.minX[0])) ||
-        (unsigned)g_lineY2 >= (sizeof(g_spanBuf.minX) / sizeof(g_spanBuf.minX[0]))) return;
-    if (g_lineX2 < g_lineX1) {
-        int t = g_lineX1;
-        g_lineX1 = g_lineX2;
-        g_lineX2 = t;
-        t = g_lineY1;
-        g_lineY1 = g_lineY2;
-        g_lineY2 = t;
+    enum { ROWS = sizeof(g_spanBuf.minX) / sizeof(g_spanBuf.minX[0]) };
+    int x1 = g_lineX1, y1 = g_lineY1, x2 = g_lineX2, y2 = g_lineY2;
+    int deltaX, deltaY, error, count, step = 1;
+    int top, bottom;
+    unsigned x;
+    uint16 *minX, *maxX;
+
+    /* An edge outside the buffer can't be walked; the original relied on
+     * clipping and its divide-overflow trap to never get here with one. */
+    if ((unsigned)y1 >= ROWS || (unsigned)y2 >= ROWS) return;
+
+    if (x2 < x1) {
+        int t = x1;
+        x1 = x2;
+        x2 = t;
+        t = y1;
+        y1 = y2;
+        y2 = t;
     }
-    dxv = g_lineX2 - g_lineX1;
-    g_rasterDeltaX = dxv;
-    {
-        int mx = g_lineY2; /* DX = max(y1,y2) after the swap below */
-        int mn = g_lineY1; /* CX = min(y1,y2) */
-        int dy = mx - mn;
-        bp = 2;
-        if (dy < 0) {
-            int t = mn;
-            mn = mx;
-            mx = t;
-            bp = -2;
-            dy = -dy;
-        }
-        g_rasterDeltaY = dy;
-        dyv = dy;
-        if (mx > g_dirtyRectMaxY) g_dirtyRectMaxY = mx;
-        if ((uint16)mn < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = mn;
+    deltaX = x2 - x1;
+    deltaY = y2 - y1;
+    top = y1;
+    bottom = y2;
+    if (deltaY < 0) {
+        deltaY = -deltaY;
+        step = -1;
+        top = y2;
+        bottom = y1;
     }
-    {
-        int row = g_lineY1;  /* DI = y1*2 in the asm; here row index */
-        int rstep = bp >> 1; /* +1 / -1 row */
-        int ax = g_lineX1;
-        /* A horizontal edge touches one row, so its endpoints already give us
-         * the full span. There is no need to visit every point between them. */
-        if (dyv == 0) {
-            if ((uint16)g_lineX1 < (uint16)minB[row]) minB[row] = g_lineX1;
-            if ((uint16)g_lineX2 > (uint16)maxB[row]) maxB[row] = g_lineX2;
-            return;
-        }
-        if (dyv < dxv) {
-            /* shallow (dx > |dy|): step X each iteration, step row on carry */
-            int cx = dxv, bx = -((dxv + 1) >> 1), si = dyv;
-            goto sh_min;
-        sh_advance: /* loc_1FB0 */
-            if ((uint16)ax > (uint16)maxB[row]) maxB[row] = ax;
-            ax++;
-            bx -= dxv;
-            row += rstep;
-        sh_min: /* loc_1FBF */
-            if ((uint16)ax < (uint16)minB[row]) minB[row] = ax;
-        sh_cx: /* loc_1FC9 */
-            if (--cx < 0) {
-                if ((uint16)ax > (uint16)maxB[row]) maxB[row] = ax;
-                return;
+    if (bottom > g_dirtyRectMaxY) g_dirtyRectMaxY = bottom;
+    if ((uint16)top < (uint16)g_dirtyRectMinY) g_dirtyRectMinY = top;
+
+    minX = (uint16 *)g_spanBuf.minX + y1;
+    maxX = (uint16 *)g_spanBuf.maxX + y1;
+    x = (uint16)x1;
+    if (deltaY == 0) {
+        if (x < *minX) *minX = (uint16)x;
+        x = (uint16)x2;
+        if (x > *maxX) *maxX = (uint16)x;
+    } else if (deltaY < deltaX) {
+        /* shallow: only the first and last x of each row matter */
+        error = -((deltaX + 1) >> 1);
+        if (x < *minX) *minX = (uint16)x;
+        for (count = deltaX; count > 0; count--) {
+            error += deltaY;
+            if (error >= 0) {
+                if (x > *maxX) *maxX = (uint16)x;
+                error -= deltaX;
+                minX += step;
+                maxX += step;
+                x++;
+                if (x < *minX) *minX = (uint16)x;
+            } else {
+                x++;
             }
-            bx += si;
-            if (bx >= 0) goto sh_advance;
-            ax++;
-            goto sh_cx;
-        } else {
-            /* steep (|dy| >= dx): step row each iteration, step X on carry */
-            int cx = dyv, bx = -((dyv + 1) >> 1), si = dxv;
-        st_loop: /* loc_1FF8 */
-            if ((uint16)ax < (uint16)minB[row]) minB[row] = ax;
-            if ((uint16)ax > (uint16)maxB[row]) maxB[row] = ax;
-            if (--cx < 0) return;
-            row += rstep;
-            bx += si;
-            if (bx < 0) goto st_loop;
-            bx -= dyv;
-            ax++;
-            goto st_loop;
+        }
+        if (x > *maxX) *maxX = (uint16)x;
+    } else {
+        /* steep: one x per row */
+        error = -((deltaY + 1) >> 1);
+        for (count = deltaY; count >= 0; count--) {
+            if (x < *minX) *minX = (uint16)x;
+            if (x > *maxX) *maxX = (uint16)x;
+            minX += step;
+            maxX += step;
+            error += deltaX;
+            if (error >= 0) {
+                error -= deltaY;
+                x++;
+            }
         }
     }
 }
@@ -1261,7 +1173,6 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
             clipLineSegment(&g_clipVtx);
             drawPrimitiveEdges(&g_clipVtx);
         }
-        clampSpansForFill();
         gfx_dirtyRect(g_spanBuf.minX,
                       g_dirtyRectMinY, g_dirtyRectMaxY);
         *pp = p;
@@ -1448,151 +1359,110 @@ static void boundaryColumnFill(int x, int yA, int yB) {
         clampScanlineSpan(g_clipMaxX, yA, yB);
 }
 
-/* truncating signed (a*b)/d; udiv32by16 saturates to +-0x7f00 on overflow or  */
-/* d==0, matching egseg1's INT 0 divide-overflow stub (clipRasterDivOverflowStub). */
-static int clipMulDiv(int a, int b, int d) {
-    return (int)sdiv32by16(imul16(a, b), d);
+/* a * b / d, rounded as the original does: up from a remainder of half the    */
+/* divisor (rounded down), or for a negative divisor from just over half. 0x7f00 */
+/* on overflow or d == 0, matching clipRasterDivOverflowStub.                    */
+static int mulDivRound(int a, int b, int d) {
+    int32 product = (int32)imul16(a, b);
+    int neg = (product < 0) != (d < 0);
+    uint32 num = product < 0 ? 0u - (uint32)product : (uint32)product;
+    uint32 div = d < 0 ? 0u - (uint32)d : (uint32)d;
+    uint32 q = 0x7f00, rem = 0;
+    if (div != 0 && num / div <= 0x7fff) {
+        q = num / div;
+        rem = num - q * div;
+    }
+    if (d < 0 ? rem > (div + 1) >> 1 : rem >= div >> 1) q++;
+    return neg ? -(int)q : (int)q;
 }
 
-int far clipAndRasterizeEdge(void) {
-    int cx = g_lineX1, dx = g_lineY1; /* CX/DX = the anchor (kept) endpoint */
-    int si = g_lineX2, di = g_lineY2; /* SI/DI = the endpoint being clipped */
-    int flags = crOutcode(cx, dx);    /* g_rasterClipFlags: anchor outcode  */
-    int al = crOutcode(si, di);       /* AL: outcode of the clipped endpoint */
-    int bp, divX, divY, bx, ax;
-    long dXl, dYl;
+/* Clip (g_lineX1,g_lineY1)-(g_lineX2,g_lineY2) to the clip rect. With fillSides */
+/* set the parts beyond the left and right sides go into the spans of that      */
+/* side, so that a polygon still closes. Returns 0 if nothing is left to draw.   */
+static int clipToWindow(int fillSides) {
+    int keepX = g_lineX1, keepY = g_lineY1; /* the end that is not being clipped */
+    int cutX = g_lineX2, cutY = g_lineY2;
+    int keepOut = crOutcode(keepX, keepY);
+    int cutOut = crOutcode(cutX, cutY);
+    int deltaX, deltaY;
 
-    if (al == 0) {        /* P2 inside */
-        if (flags == 0) { /* both inside: rasterize straight     */
-            rasterizeEdgeSpan();
-            return 0;
-        }
-        /* P2 inside, P1 outside -> swap so the outside point is (si,di)         */
-        {
-            int t;
-            t = si;
-            si = cx;
-            cx = t;
-            t = di;
-            di = dx;
-            dx = t;
-        }
-        {
-            int t = flags;
-            flags = al;
-            al = t;
-        } /* al = oc1, flags = 0          */
-        g_lineX1 = cx;
-        g_lineY1 = dx;
+    if (cutOut == 0) {
+        if (keepOut == 0) return 1;
+        cutX = keepX;
+        cutY = keepY;
+        cutOut = keepOut;
+        g_lineX1 = keepX = g_lineX2;
+        g_lineY1 = keepY = g_lineY2;
+        keepOut = 0;
     }
-    bp = dx;                            /* BP = anchor y                       */
-    if (flags & al) {                   /* both endpoints share a region side  */
-        if ((flags & al) & 6) return 0; /* same top/bottom -> reject, no fill   */
-        boundaryColumnFill(cx, di, bp); /* same left/right -> fill that column  */
+    if (keepOut & cutOut) {
+        if (fillSides && !(keepOut & cutOut & 6)) boundaryColumnFill(keepX, cutY, keepY);
         return 0;
     }
 
-    /* divisors. MSC `int` is 16-bit; sphere-ring coords overflow a 16-bit       */
-    /* subtract, so replicate egseg1's JO paths: halve both deltas (preserving   */
-    /* the divY/divX ratio the clip math needs) until each fits in int16.        */
-    dXl = (long)si - cx;
-    dYl = (long)di - bp;
-    while (dXl > 0x7fffL || dXl < -0x8000L || dYl > 0x7fffL || dYl < -0x8000L) {
-        dXl >>= 1;
-        dYl >>= 1;
+    /* the divide takes 16-bit deltas: halve both when one doesn't fit */
+    deltaX = cutX - keepX;
+    deltaY = cutY - keepY;
+    if (deltaX != (int16)deltaX || deltaY != (int16)deltaY) {
+        deltaX >>= 1;
+        deltaY >>= 1;
     }
-    divX = (int)dXl;
-    divY = (int)dYl;
 
-    for (;;) {        /* loc_20F9: clip one endpoint per pass */
-        if (al & 9) { /* off left/right: clip to a vertical   */
-            bx = (si < 0) ? 0 : g_clipMaxX;
-            ax = bp + clipMulDiv(bx - cx, divY, divX);    /* y at boundary x      */
-            if (ax >= 0 && ax <= g_clipMaxY) goto accept; /* in range: take it    */
+    for (;;) {
+        int x = 0, y = 0, swap;
+        int side = cutOut & 9;
+        if (side) { /* where the line crosses the left or right side */
+            x = cutX < 0 ? 0 : g_clipMaxX;
+            y = keepY + mulDivRound(x - keepX, deltaY, deltaX);
         }
-        /* loc_2139: clip to the top/bottom horizontal instead                   */
-        bx = (di > g_clipMaxY) ? g_clipMaxY : 0;
-        ax = cx + clipMulDiv(bx - bp, divX, divY); /* x at boundary y      */
-        {
-            int t = ax;
-            ax = bx;
-            bx = t;
-        } /* ax=boundaryY, bx=x   */
-        if (bx < 0 || bx > g_clipMaxX) { /* still off a vertical side: sliver     */
-            boundaryColumnFill(bx, di, bp);
-            return 0;
+        if (!side || y < 0 || y > g_clipMaxY) {
+            /* beyond the corner: where it crosses the top or bottom */
+            y = (y >= 0 && cutY > g_clipMaxY) ? g_clipMaxY : 0;
+            x = keepX + mulDivRound(y - keepY, deltaX, deltaY);
+            if (x < 0 || x > g_clipMaxX) {
+                if (fillSides) boundaryColumnFill(x, cutY, keepY);
+                return 0;
+            }
         }
-    accept:                            /* loc_2176: store the clipped endpoint */
-        clampScanlineSpan(bx, ax, di); /* fill its boundary column overhang    */
-        if (flags == 0) {              /* the other endpoint is inside: done   */
-            g_lineX2 = bx;
-            g_lineY2 = ax;
-            rasterizeEdgeSpan();
-            return 0;
+        if (fillSides) clampScanlineSpan(x, y, cutY);
+
+        if (keepOut == 0) {
+            g_lineX2 = x;
+            g_lineY2 = y;
+            return 1;
         }
-        /* loc_21AF: keep this clipped point as P1, clip the other endpoint next  */
-        g_lineX1 = bx;
-        g_lineY1 = ax;
-        {
-            int t;
-            t = si;
-            si = cx;
-            cx = t;
-            t = di;
-            di = bp;
-            bp = t;
-        }
-        al = flags;
-        flags = 0;
+        /* now the other end */
+        g_lineX1 = x;
+        g_lineY1 = y;
+        swap = keepX;
+        keepX = cutX;
+        cutX = swap;
+        swap = keepY;
+        keepY = cutY;
+        cutY = swap;
+        cutOut = keepOut;
+        keepOut = 0;
     }
 }
 
+int far clipAndRasterizeEdge(void) {
+    if (clipToWindow(1)) rasterizeEdgeSpan();
+    return 0;
+}
+
+int far clipLineToWindow(void) { return clipToWindow(0); }
+
 /* ===================================================================== */
 /* seg001 0x1CB6 — clip the global segment (g_lineX1,g_lineY1)-(g_lineX2,   */
-/* g_lineY2) to [0,g_clipMaxX]x[0,g_clipMaxY] (Cohen-Sutherland), write the */
+/* g_lineY2) to [0,g_clipMaxX]x[0,g_clipMaxY], write the                    */
 /* clipped endpoints back to the globals, and draw the visible part via     */
 /* gfx_drawLine. Returns 1 when the segment is fully outside (the ASM's CF   */
 /* set), 0 when it was drawn. The egseg1 horizon path needs both the clipped */
 /* coords (left in the globals) and the inside/outside result.             */
 /* ===================================================================== */
 static int clipHorizonLineDraw(void) {
-    int x1 = g_lineX1, y1 = g_lineY1, x2 = g_lineX2, y2 = g_lineY2;
-    int oc1 = crOutcode(x1, y1);
-    int oc2 = crOutcode(x2, y2);
-    int guard = 0;
-    while (oc1 | oc2) {
-        int oc, nx, ny;
-        if (oc1 & oc2) return 1; /* trivially outside */
-        if (++guard > 8) return 1;
-        oc = oc1 ? oc1 : oc2;
-        if (oc & 8) { /* left */
-            ny = y1 + (int)sdiv32by16(imul16(y2 - y1, 0 - x1), x2 - x1);
-            nx = 0;
-        } else if (oc & 1) { /* right */
-            ny = y1 + (int)sdiv32by16(imul16(y2 - y1, g_clipMaxX - x1), x2 - x1);
-            nx = g_clipMaxX;
-        } else if (oc & 4) { /* top */
-            nx = x1 + (int)sdiv32by16(imul16(x2 - x1, 0 - y1), y2 - y1);
-            ny = 0;
-        } else { /* bottom */
-            nx = x1 + (int)sdiv32by16(imul16(x2 - x1, g_clipMaxY - y1), y2 - y1);
-            ny = g_clipMaxY;
-        }
-        if (oc == oc1) {
-            x1 = nx;
-            y1 = ny;
-            oc1 = crOutcode(x1, y1);
-        } else {
-            x2 = nx;
-            y2 = ny;
-            oc2 = crOutcode(x2, y2);
-        }
-    }
-    g_lineX1 = x1;
-    g_lineY1 = y1;
-    g_lineX2 = x2;
-    g_lineY2 = y2;
-    gfx_drawLine((uint16)x1, (uint16)y1, (uint16)x2, (uint16)y2);
+    if (!clipToWindow(0)) return 1;
+    gfx_drawLine((uint16)g_lineX1, (uint16)g_lineY1, (uint16)g_lineX2, (uint16)g_lineY2);
     return 0;
 }
 
@@ -1699,7 +1569,6 @@ static void renderHorizonSky(void) {
                 if (sy == far_) sx = g_horizonEdgeX;
                 clampScanlineSpan(sx, sy, near_);
             }
-            clampSpansForFill();
             gfx_dirtyRect(g_spanBuf.minX, g_dirtyRectMinY, g_dirtyRectMaxY);
             if (g_detailLevel == DETAIL_HIGH) break;
             g_horizonSideFlag ^= -1;
@@ -1717,7 +1586,6 @@ static void renderHorizonSky(void) {
         if (doFill) {
             clampScanlineSpan(0, 0, g_clipMaxY);
             clampScanlineSpan(g_clipMaxX, 0, g_clipMaxY);
-            clampSpansForFill();
             gfx_dirtyRect(g_spanBuf.minX, g_dirtyRectMinY, g_dirtyRectMaxY);
         }
     }
@@ -1770,7 +1638,6 @@ int far drawPolygonOutline(int fillColor, int pointCount, int *points, int edgeC
     g_lineX2 = firstX;
     g_lineY2 = firstY;
     clipAndRasterizeEdge();
-    clampSpansForFill();
     gfx_dirtyRect(g_spanBuf.minX,
                   g_dirtyRectMinY, g_dirtyRectMaxY);
     gfx_nop22();
@@ -1789,9 +1656,6 @@ int far drawPolygonOutline(int fillColor, int pointCount, int *points, int edgeC
 /* its orientation matrix, rotates+culls its faces (rotatePoint3d), projects */
 /* its vertices (transformVertexList -> projectVertexToScreen) and emits its */
 /* display list (projectModelEdges + renderPrimitiveList, both above).      */
-/*                                                                          */
-/* All 32-bit fixed-point math uses imul16/lshr_s and HI16/LOCARRY rather    */
-/* than the `long` runtime helpers, since this TU is a far code segment.     */
 /* ====================================================================== */
 
 /* Combined-matrix scratch matrices (word_34288 object orientation, word_3429A
@@ -1917,56 +1781,48 @@ static int transformAndCullObject(int relY, int relZ, int relX) {
     int16 *m = g_viewRotMatrix;
     long camX, camY;
     int rm = g_objRenderMode;
-    int diHi, cl, absYHi, sx, si, ax, bx;
-
-    g_camBaseX = (imul16(m[6], relY) + imul16(m[3], relZ) + imul16(m[0], relX)) << 1;
-    camX = (imul16(m[7], relY) + imul16(m[4], relZ) + imul16(m[1], relX)) << 1;
-    camY = (imul16(m[8], relY) + imul16(m[5], relZ) + imul16(m[2], relX)) << 1;
+    int depth, absDepth, side, limit, distance;
+    int shift = g_halfScaleRender ^ 1;
     /* Sub-unit viewer fraction (setViewPositionFrac, Q8): the int16 rel inputs
      * quantize the viewer to whole units, but the camera-space origin is 32-bit
      * Q16, so rotate the fraction and fold it in here. true rel = rel - frac/256,
      * and each unit of rel contributes imul16(m,rel)<<1, hence >>7. */
-    if (g_viewPosFracX | g_viewPosFracY | g_viewPosFracZ) {
-        int fy = g_viewPosFracY, fz = g_viewPosFracZ, fx = g_viewPosFracX;
-        g_camBaseX -= (imul16(m[6], fy) + imul16(m[3], fz) + imul16(m[0], fx)) >> 7;
-        camX -= (imul16(m[7], fy) + imul16(m[4], fz) + imul16(m[1], fx)) >> 7;
-        camY -= (imul16(m[8], fy) + imul16(m[5], fz) + imul16(m[2], fx)) >> 7;
-    }
+    int fx = g_viewPosFracX, fy = g_viewPosFracY, fz = g_viewPosFracZ;
+    int hasFrac = fx | fy | fz;
+
+    /* Most objects are behind the viewer or too far away: test that first. */
+    camY = (imul16(m[8], relY) + imul16(m[5], relZ) + imul16(m[2], relX)) << 1;
+    if (hasFrac) camY -= (imul16(m[8], fy) + imul16(m[5], fz) + imul16(m[2], fx)) >> 7;
+    depth = HI16(camY);
+    if (depth > COLW(0x20) || depth < COLW(0x30 + rm * 2)) return 1;
+    absDepth = depth < 0 ? -depth : depth;
+
+    g_camBaseX = (imul16(m[6], relY) + imul16(m[3], relZ) + imul16(m[0], relX)) << 1;
+    if (hasFrac) g_camBaseX -= (imul16(m[6], fy) + imul16(m[3], fz) + imul16(m[0], fx)) >> 7;
+    limit = (int16)(absDepth + g_overlayCenterX[rm]) >> shift;
+    limit += limit >> 2;
+    side = HI16(g_camBaseX);
+    if (side < 0) side = -side;
+    /* The widescreen widening applies to the visibility limits only, not to the
+     * distance estimate. */
+    if (side > (int)((long)limit * g_cullWidenNumX / g_cullWidenDenX)) return 1;
+    distance = side;
+
+    camX = (imul16(m[7], relY) + imul16(m[4], relZ) + imul16(m[1], relX)) << 1;
+    if (hasFrac) camX -= (imul16(m[7], fy) + imul16(m[4], fz) + imul16(m[1], fx)) >> 7;
+    limit = (int16)(absDepth + g_overlayCenterY[rm]) >> shift;
+    if (g_hudVisible) limit = ((limit >> 3) + limit) >> 1;
+    side = HI16(camX);
+    if (side < 0) side = -side;
+    if (side > (int)((long)limit * g_cullWidenNumY / g_cullWidenDenY)) return 1;
+    distance += side;
+
     g_camTransXLo = (int16)camX;
     g_camTransXHi = HI16(camX);
     g_camTransYLo = (int16)camY;
     g_camTransYHi = HI16(camY);
-
-    diHi = HI16(camY);
-    if (diHi > COLW(0x20)) return 1;
-    if (diHi < COLW(0x30 + rm * 2)) return 1;
-    cl = g_halfScaleRender ^ 1;
-    absYHi = (diHi < 0) ? -diHi : diHi;
-    sx = absYHi + g_overlayCenterX[rm];
-    sx = (int)((int16)sx >> cl);
-    si = (sx >> 2) + sx;
-    {
-        int bxhi = HI16(g_camBaseX);
-        int absbx = (bxhi < 0) ? -bxhi : bxhi;
-        /* Widen only the visibility threshold (the running si keeps the true
-         * absbx for the distance estimate below, exactly as the original). */
-        if (absbx > (int)((long)si * g_cullWidenNumX / g_cullWidenDenX)) return 1;
-        si = absbx;
-    }
-    ax = absYHi + g_overlayCenterY[rm];
-    ax = (int)((int16)ax >> cl);
-    bx = ax;
-    if (g_hudVisible) bx = (((ax >> 3) + ax) >> 1);
-    {
-        int absXHi = (g_camTransXHi < 0) ? -g_camTransXHi : g_camTransXHi;
-        if (absXHi > (int)((long)bx * g_cullWidenNumY / g_cullWidenDenY)) return 1;
-        si += absXHi;
-    }
-    si >>= 2;
-    si += absYHi;
-    g_objDistance = si;
-    if (si > COLW(0x20)) return 1;
-    return 0;
+    g_objDistance = (distance >> 2) + absDepth;
+    return g_objDistance > COLW(0x20);
 }
 
 /* seg001 0x0CB4 — rotatePoint3d: compute the object facing direction (g_objDir*)
