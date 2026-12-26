@@ -127,8 +127,8 @@ static bool fileCrc32(const string &path, Uint32 *crc) {
     return true;
 }
 
-/* The checksums identify the expected v451.03 files; they only need to tell
- * versions apart, not resist tampering. */
+/* Every asset must be present and readable. The checksums identify the v451.03
+ * files; other contents are allowed, but logged. */
 bool verifyGameAssets() {
     struct Asset {
         Uint32 crc;
@@ -205,14 +205,15 @@ bool verifyGameAssets() {
                 msg.c_str(), NULL);
             return false;
         }
-        if (!fileCrc32(pathStr, &crc) || crc != a.crc) {
-            char expected[9];
-            SDL_snprintf(expected, sizeof expected, "%08x", (unsigned)a.crc);
-            const string msg = "Checksum mismatch for asset file " + pathStr
-                + ": expected CRC-32 " + expected;
+        if (!fileCrc32(pathStr, &crc)) {
+            const string msg = "Could not read asset file " + pathStr;
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Initialization failed",
                 msg.c_str(), NULL);
             return false;
+        }
+        if (crc != a.crc) {
+            LogWarn(("Asset file %s differs from v451.03: CRC-32 is %08x, expected %08x",
+                     pathStr.c_str(), (unsigned)crc, (unsigned)a.crc));
         }
     }
     return true;

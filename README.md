@@ -170,7 +170,7 @@ With this, I run e.g. `cmake --preset windows-clang` followed by `cmake --build 
 
 ## Running
 
-After building, either drop the resulting binary into a directory with the game assets, use the `--game` command line option or the `F15SE2_DIR` environmental variable to set the assets' location. The game checks MD5 checksums on all asset files to make sure they are not corrupted, and will not start unless all files from the original game match up.
+After building, either drop the resulting binary into a directory with the game assets, use the `--game` command line option or the `F15SE2_DIR` environmental variable to set the assets' location. The game will not start if an asset file is missing. It also checks the CRC-32 checksum of each file and logs a warning for any that differ from the original game, so modified assets can be used. If the game misbehaves, look for these warnings first: the file may be corrupted or from another version.
 
 ## Releases
 
