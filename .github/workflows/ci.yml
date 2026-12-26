@@ -48,6 +48,7 @@ jobs:
         run: |
           ln -s /opt/f15se2/dos
           ln -s /opt/f15se2/bin
+          command -v python3 || (apt-get update && apt-get install -y python3)
 
       - name: Build UASM
         run: cd UASM && make -j$(nproc)
@@ -68,12 +69,13 @@ jobs:
         run: make verify-end
 
       - name: Check for wrong variables
-        run: |
-          command -v python3 || (apt-get update && apt-get install -y python3)
-          make verify-strict
+        run: make verify-strict
 
       - name: Check how close the rebuild is to byte-identical
         run: make verify-exact
+
+      - name: Check the MD5 sums
+        run: make verify-md5
 
   build-64bit:
     runs-on: ubuntu-latest

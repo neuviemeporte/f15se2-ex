@@ -1,5 +1,5 @@
 /* Mission generation */
-// offsets based on F-15 SE2 v451.03 start.exe (unpacked) MD5: cf6e997ed4582cf82db6ec37d2b1a6fd
+// offsets based on F-15 SE2 v451.03 start.exe (unpacked) MD5: 4dbb0b34cb26b030a7f62fd5067603e1
 #include "struct.h"
 #include "stcode.h"
 #include "stdata.h"

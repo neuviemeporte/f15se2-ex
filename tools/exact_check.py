@@ -17,9 +17,9 @@ strict_check.py checks that the addresses belong to the right variables.
 Also shows how many routines are at their original address and compares the
 load image, the relocations, the data segment and the header. Exits with 1 if
 more than --max-different routines are different or missing, or with
---identical if anything but the header's checksum and the place and order of the
-relocation table differs. Those three come from the program that unpacked the
-originals.
+--identical if any byte of the files differs. If the original was not unpacked
+with unlzexe.py, the header's checksum and the place and order of the relocation
+table may differ, because those three come from the program that unpacked it.
 """
 import argparse
 import collections
@@ -32,6 +32,7 @@ from strict_check import JUMP_TABLE, LOWEST_ADDRESS, ROOT, Exe, plain
 HEADER = ['bytes in last page', 'pages', 'relocations', 'header paragraphs', 'minimum memory',
           'maximum memory', 'ss', 'sp', 'checksum', 'ip', 'cs', 'relocation table']
 FROM_UNPACKER = 'checksum', 'relocation table'
+LINKER_RELOCATION_TABLE = 0x1e
 KINDS = 'identical', 'addresses', 'different', 'missing'
 
 # The 3D assembly uses bp as an index too. No argument is this far from bp.
@@ -45,6 +46,7 @@ class Program(Exe):
         super().__init__(path)
         with open(path, 'rb') as f:
             data = f.read()
+        self.data = data
         self.header = struct.unpack_from('<12H', data, 2)
         count, table = self.header[2], self.header[11]
         self.relocations = {seg * 16 + off for off, seg in struct.iter_unpack('<HH', data[table:table + count * 4])}
@@ -164,7 +166,7 @@ def main():
     parser.add_argument('exe', choices=['start', 'egame', 'end'])
     parser.add_argument('-v', '--verbose', action='store_true', help='list every routine and the header')
     parser.add_argument('--max-different', type=int, metavar='N', help='how many routines may be different or missing')
-    parser.add_argument('--identical', action='store_true', help='fail if the image, relocations or header differ')
+    parser.add_argument('--identical', action='store_true', help='fail if the files differ')
     args = parser.parse_args()
 
     ref, tgt = Program(f'{ROOT}/bin/{args.exe}.exe'), Program(f'{ROOT}/build/{args.exe}.exe')
@@ -186,16 +188,22 @@ def main():
     show_bytes('data segment', ref.image[ref_data:], tgt.image[tgt_data:])
     print(f'  relocations: {len(ref.relocations)}, {len(tgt.relocations)} in the rebuild, '
           f'{len(ref.relocations & tgt.relocations)} equal')
+    original_header = ref.header[HEADER.index('relocation table')] == LINKER_RELOCATION_TABLE
+    if original_header:
+        same_file = show_bytes('whole file', ref.data, tgt.data)
+    else:
+        same_file = True
+        print('  whole file: not compared, the original was not unpacked with tools/unlzexe.py')
 
     wrong = sum(r.kind in ('different', 'missing') for r in results)
     if args.max_different is not None and wrong > args.max_different:
         print(f'expected at most {args.max_different} routines that are different or missing, found {wrong}')
         return 1
     if args.identical:
-        fields = [title for title, r, t in zip(HEADER, ref.header, tgt.header) if r != t and title not in FROM_UNPACKER]
+        fields = [title for title, r, t in zip(HEADER, ref.header, tgt.header) if r != t and (original_header or title not in FROM_UNPACKER)]
         for title in fields:
             print(f'header differs in {title}')
-        if not same_image or ref.relocations != tgt.relocations or fields:
+        if not same_file or not same_image or ref.relocations != tgt.relocations or fields:
             print('expected an identical executable')
             return 1
     return 0

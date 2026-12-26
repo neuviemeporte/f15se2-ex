@@ -48,7 +48,7 @@ HDRS := $(addprefix $(SRCDIR)/,$(HDRFILES))
 asmobj = $(addprefix $(1)/,$(2:.asm=.obj))
 cobj = $(addprefix $(1)/,$(2:.c=.obj))
 
-.PHONY: f15-se2 clean f15-se2-test verify verify-start verify-egame verify-end verify-strict verify-exact verify-exact-start verify-exact-egame verify-exact-end test start-gen-asm start hello debug debug-start debug-end debug-egame tools noasm noasm-f15 noasm-start noasm-egame noasm-end release
+.PHONY: f15-se2 clean f15-se2-test verify verify-start verify-egame verify-end verify-strict verify-exact verify-exact-start verify-exact-egame verify-exact-end verify-md5 test start-gen-asm start hello debug debug-start debug-end debug-egame tools noasm noasm-f15 noasm-start noasm-egame noasm-end release
 all: f15-se2
 
 #
@@ -510,27 +510,28 @@ $(DEBUGDIR)/%.obj: $(SRCDIR)/shared/%.asm | $(DEBUGDIR) $(ASM)
 	$(ASM) $(ASMFLAGS) -Fo$@ $<
 #	@$(DOSBUILD) as $(ASM_TOOLCHAIN) -i $< -o $@ -f "$(ASFLAGS)"
 
-verify: verify-start verify-egame verify-end verify-strict verify-exact
+verify: verify-start verify-egame verify-end verify-strict verify-exact verify-md5
 verify-debug: VERIFY_FLAGS += --debug
 verify-debug: verify-start
 
-$(START_VRF_REF):
-	@echo "---> Place start.exe (unpacked with tools/unp) with md5sum cf6e997ed4582cf82db6ec37d2b1a6fd into bin/"
-	@exit 1
+# The originals are unpacked from bin/*_packed.exe. Without those, files that were
+# unpacked with something else will do, but then the whole header can't be compared.
+UNLZEXE := $(TOOLDIR)/unlzexe.py
+define unpack_rule
+$(1): $(if $(wildcard $(1:.exe=_packed.exe)),$(1:.exe=_packed.exe) $(UNLZEXE))
+	@if [ ! -f $(1:.exe=_packed.exe) ]; then \
+	    echo "---> Place the original $(notdir $(1)) into bin/ as $(notdir $(1:.exe=_packed.exe)), see README.md"; \
+	    exit 1; \
+	fi
+	$(UNLZEXE) $(1:.exe=_packed.exe) $$@
+endef
+$(foreach ref,$(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF),$(eval $(call unpack_rule,$(ref))))
 
 verify-start: $(MZDIFF) $(START_EXE) $(START_VRF_REF)
 	$(MZDIFF) $(START_VRF_REF):$(START_VRF_REFEP) $(START_EXE):$(START_VRF_TGTEP) $(VERIFY_FLAGS) --asm $(V) --map $(START_MAP) --tmap $(START_LINKMAP)
 
-$(EGAME_VRF_REF):
-	@echo "---> Place egame.exe (unpacked with tools/unp) with md5sum ffc191b1caeafc3b6f435795f8ea868e into bin/"
-	@exit 1
-
 verify-egame: $(MZDIFF) $(EGAME_EXE) $(EGAME_VRF_REF)
 	$(MZDIFF) $(EGAME_VRF_REF):$(EGAME_VRF_REFEP) $(EGAME_EXE):$(EGAME_VRF_TGTEP) $(VERIFY_FLAGS) --asm $(V) --map $(EGAME_MAP) --tmap $(EGAME_LINKMAP)
-
-$(END_VRF_REF):
-	@echo "---> Place end.exe (unpacked with tools/unlzexe) with md5sum 3b7aac9c52ca3fedefff3a8db54b5799 into bin/"
-	@exit 1
 
 verify-end: $(MZDIFF) $(END_EXE) $(END_VRF_REF)
 	$(MZDIFF) $(END_VRF_REF):$(END_VRF_REFEP) $(END_EXE):$(END_VRF_TGTEP) $(VERIFY_FLAGS) --asm $(V) --map $(END_MAP) --tmap $(END_LINKMAP)
@@ -551,6 +552,14 @@ verify-exact-egame: $(EGAME_EXE) $(EGAME_VRF_REF)
 	$(TOOLDIR)/exact_check.py egame --identical
 verify-exact-end: $(END_EXE) $(END_VRF_REF)
 	$(TOOLDIR)/exact_check.py end --identical
+
+# The final word: the rebuild is the original, as unpacked by tools/unlzexe.py.
+# This doesn't need the originals. The other checks tell what is different.
+START_MD5 := 4dbb0b34cb26b030a7f62fd5067603e1
+EGAME_MD5 := a555cda031aeac8eb977df4f1b87c85b
+END_MD5 := d966adcfb79d2bd15ef38bf5ff9ca7ca
+verify-md5: $(START_EXE) $(EGAME_EXE) $(END_EXE)
+	@printf '%s  %s\n' $(START_MD5) $(START_EXE) $(EGAME_MD5) $(EGAME_EXE) $(END_MD5) $(END_EXE) | md5sum -c -
 
 # this does not work yet because the noasm build does not use correct cflags
 verify-noasm: $(MZDIFF) $(START_VRF_REF) $(EGAME_VRF_REF) $(END_VRF_REF) $(START_NOASM) $(EGAME_NOASM) $(END_NOASM)

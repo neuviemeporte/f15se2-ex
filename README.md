@@ -111,10 +111,12 @@ The Makefile contains a target for automatically comparing the reconstruction wi
 
 For reference, I'm using original binaries with the following MD5 sums to compare against:
 
-* `start.exe`: packed: 320bc386921add664e4c18e86c9d6f90, unpacked: cf6e997ed4582cf82db6ec37d2b1a6fd
-* `egame.exe`: packed: 9466f65ef34ede3e3533db42ab5b06dc, unpacked: ffc191b1caeafc3b6f435795f8ea868e
-* `end.exe`: packed: f1401198c3a5b951dad0387ee3f73e7d, unpacked: e87480263bff1555f59709ce8eca2949
+* `start.exe`: packed: 320bc386921add664e4c18e86c9d6f90, unpacked: 4dbb0b34cb26b030a7f62fd5067603e1
+* `egame.exe`: packed: 9466f65ef34ede3e3533db42ab5b06dc, unpacked: a555cda031aeac8eb977df4f1b87c85b
+* `end.exe`: packed: f1401198c3a5b951dad0387ee3f73e7d, unpacked: d966adcfb79d2bd15ef38bf5ff9ca7ca
 
-You will need to put these into the `bin` directory before being able to run the verification.
+You will need to put the packed originals into the `bin` directory as `start_packed.exe`, `egame_packed.exe` and `end_packed.exe` before being able to run the verification. They are then unpacked automatically with `tools/unlzexe.py`, which also restores the header they had before they were packed, so the reconstruction can be compared with the whole file.
 
-Depending on the unpacker used, the unpacked md5s might not match, but it should not matter if the packed original was the right one.
+LZEXE does not keep the order of the relocations, so that order is taken from the reconstruction. Everything else comes from the packed file. Files unpacked with another tool work too, but their md5s will not match and part of the header is then not compared.
+
+The reconstruction has the same md5s as the unpacked originals. `make verify-md5` checks just that, and does not need the originals.
