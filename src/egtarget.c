@@ -634,10 +634,8 @@ void drawHudWorldOverlay(void) {
 
                     compat = missileTargetCompat(missleSpec[missileSpecIndex].weaponIdx, g_groundTargetLock) != 0 ? 4 : 0;
 
-                    // BUGFIX: this compares the sams[] index, and 4 is the SA-10, which the player never carries.
-                    // It should probably be sams[missileSpec].weaponClass != WCLASS_ANTI_RADAR, as the HARM
-                    // only homes in on active targets.
-                    if (compat != 0 && (missileSpec != 4 || g_mapTargets[g_groundTargetLock].active != 0)) {
+                    // The HARM only homes in on active targets.
+                    if (compat != 0 && (sams[missileSpec].weaponClass != WCLASS_ANTI_RADAR || g_mapTargets[g_groundTargetLock].active != 0)) {
                         if (missleSpec[missileSpecIndex].ammo != 0) {
                             setDrawColor(COLOR_WHITE);;
                             if ((rangeApprox(vtxScratch.vproj.x.lo - 160, vtxScratch.vproj.y.lo - 56) < 48 || g_lockToneFlag != 0) &&

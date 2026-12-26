@@ -141,11 +141,9 @@ void keyDispatch(uint16 scanCode) {
         break;
     case SCAN_M:
         missileSpecIndex = 1;
-        // BUGFIX: the type is set before it is checked, so g_lockedTargetKilled is never reset here.
-        // The check should come first, as in SCAN_S and SCAN_G.
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
         if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
             g_lockedTargetKilled = 0;
+        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
         selectMissile();
         break;
     case SCAN_G:
