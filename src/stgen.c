@@ -27,7 +27,7 @@ void positionUnit(int16, int16);
 int16 approxDistance(int16, int16);
 void parseWorld(const char *);
 int16 calcBearing(int16, int16);
-char *formatGridRef(int16, int16, int16);
+char *formatGridRef(int16, int16);
 int16 clampValue(int16, int16, int16);
 
 void missionGenerate() {
@@ -41,7 +41,7 @@ void missionGenerate() {
 }
 
 void runGenerator() {
-    int16 attempt, totalDist, bearing, missionBits, i, waypointIdx, baseBearing, randChoice;
+    int16 attempt, totalDist, bearing, missionBits, waypointIdx, baseBearing, randChoice;
     int16 swapTmp, maxRange, minDist, unitType, randIdx;
     int16 baseDist[4];
     int16 randY, idx, matchCount, slot, retryCount;
@@ -289,7 +289,6 @@ counterMore1k:
             commData->weaponType[2] = missionPickType[missionPick];
         }
     }
-    i = 0;
     for (idx = 0; idx < 3; idx++) {
         commData->weaponCount[idx] = weaponLoadouts[commData->weaponType[idx]].qty;
     }
@@ -421,12 +420,11 @@ int16 calcBearing(int16 dx, int16 dy) {
 }
 
 char *getItemCoordStr(int16 idx) {
-    return formatGridRef(worldObjects[idx].x_coord, worldObjects[idx].y_coord, gameData->theater);
+    return formatGridRef(worldObjects[idx].x_coord, worldObjects[idx].y_coord);
 }
 
-char *formatGridRef(int16 wx, int16 wy, int16 theater) {
+char *formatGridRef(int16 wx, int16 wy) {
     int16 gridOffX, gridOffY;
-    (void)theater;
     switch (gameData->theater) {
     case THEATER_LIBYA:
         mystrcpy(bufCoordStr, "TD00");

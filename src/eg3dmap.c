@@ -48,8 +48,8 @@ struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
     //   n = tile block index (process3dg)    f = entry index within the block
     //   g = shape id/bits
     //   h = objDx     j = objDy          (query point -> candidate object)
-    //   q = distance metric (best-so-far compare)    l = unused frame padding
-    int16 p, q, a, r, b, c, d, e, f, g, h, i, j, k, l, n, o;
+    //   q = distance metric (best-so-far compare)
+    int16 p, q, a, r, b, c, d, e, f, g, h, i, j, k, n, o;
     int32 m; /* the "int-aliased-as-long" scratch: must hold the full 20-bit fine coord */
 
     nearestTile.dist = 0x7fff;
@@ -194,7 +194,6 @@ void drawNearestTileObject(uint32 coord1, uint32 coord2, uint32 coord3) {
 
 // ==== seg000:0x345e ====
 void renderMapTerrain(const int16 *transform, int16 mapX, int16 mapY, int16 zoomShift) {
-    int16 tmp0, tmp1;
     g_objShade = 0;
     setup3DTransform(transform, 0, 0, 0, 0, 0, 0, 0);
     /* clip-left / clip-top are 16-bit descriptor words (see setupViewport). */

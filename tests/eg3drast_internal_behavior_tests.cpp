@@ -472,7 +472,7 @@ int main() {
 
     resetRasterState();
     resetDrawStubs();
-    require(drawPolygonOutline(0, 4, polygonPoints, kPolygonEdgeColor) == 0 &&
+    require(drawPolygonOutline(4, polygonPoints, kPolygonEdgeColor) == 0 &&
                 g_gfxSetColorCalls == 1 &&
                 g_lastGfxColor == kPolygonEdgeColor &&
                 g_gfxDirtyRectCalls == 1 &&

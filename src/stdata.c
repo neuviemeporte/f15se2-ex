@@ -15,17 +15,6 @@ extern const char emptyHistDesc1 = 0;
 extern const char emptyHistDesc2 = 0;
 char placeholder_3d3[] = "xx.3d3";
 
-/* UI strings */
-extern const char aTheater_0[] = "THEATER";
-
-/* === Group 4 (0x12b6-0x130c): File I/O error strings === */
-extern const char aFileNotFound[] = ":File not found$";
-extern const char aNoFileBuffersAvailable[] = ":No file buffers available$";
-extern const char aOpenError[] = ":Open error $";
-extern const char aFileClosingError[] = "File closing error$";
-extern const char aReadError[] = "Read error$";
-extern const char aWriteError[] = "Write error$";
-
 /* === Group 5 (0x146e-0x14d6): Alloc error, highlight, lookup tables === */
 
 /* Mission selection state */
@@ -52,21 +41,7 @@ char aRegn_xxx[] = "regn.xxx";
 /* === Unmapped variables (original relative order preserved) === */
 
 /* Timer variables */
-uint8 timerFlag = 0;
 uint8 timerHandlerInstalled = 0;
-int16 timerCountLo = 0;
-int16 timerCountHi = 0;
-int16 timerTarget = 0;
-int16 timerDivisor = 0;
-int16 timerTickCnt = 0;
-int16 timerReload = 0;
-uint8 timerDivider = 0;
-int16 timerMode = 0;
-int16 timerCalSumLo = 0;
-int16 timerCalSumHi = 0;
-uint8 timerSyncRetrace = 0;
-int16 timerTick = 0;
-int16 timerRetrace = 0;
 uint8 timerCounter = 0;
 uint8 timerCounter2 = 0;
 uint8 timerCounter3 = 0;
@@ -131,23 +106,7 @@ uint32 baseYPrecise;
 struct TerrainTile *tileDataPtr;
 uint16 menuSprites;
 
-/* Joystick calibration arrays (4 words each, only first declared in header) */
-int16 joyMinValues[4] = {0};
-int16 joyMaxValues[4] = {0};
-int16 joyCenterValues[4] = {0};
-int16 joyRangeBelow[4] = {0};
-int16 joyRangeAbove[4] = {0};
-int16 joyRawAxis0 = 0;
-int16 joyRawAxis1 = 0;
-int16 joyRawAxis2 = 0; /* padding - 2 words after joyRawAxis1 */
-int16 joyRawAxis3 = 0;
 uint8 joyAxes[8] = {0};
-
-/* Clear rect parameters */
-int16 clearRectX = 0;
-int16 clearRectY = 0;
-int16 clearRectWidth = 0;
-int16 clearRectHeight = 0;
 
 /* Line drawing parameters */
 int16 lineX1 = 0;
@@ -155,12 +114,7 @@ int16 lineX2 = 0;
 int16 lineY1 = 0;
 int16 lineY2 = 0;
 
-/* Clipping state */
-uint8 clipOutcode = 0;
-int16 clipDx = 0;
-int16 clipDy = 0;
-int16 clipDxHalf = 0;
-int16 clipDyHalf = 0;
+/* Clip bounds */
 int16 clipMaxX = 319;
 int16 clipMaxY = 111;
 
@@ -198,20 +152,8 @@ extern const struct ThreatType g_threatTypes[] = {
     {"", 40, 3, 0x0000},
 };
 
-/* File I/O buffer (512 bytes total) */
-uint8 fileReadBuf[0x200] = {0};
-int16 fileReadPos = 0;
-int16 tmpFileHandle = 0;
-
 /* Pic decode row buffer */
 uint8 picDecodedRowBuf[320] = {0};
-
-/* Graphics state */
-int16 picScreenBufSize = 0;
-int16 picPageIndex = 0;
-int16 picRowOffset = 0;
-int16 picRow = 0;
-int16 picReadFromFilePtr = 0;
 
 /* Sprite blit state */
 int armPosition = 0;
@@ -219,22 +161,6 @@ int spriteBlitX = 0;
 int spriteBlitY = 0;
 int spriteBlitW = 0;
 int spriteBlitH = 0;
-
-/* Pic decode scalar state */
-int16 picReadBufEndPtr = 0;
-int16 picWorkDataPtr = 0;
-int16 picRowLength = 0;
-uint8 picProcessFlag0_1 = 0;
-uint8 picLookupResult = 0;
-uint8 picTmp9BitCount = 0;
-uint8 picByte = 0;
-int16 picFileReadBufEnd = 0;
-int16 picNumberDictSlots = 0;
-int16 picFileWord = 0;
-uint8 picRemainingBitCount = 0;
-uint8 picByteUnsignedFlag = 0;
-int16 picSlotCounter = 0;
-int16 picCurrentRow = 0;
 
 /* Mission state */
 int16 flag4Saved = 0;
@@ -300,21 +226,10 @@ extern const int16 armBlitH[] = {62, 46, 37, 45, 62, 75, 93, 116};
 
 /* Mission pick state */
 int16 missionPick = -1;    /* 0xFFFF */
-int16 missionPickPad = -1; /* the db 0FFh, 0FFh after missionPick */
 extern const int16 armSpriteIndex[] = {1, 2, 3, 4, 5, 6, 7};
 
 /* Joystick repeat flag */
 uint8 joyRepeatFlag = 0;
-
-/* FCB search data */
-extern const uint8 fcbMatchStr[] = {0x49, 0x03, 0x46, 0x31, 0x35, 0x41, 0x00};
-uint8 searchFCB[] = {
-    0xFF, 0, 0, 0, 0, 0, 0x08, 0x00,
-    '?', '?', '?', '?', '?', '?', '?', '?', '?', '?', '?',
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-
-/* Disk Transfer Area (DOS FCB search result buffer) */
-uint8 diskTransferArea[0x85] = {0};
 
 /* Weapon loadout table (26 bytes per entry, accessed via weaponLoadouts[idx].qty) */
 extern const struct WeaponLoadout weaponLoadouts[] = {

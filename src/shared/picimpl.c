@@ -185,7 +185,6 @@ static void decodeRow(uint8 *outBuf, uint16 count) {
     uint16 outPos;
     uint8 ch;
     uint8 rleCount;
-    uint16 j;
     uint32 safetyLimit;
 
     outPos = 0;

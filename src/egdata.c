@@ -38,7 +38,6 @@ const char *scenarioPlh[8] = {
     "nc.xxx", "ce.xxx", "jp.xxx", "na.xxx"};
 
 int allocSize = 0;
-int16 g_sphereColor = 0xC4;
 int16 g_viewCenterX = 160;
 int16 g_viewCenterY = 100;
 /* g_sphereRingTable: 16-entry seed table copied into g_sphereRingRadii and then offset to
@@ -489,9 +488,6 @@ int16 g_landingTimer = 0;
 /* g_weaponMarkerBoxX: 3 weapon-indicator box X-coordinates, read as g_weaponMarkerBoxX[weaponIdx]. */
 extern const int16 g_weaponMarkerBoxX[3] = {76, 40, 115};
 int16 g_weaponMarkerSel = 0;
-char aOnPatrol[] = " on patrol";
-char aF15StrikeEagle[] = "F15 Strike Eagle";
-char aSafeLanding[] = "Safe Landing";
 
 /* Three more 11-word page/viewport descriptors (sub-window regions) reached
    through the g_viewParams/567/568 near-pointers; same field layout as the g_pageFront
@@ -604,15 +600,6 @@ extern const uint8 g_theaterGrids[514] = {
 /* g_unusedLoadDoneFlag: cleared to 0 at the end of load3DAll; never read (dead). */
 int16 g_unusedLoadDoneFlag = 0;
 char a15flt_xxx[] = "15FLT.xxx";
-char aBadObjFileFormat_[] = "Bad Obj file format.";
-char aObjectDataTooBig_[] = "Object data too big.";
-char aPleaseInsertF15DiskB[] = "Please insert F15 Disk B";
-char aObjdataOverflow[] = "ObjData overflow";
-char aOpenErrorOn_3dt[] = "Open Error on *.3DT";
-char aBadTileFileFormat_[] = "Bad Tile file format.";
-char aTooMuchTileData[] = "Too much tile data";
-char aPressKeyWhenReady[] = "  Press a key when ready";
-char aBadGridFileFormat_[] = "Bad Grid file format.";
 
 
 /* Working state for the egseg1 midpoint-subdivide line clipper. The two
@@ -784,10 +771,6 @@ int16 g_rotInputX = 0;
 /* g_offscreenRender: standalone byte flag. */
 uint8 g_offscreenRender = 0;
 
-/* g_vtxLoopEnd: loop bound (vertex/element count << 2) for the per-vertex scan
-   in egseg1. */
-int16 g_vtxLoopEnd = 0;
-
 /* g_primCoordPtr/g_primCountPtr/g_primDataBase: byte-offset cursors into the current model
    primitive buffer (index, attribute, and base spans) set up by the egseg1
    primitive renderer. g_primRunCount/g_faceVtxCount: per-run element countdown counters
@@ -802,11 +785,9 @@ uint8 g_vtxSlotPhase = 0;
 
 /* g_unusedClipFlag: flag cleared before the final clipped-primitive emit pass in the
    egseg1 renderer. g_edgeRunCount: element countdown counter for the secondary draw
-   loop. g_savedPrimVtxScale: saved primitive coordinate/accumulator carried across that
    loop. */
 uint8 g_unusedClipFlag = 0;
 uint8 g_edgeRunCount = 0;
-int16 g_savedPrimVtxScale = 0;
 /* g_angleLut: 256-entry signed sine table (sin(i*2*pi/256) scaled to +-0x7FFF),
  * with 3-4 trailing zero slots so the +1 look-ahead read stays in bounds.
  * valueToAngle() does an arcsin by searching this table and interpolating
@@ -1075,16 +1056,6 @@ extern const int16 g_angleLut[260] = {
     0x0000,
 };
 
-/* g_clipSwapFlag: swap/sign flag in the egseg1 edge interpolator (toggled per edge,
-   tested to decide step direction). g_clipDeltaX/g_clipDeltaY/g_clipHalfDeltaX/g_clipHalfDeltaY:
-   the edge-stepping working registers (midpoint accumulators, IMUL/IDIV divisor,
-   and subtrahend) used while rasterizing a clipped line/edge. */
-uint8 g_clipSwapFlag = 0;
-int16 g_clipDeltaX = 0;
-int16 g_clipDeltaY = 0;
-int16 g_clipHalfDeltaX = 0;
-int16 g_clipHalfDeltaY = 0;
-
 /* Default full-screen clip bounds for the 3D rasterizer (right/bottom). */
 int16 g_clipMaxX = 0x13F;
 int16 g_clipMaxY = 0x6F;
@@ -1095,42 +1066,11 @@ int16 g_lineX2 = 0;
 int16 g_lineY1 = 0;
 int16 g_lineY2 = 0;
 
-/* g_rasterDeltaX/g_rasterDeltaY: working screen coordinates for the second egseg1 edge
-   rasterizer. g_dirtyRectMinY/g_dirtyRectMaxY: the accumulated dirty-rectangle X/Y bounds
-   handed to gfx_dirtyRect after a primitive is drawn. g_rasterClipFlags: this
-   rasterizer's swap/sign flag. g_clipDivisorX/g_clipDivisorY/g_clipMidpointX/g_clipMidpointY: its
-   edge-stepping working registers (midpoint accumulators, IMUL/IDIV divisor and
-   subtrahend). */
-int16 g_rasterDeltaX = 0;
-int16 g_rasterDeltaY = 0;
+/* g_dirtyRectMinY/g_dirtyRectMaxY: the accumulated dirty-rectangle X/Y bounds
+   handed to gfx_dirtyRect after a primitive is drawn. */
 int16 g_dirtyRectMinY = -1;
 int16 g_dirtyRectMaxY = 0;
-uint8 g_rasterClipFlags = 0;
-int16 g_clipDivisorX = 0;
-int16 g_clipDivisorY = 0;
-int16 g_clipMidpointX = 0;
-int16 g_clipMidpointY = 0;
 uint8 g_frameSyncPending = 0;
-
-/* Timer-ISR state block (egcode.asm). g_timerElapsedLo/g_timerElapsedHi: 32-bit elapsed
-   tick count (lo/hi). g_timerCountdownTarget: countdown target. g_timerReloadDivisor: PIT reload
-   divisor. g_timerTickCount: accumulated tick count. g_timerRunDivider: timer-running flag.
-   g_timerDividerCounter: PIT clock divider. g_timerMode: timer mode. g_timerCalSumLo/g_timerCalSumHi:
-   32-bit calibration sum (lo/hi). g_timerSyncToRetrace: vsync flag. g_timerTickCountdown: per-frame
-   tick counter. g_timerRetraceResult: retrace-wait counter. */
-int16 g_timerElapsedLo = 0;
-int16 g_timerElapsedHi = 0;
-int16 g_timerCountdownTarget = 0;
-int16 g_timerReloadDivisor = 0;
-int16 g_timerTickCount = 0;
-int16 g_timerRunDivider = 0;
-uint8 g_timerDividerCounter = 0;
-int16 g_timerMode = 0;
-int16 g_timerCalSumLo = 0;
-int16 g_timerCalSumHi = 0;
-uint8 g_timerSyncToRetrace = 0;
-int16 g_timerTickCountdown = 0;
-int16 g_timerRetraceResult = 0;
 
 /* g_frameTimingAccum: frame-rate timing accumulator (incremented per frame tick by
  * advanceFrameTick, recalibrated against the BIOS timer by the frame pacer). */
@@ -1697,14 +1637,6 @@ int16 g_tapeCursorX = 0;
 struct MapEvent mapEvents[4];
 uint8 g_joyRawX = 0; /* keyboard virtual-stick raw pitch axis (int9Handler) */
 uint8 g_joyRawY = 0; /* keyboard virtual-stick raw roll axis (int9Handler) */
-/* Normalized/calibrated stick deflection: [0] = pitch, [1] = roll.
-   Produced by readCalibratedJoystick (egseg2) or scaled from the keyboard
-   raw axes; read by the stick dot and tac map. */
-char aLandingGearRaised[] = "Landing gear raised";
-char aBrakesOn[] = "Brakes on";
-char a_[] = ".";
-char aG[] = "G";
-char aFiring[] = " firing ";
 /* g_rollGeeTable: g-load lookup indexed by (abs(roll) >> 8) & 0x7f. Lowest near
    wings-level, peaking past 90 degrees of bank where lift bleeds off. */
 extern const uint8 g_rollGeeTable[128] = {
@@ -1887,9 +1819,6 @@ int16 g_fireCooldown = 0;
 /* Per-axis joystick read accumulator, indexed by axis in readAxisInput.
  * The key handler reuses slots [0]/[1]/[2] as scratch state (egkeys.c). */
 int16 g_axisInputAccum[4] = {0, 0, 0, 0};
-uint8 g_exitMsgDigit = 0;
-uint8 g_exitMsgTerm = 0;
-uint8 picBuf[0x200] = {0};
 
 /* g_eventLogCount, g_objLocalX..672: standalone int16 flags. */
 int16 g_eventLogCount = 0;
@@ -2022,35 +1951,7 @@ int16 g_savedSamTtl;
 struct TileObject nearestTile;
 int32 g_playerWorldY;
 
-char aLong[] = "Long";
-char aMedium[] = "Medium";
-char aShort[] = "Short";
-char aRangeRadar[] = " range radar";
-char aDetailLevel[] = "Detail Level ";
-char aKybdSensitivit[] = "Kybd Sensitivity";
-char aMemoryAvailabl[] = "Memory Available:";
-char aJiffiesFrame[] = "Jiffies/Frame ";
-char aSounds[] = "Sounds ";
-char aDirector[] = "Director ";
-char aOff[] = "off";
-char aWaypointPrimar[] = "Waypoint: Primary Target";
-char aWaypointSecond[] = "Waypoint: Secondary Target";
-char aWaypointFriend[] = "Waypoint: Friendly Airbase";
-char aAutopilotOff[] = "Autopilot off";
-char aAutopilotOn[] = "Autopilot on";
-char aDestroyedByGun[] = " destroyed by gunfire";
-char aHitByGunfire[] = "Hit by gunfire";
-char aDestroyedByG_0[] = " destroyed by gunfire";
-char aAt_0[] = " at ";
 char egPrimaryTarget[] = "Primary Target";
-char aSecondaryTarget[] = "Secondary Target";
-char aNoTarget[] = "No Target";
-char aNoTarget_0[] = "No Target";
-char aMissileLock[] = "Missile Lock";
-char aRange[] = "Range ";
-char aDot[] = ".";
-char aKm[] = " km";
-char aBrg[] = "BRG ";
 
 /* g_replayLog: tactical-replay event log (events[0..0x600]) + 3D model vertex-X
    table (vertexX[] at +0x600). One 0x640-byte buffer; egseg1.asm reaches
@@ -2094,8 +1995,6 @@ int16 g_scopeArcStart;
 int16 g_scopeArcEnd;
 int16 g_gunHits;
 int16 g_thrust;
-/* regs: shared int86/int86x register union for INT 10h/16h calls. */
-union REGS regs;
 int16 g_unusedEventHist1;
 int16 g_wreckAlt;
 uint8 g_unitSideTable[UNIT_STATE_COUNT];

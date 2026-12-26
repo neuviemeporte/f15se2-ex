@@ -60,15 +60,6 @@ void checkQuitFlag(void) {
 }
 
 void enInitGraphics(void) {
-    int a, b, c, d, e, f, g, h;
-    (void)a;
-    (void)b;
-    (void)c;
-    (void)d;
-    (void)e;
-    (void)f;
-    (void)g;
-    (void)h;
     enSeedRandom();
     gfx_setDac(1);
 }

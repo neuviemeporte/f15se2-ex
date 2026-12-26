@@ -19,7 +19,7 @@
 void runGenerator();
 int16 itemDistance(int16 idx1, int16 idx2);
 int16 calcBearing(int16 dx, int16 dy);
-char *formatGridRef(int16 wx, int16 wy, int16 theater);
+char *formatGridRef(int16 wx, int16 wy);
 
 namespace {
 
@@ -187,7 +187,7 @@ void testTargets() {
         require(targets[0].missionType != 4, "a landing is never the primary objective");
         for (int i = 0; i < 2; i++) {
             const struct WorldObject &site = worldObjects[targets[i].targetIdx];
-            require(std::strcmp(targets[i].coord, formatGridRef(site.x_coord, site.y_coord, THEATER)) == 0,
+            require(std::strcmp(targets[i].coord, formatGridRef(site.x_coord, site.y_coord)) == 0,
                     "the briefing shows the target's grid reference");
             if (targets[i].targetIdx >= FIRST_REAL_ITEM) {
                 sawMapSite = true;

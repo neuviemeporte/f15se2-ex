@@ -23,7 +23,6 @@
 
 void load15Flt3d3() {
     int16 bytesLeft, chunkSize;
-    struct SREGS segs;
     char FAR *dest;
     strcpyFromDot(a15flt_xxx, ".3D3");
     fileHandle = openFile(a15flt_xxx, 0);
@@ -50,7 +49,6 @@ void load15Flt3d3() {
 static void drawWorldObjectCore(int16 shapeId, int isShadow,
                                 int32 worldX, int32 worldY, int16 altitude, int16 objYaw,
                                 int16 objPitch, int16 objRoll, int16 scaleShift) {
-    int16 *drawPg;
     int dataOff;
     long relX;
     long relY;
@@ -60,7 +58,6 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
     int vfx, vfy, vfz;
 
     dataOff = shapeDataOffset(shapeId);
-    drawPg = g_pageFront;
     relX = worldX - g_playerWorldX;
     relY = worldY + g_playerWorldY - 0x01000000L;
     altDiff = altitude - g_playerViewAlt;
@@ -213,7 +210,6 @@ int16 computeBearing32(int32 deltaX, int32 deltaY) {
  * fine deltas removes both the beat and the coarse angular snapping. */
 void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int objYaw, int objPitch, int objRoll, int mode, int shift) {
     int32 dxFine, dyFine, dzFine;
-    int unused;
     int horizonY;
     int bearing;
     int range;

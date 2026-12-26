@@ -22,7 +22,7 @@
 int16 approxDistance(int16 dx, int16 dy);
 int16 calcBearing(int16 dx, int16 dy);
 int16 clampValue(int16 val, int16 lo, int16 hi);
-char *formatGridRef(int16 wx, int16 wy, int16 theater);
+char *formatGridRef(int16 wx, int16 wy);
 
 namespace {
 
@@ -75,7 +75,7 @@ std::string expectedGridRef(int16 wx, int16 wy, int theater) {
 std::string gridRef(int16 wx, int16 wy, int theater, struct Game &game) {
     game.theater = static_cast<int16>(theater);
     gameData = &game;
-    return std::string(formatGridRef(wx, wy, static_cast<int16>(theater)));
+    return std::string(formatGridRef(wx, wy));
 }
 
 } // namespace

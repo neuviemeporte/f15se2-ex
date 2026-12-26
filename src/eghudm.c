@@ -69,7 +69,7 @@ int FAR drawClipLineGlobal(void) {
     return 0;
 }
 
-/* slot 0x0b (gfx_complexRender) — the pitch-ladder column. No cdecl trampoline
+/* slot 0x0b — the pitch-ladder column. No cdecl trampoline
  * exists, so draw it directly into the current page. base/loY/hiY come from the
  * overlay's 12-word geometry table (baked here); thickness cycles 1..10. */
 static const int16 g_ladderGeom[12] = {

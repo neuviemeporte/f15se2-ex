@@ -11,7 +11,6 @@ void drawWrappedText(int16 *page, char *str, uint16 maxWidth, int16 x, int16 y, 
     char *lineStart;
     char *scan;
     int charCount;
-    int d;
     char *strBegin;
     int8 running;
     uint16 pixWidth;

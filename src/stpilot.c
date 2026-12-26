@@ -33,7 +33,6 @@ int getJoyKey();
 int readInputKey();
 
 void pilotSelect(int16 needSplash) {
-    int unused;
     gfx_waitRetrace();
     loadHallfame();
     if (needSplash == 0) {
@@ -233,7 +232,6 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
     int blinkToggle;
     int xPos, yPos;
     int nameLen;
-    int cursorX;
     uint16 keyCode;
     int rankWidth;
     blinkToggle = 0;
@@ -255,7 +253,6 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
             pilot->name[0] = '\0';
             clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
             drawStringAt(page, pilot->name, xPos, yPos);
-            cursorX = page[4];
             break;
         case 8: // backspace
             if (nameLen > 0) {
@@ -264,7 +261,6 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
                 // 2403 - duplicate code block coalesced with above
                 clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
                 drawStringAt(page, pilot->name, xPos, yPos);
-                cursorX = page[4];
             }
             break;
         default:
@@ -273,7 +269,6 @@ void pilotNameInput(int16 *page, int a, int b, int c, struct Pilot *pilot) {
                 pilot->name[nameLen] = '\0';
                 clearRect(page, xPos, yPos, xPos + rankWidth, yPos + c);
                 drawStringAt(page, pilot->name, xPos, yPos);
-                cursorX = page[4];
             }
             break;
         }

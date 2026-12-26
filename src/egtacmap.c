@@ -40,7 +40,7 @@ void clearStatusPanel(void) {
 }
 
 // ==== seg000:0x8e50 ====
-void renderHudFrame(int unused) {
+void renderHudFrame(void) {
     int climbMarkerY, angleFixed, waypointMarkerX, circleX, angle, circleY, prevX, speedBarLen, prevY, markerX, deltaX, markerY, deltaY;
     char seekerShift;
     // probably x,y
@@ -174,7 +174,6 @@ void renderHudFrame(int unused) {
 
 // ==== seg000:0x94d0 routine_189 ====
 void setActivePanel(int panelId) {
-    int p, a, b, c, d, e, f, g, h, i;
     if (g_hudVisible == 0) {
         return;
     }
@@ -203,7 +202,6 @@ void setActivePanel(int panelId) {
 
 // ==== seg000:0x957a ====
 void refreshActivePanel(int panelId) {
-    int p;
     if (panelId == g_activePanelMode) {
         setActivePanel(panelId);
     }
@@ -394,7 +392,6 @@ void drawMapRangeArc(int centerX, int centerY, int radius, int color, int connec
     int angle;
     int prevX;
     int y;
-    int e;
     int prevY;
 
     if (endAngle < startAngle) {
@@ -469,11 +466,6 @@ void drawClippedLineRegion(int x1, int y1, int x2, int y2, int clipLeft, int cli
     g_clipMaxX = 319;
     g_clipMaxY = 199;
     gfx_setBlitOffset(0);
-}
-
-// ==== seg000:0x9d86 ====
-void drawScreenLineOnePage(int x1, int y1, int x2, int y2) {
-    drawClippedLineRegion(x1, y1, x2, y2, 0, 319, 0, 199, 0);
 }
 
 // ==== seg000:0x9db0 ====

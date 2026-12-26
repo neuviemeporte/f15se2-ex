@@ -11,27 +11,12 @@
 #include "enbrief.h"
 #include "endbrf.h"
 
-extern int16 menuItemUnused;
 extern uint8 animExitFlag;
 
 void debriefMainLoop(void) {
-    char p[2];
     int16 a, b, c;
-    char d[3];
     int16 e;
-    char f[2];
     int16 g;
-    char h[2];
-
-    p[0] = 0x0d;
-    p[1] = 0;
-    d[0] = 9;
-    d[1] = 0x0a;
-    d[2] = 0;
-    h[0] = 0x8e;
-    h[1] = 0;
-    f[0] = 0x8f;
-    f[1] = 0;
 
     goto open_theater;
 
@@ -87,8 +72,6 @@ open_dbicons:
     spriteSamBlinkDef.bufPtr = a;
     spriteGroundDef.bufPtr = a;
     spriteGroundBlinkDef.bufPtr = a;
-    spriteBombDef.bufPtr = a;
-    spriteBombBlinkDef.bufPtr = a;
     spriteWaypointDef.bufPtr = a;
     spriteWaypointBlinkDef.bufPtr = a;
 
@@ -125,8 +108,8 @@ open_dbicons:
 
     do {
         debriefMenuItems[g].state = 2;
-        processMenuItems(debriefMenuItems, menuItemUnused, 2, 250, g * 10 + 151, debriefPage2);
-        g = selectMenuItem(debriefMenuItems, menuItemUnused, 2, cursorBoundsPtr, debriefPage2);
+        processMenuItems(debriefMenuItems, 2, 250, g * 10 + 151, debriefPage2);
+        g = selectMenuItem(debriefMenuItems, 2, cursorBoundsPtr, debriefPage2);
 
         switch (g) {
         case 0:

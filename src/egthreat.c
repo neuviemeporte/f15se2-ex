@@ -24,7 +24,7 @@ void fireGroundThreat(int16 targetIdx);
 
 // ==== seg000:0x6172 ====
 void updateThreatSites() {
-    int16 p, arcRadius, b, c, siteIdx, e;
+    int16 arcRadius, siteIdx;
 
     if ((g_scopeSweepTimer == 0 || g_prevScopeRange != g_threatScopeRange) && g_hudVisible != 0) {
         if (g_scopeSweepTimer == 0 && g_mapMode == MAPMODE_MAP) {
@@ -79,7 +79,7 @@ void updateThreatSites() {
 void fireGroundThreat(int16 targetIdx) {
     int16 bearing[11];
     uint16 range[4];
-    int16 clampedRange, threatType, slot, m, n, score;
+    int16 clampedRange, threatType, slot, score;
 
     threatType = g_mapTargets[targetIdx].active;
     score = computeThreatRangeBearing(g_mapTargets[targetIdx].mapX, g_mapTargets[targetIdx].mapY, 0, threatType, bearing, (int16 *)range);
@@ -169,7 +169,7 @@ void fireGroundThreat(int16 targetIdx) {
 
 // ==== seg000:0x660e routine_324 ====
 int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange) {
-    int16 p, a, bearing, range, deltaX, deltaY;
+    int16 bearing, range, deltaX, deltaY;
     uint16 score;
 
     if (threatType == 0 || threatType == -1) {
@@ -223,7 +223,7 @@ int16 computeThreatScore(void) {
 
 // ==== seg000:0x67b4 ====
 void updateObjects(void) {
-    int16 candBearing, pitchCmd, viewBearing, aggrIdx, bearing, relBearing, tgtIdx, acRange, hdg, aspect, u0, e0, best, range, moveAmt, mode, fireOffset, objIdx, vel, scanIdx, pitchDelta, trackSlot, tgtX, deltaX, deltaY, rollCmd, horizMove, tgtY, smokeSlot, tgtZ;
+    int16 candBearing, pitchCmd, viewBearing, aggrIdx, bearing, relBearing, tgtIdx, acRange, hdg, aspect, best, range, moveAmt, mode, fireOffset, objIdx, vel, scanIdx, pitchDelta, trackSlot, tgtX, deltaX, deltaY, rollCmd, horizMove, tgtY, smokeSlot, tgtZ;
 
     if ((frameTick & 1) == 0 && g_smokeSourceIdx == -1) {
         g_particles[(frameTick >> 1) & 7].posX = 0;

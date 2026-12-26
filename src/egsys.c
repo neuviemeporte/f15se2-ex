@@ -12,7 +12,7 @@
 /* per-frame work reconstructed in their own TUs (egflight/egtacmap/egframe),
  * not surfaced in a header; declared here for the game loop below. */
 void renderFrame(void);
-void renderHudFrame(int unused);
+void renderHudFrame(void);
 void stepFlightModel(void);
 void updateFrame(void);
 
@@ -384,7 +384,7 @@ void gameMainLoop(void) {
         camApplyInterp(&camPrev, &camNext, (int64)accumNs, (int64)simStepNs);
         objApplyInterp(simPrev, simNext, projPrev, projNext, (int64)accumNs, (int64)simStepNs);
         renderFrame();
-        renderHudFrame(0);
+        renderHudFrame();
         if (g_viewMode == VIEW_COCKPIT)
             drawInstrumentGaugesFar();
         gfx_dacAnimate();

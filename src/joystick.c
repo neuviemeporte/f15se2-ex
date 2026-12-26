@@ -236,8 +236,5 @@ int FAR CDECL misc_readJoystick(int16 axis) {
  * calibration and its cross-EXE save/restore have nothing to do. Kept as the
  * no-ops the existing call sites (Alt+J, per-program startup) expect. */
 int far initJoystickCalibration(void) { return 0; }
-void seedJoystickBaseline(void) {}
-void readJoystickHardware(void) {}
-void computeJoystickAxis(void) {}
 int far restoreJoystickData(uint8 FAR *ptr) { return 0; }
 void far copyJoystickData(uint8 FAR *ptr) {}

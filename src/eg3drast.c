@@ -47,9 +47,6 @@ static int g_shadowDraw = 0;
 
 /* ---- scratch globals defined in egdata.c but not declared in a header ---- */
 extern int16 g_dirtyRectMinY, g_dirtyRectMaxY;
-extern int16 g_rasterDeltaX, g_rasterDeltaY;
-extern uint8 g_rasterClipFlags;
-extern int16 g_clipDivisorX, g_clipDivisorY, g_clipMidpointX, g_clipMidpointY;
 extern int16 g_clipP1xLo, g_clipP1xHi, g_clipP1yLo, g_clipP1yHi;
 extern int16 g_clipP2xLo, g_clipP2xHi, g_clipP2yLo, g_clipP2yHi;
 extern int16 g_clipMidxLo, g_clipMidxHi, g_clipMidyLo, g_clipMidyHi;
@@ -64,7 +61,6 @@ extern uint8 g_horizonSkyColor;
 extern int16 g_rotSinYaw, g_rotCosYaw;
 extern int16 g_primCoordPtr, g_primCountPtr, g_primDataBase;
 extern uint8 g_primRunCount, g_faceVtxCount, g_vtxSlotPhase, g_unusedClipFlag, g_edgeRunCount;
-extern int16 g_savedPrimVtxScale;
 /* Scene-pipeline globals (defined in egdata.c). g_camTransX/g_camTransY are the
  * lo/hi words of the object-origin camera-space accumulators; g_objDir the
  * rotated object facing; g_rotInputX a per-point scratch. */
@@ -1601,17 +1597,14 @@ int far drawFlatHorizon(int skyColor) {
 /* ===================================================================== */
 /* seg001 0x0002 — drawPolygonOutline: clip+rasterize each edge of a closed */
 /* polygon into the span buffers, then flush via gfx_dirtyRect.            */
-/* The actual fill colour is the 4th arg (edgeColor): egseg1 loads it into  */
-/* AH and calls gfx_setDrawColor. The 1st arg (fillColor) is unused — the   */
-/* sphere's sky/ground gradient comes entirely from edgeColor (ringIx+0x60/ */
-/* +0x70 per ring). gfx_setColor (0x21) sets the same MGRAPHIC fill colour  */
-/* as the register-only gfx_setDrawColor (0x20), so no new shim is needed.  */
+/* The fill colour is edgeColor: egseg1 loads it into AH and calls MGRAPHIC */
+/* slot 0x20. The sphere's sky/ground gradient comes entirely from it       */
+/* (ringIx+0x60/+0x70 per ring). gfx_setColor (0x21) sets the same colour.  */
 /* ===================================================================== */
-int far drawPolygonOutline(int fillColor, int pointCount, int *points, int edgeColor) {
+int far drawPolygonOutline(int pointCount, int *points, int edgeColor) {
     int n = pointCount - 1;
     int *pt = points;
     int firstX, firstY;
-    (void)fillColor;
     gfx_setColor(edgeColor);
     resetScanlineSpansImpl();
     firstX = *pt++;

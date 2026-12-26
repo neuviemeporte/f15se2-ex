@@ -17,7 +17,6 @@ void drawMapRangeArc(int, int, int, int, int, int, int);
 void drawFullscreenLine(int x1, int y1, int x2, int y2);
 void drawViewportLine(int x1, int y1, int x2, int y2);
 void drawClippedLineRegion(int x1, int y1, int x2, int y2, int clipLeft, int clipRight, int clipTop, int clipBottom, int drawBothPages);
-void drawScreenLineOnePage(int x1, int y1, int x2, int y2);
 void drawHudViewLine(int, int, int, int);
 void drawHudViewLineF(float x1, float y1, float x2, float y2);
 void setDrawColor(int);

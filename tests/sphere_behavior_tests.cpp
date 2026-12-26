@@ -16,7 +16,6 @@ enum SphereOriginalConstant : int {
     kLowDetailLevel = 2,
     kHighDetailLevel = 3,
     kSkyColor = 0x0C,
-    kSphereColor = 0x05,
     kSphereRadius = 0x200,
     kSphereDistMin = 0x200,
     kSpherePitch = 0x1234,
@@ -39,7 +38,6 @@ enum SphereOriginalConstant : int {
 };
 
 struct PolygonCall {
-    int fillColor;
     int pointCount;
     int edgeColor;
 };
@@ -63,7 +61,6 @@ void resetSphereState() {
     g_flatHorizonCalls = 0;
     g_lastFlatSkyColor = -1;
     g_detailLevel = kHighDetailLevel;
-    g_sphereColor = kSphereColor;
     g_sphereRadius = kSphereRadius;
     g_sphereDistZ = kSphereDistMin;
     g_spherePitch = kSpherePitch;
@@ -87,10 +84,10 @@ int far drawFlatHorizon(int skyColor) {
     return 0;
 }
 
-int far drawPolygonOutline(int fillColor, int pointCount, int *, int edgeColor) {
+int far drawPolygonOutline(int pointCount, int *, int edgeColor) {
     require(g_polygonCallCount < kSpherePolygonCount,
             "drawProjectionSphere emits no more than the original 32 ring polygons");
-    g_polygonCalls[g_polygonCallCount++] = {fillColor, pointCount, edgeColor};
+    g_polygonCalls[g_polygonCallCount++] = {pointCount, edgeColor};
     return 0;
 }
 
@@ -109,12 +106,10 @@ int main() {
                 g_polygonCallCount == kSpherePolygonCount,
             "drawProjectionSphere emits the original two 16-ring sphere bands at high detail");
     for (int idx = 0; idx < kSphereRingCount; ++idx) {
-        require(g_polygonCalls[idx].fillColor == kSphereColor &&
-                    g_polygonCalls[idx].pointCount == kPolygonPointCount &&
+        require(g_polygonCalls[idx].pointCount == kPolygonPointCount &&
                     g_polygonCalls[idx].edgeColor == kUpperColorFirst + idx,
                 "drawProjectionSphere emits the original upper-band polygon colors");
-        require(g_polygonCalls[kSphereRingCount + idx].fillColor == kSphereColor &&
-                    g_polygonCalls[kSphereRingCount + idx].pointCount == kPolygonPointCount &&
+        require(g_polygonCalls[kSphereRingCount + idx].pointCount == kPolygonPointCount &&
                     g_polygonCalls[kSphereRingCount + idx].edgeColor == kLowerColorFirst + idx,
                 "drawProjectionSphere emits the original lower-band polygon colors");
     }

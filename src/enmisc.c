@@ -8,13 +8,6 @@
 #include "endata.h"
 #include "enmisc.h"
 
-/* Private helpers for this translation unit. */
-void drawStringAtPos(int16 *s, const char FAR *str, int16 x, int16 y);
-void drawFarString(int16 *s, const char FAR *str);
-void farStrcpy(char *dst, const char FAR *src);
-void restoreVideoMode(void);
-void restoreInterrupts(void);
-
 void loadWorldStrings(void) {
     int strIdx;
     int pos;
@@ -29,26 +22,4 @@ void loadWorldStrings(void) {
         }
         pos++;
     }
-}
-
-void drawStringAtPos(int16 *s, const char FAR *str, int16 x, int16 y) {
-    s[4] = x;
-    s[5] = y;
-    drawFarString(s, str);
-}
-
-void farStrcpy(char *dst, const char FAR *src) {
-    while ((*dst++ = *src++) != '\0');
-}
-
-void drawFarString(int16 *s, const char FAR *str) {
-    char buf[200];
-    farStrcpy(buf, str);
-    gfx_drawString(s, buf);
-}
-
-void restoreVideoMode(void) {
-}
-
-void restoreInterrupts(void) {
 }

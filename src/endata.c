@@ -4236,7 +4236,6 @@ int colorAnimEnabled;
 char spriteToggle;
 char animDone;
 int curRecordIdx;
-char waypointData[4];
 int totalFlightRecords;
 uint16 cursorX;
 uint16 cursorY;
@@ -4297,15 +4296,6 @@ struct PageDesc awardPageDesc = {
     {0, 0, 0, 0, 0, 0, 0, 0}  /* pad3 */
 };
 
-struct PageDesc awardPageDesc2 = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    9,                        /* color */
-    0,                        /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    3,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}  /* pad3 */
-};
 
 int16 *awardPage = (int16 *)&awardPageDesc;
 
@@ -4317,9 +4307,6 @@ extern const long promoThresholds[] = {1500L, 6000L, 12000L, 25000L, 50000L, 100
  * ascending order so the idx=4..0 scan in showPostMissionAwards awards the
  * highest medal whose threshold is met. */
 extern const long medalThresholds[] = {1000L, 2500L, 4000L, 6400L, 7800L};
-
-/* Trailing data after medal thresholds (16 bytes, accessed via offset) */
-extern const uint8 medalTrailingData[] = {4, 3, 3, 2, 7, 5, 3, 2, 8, 7, 4, 2, 8, 6, 5, 3};
 
 /* === Sprite descriptors (28 bytes each) === */
 struct SpriteParams spriteMapAreaDef = {
@@ -4353,14 +4340,6 @@ struct SpriteParams *spriteGround = &spriteGroundDef;
 struct SpriteParams spriteGroundBlinkDef = {
     0, 0x117, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
 struct SpriteParams *spriteGroundBlink = &spriteGroundBlinkDef;
-
-struct SpriteParams spriteBombDef = {
-    0, 0x11E, 0, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteBomb = &spriteBombDef;
-
-struct SpriteParams spriteBombBlinkDef = {
-    0, 0x11E, 5, 0, 0, 0, 5, 5, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
-struct SpriteParams *spriteBombBlink = &spriteBombBlinkDef;
 
 struct SpriteParams spriteWaypointDef = {
     0, 0x12A, 0, 0, 0, 0, 1, 1, {0, 0}, 0xC7, {0, 0, 0}, 0x36, 0x01, 0x09, {0, 0, 0}};
@@ -4422,60 +4401,30 @@ uint8 quitFlag = 0;
 int16 randSeed = 1;
 int16 randState = 0;
 
-/* File I/O variables */
-uint8 errorCodeTerminator = 0;
+/* File I/O error strings */
 char str_fileNotFound[] = ":File not found$";
 char str_noFileBufs[] = ":No file buffers available$";
 char str_openError[] = ":Open error $";
 char str_fileCloseError[] = "File closing error$";
 char str_readError[] = "Read error$";
 char str_writeError[] = "Write error$";
-int16 fileIoVar1 = 0;
-int16 fileIoVar2 = 0;
-int16 fileIoVar3 = 0;
 
-/* The pic-decoder, clear-rect, line-drawing, clipping and joystick-calibration
- * globals below are owned by the shared graphics impl (stdata.c). */
-int16 picRowPad = 0;
-uint8 clearRectHeightPad = 0;
-uint8 clipMaxYPad = 0;
 uint8 joyAxisX = 0;
 uint8 joyAxisY = 0;
-
-/* Pic decoder state (the picReadBufEndPtr..picSlotCounter run is shared impl
- * state owned by stdata.c). */
-uint8 picProcessFlag = 0;
-
-/* Second LZW decoder state */
-uint8 lzw2CodeBitWidth = 0;
-uint8 lzw2MaxBitWidth = 0;
-int16 lzw2CodeMask = 0;
-int16 lzw2NextSlot = 0;
-uint8 lzw2ReadByte = 0;
-uint8 lzw2BitPos = 0;
-uint8 lzw2DictBuf[64] = {0};
-int16 lzw2StackPtr = 0;
-int16 lzw2PrevCode = 0;
-int16 lzw2CurCode = 0;
-int16 lzw2FirstChar = 0;
-uint8 lzw2WorkBuf[10] = {0};
 
 /* gameData, commData and worldObjectCount are the shared inter-module comm
  * state owned by stdata.c. */
 
 /* BSS variables */
 uint8 worldMiscHeader[4] = {0};
-uint8 bssPad179[4] = {0};
 uint8 worldRouteTable[516] = {0};
 uint8 animExitFlag = 0;
 int16 worldWaypointCount = 0;
 uint8 worldSamTable[20 * sizeof(struct SimObject)] = {0};
 uint8 worldUnitFlags[102] = {0};
-int16 menuItemUnused = 0;
 int16 worldGridSize = 0;
 uint16 worldSamCount = 0;
 int16 worldRouteCount = 0;
-uint8 gfxBufPad[512] = {0};
 /* One contiguous 0x600 buffer backing both the flightTimeTable and flightRecords
  * views (declared in endata.h). Filled from EGAME's g_replayLog by worldExportToEnd. */
 uint8 flightDataBuf[0x600] = {0};

@@ -46,13 +46,10 @@ int16 computeSimObjectRange(int16 objIdx);
 int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing);
 
 void updateTargetLock(void) {
-    int16 p, a, b, range, d, e, marker, idx, depthShift, i, j, k, best, m, n;
-    int16 p0, a0, b0, c0, d0, e0, deadInit, lockedRange, h0;
-    int16 dk;
+    int16 range, marker, idx, depthShift, best;
+    int16 lockedRange;
     int16 lodM, planeModelDepth, planeFineDepth;
     int16 airSelect;
-
-    deadInit = 0;
 
     /* The target view draws the player's plane here instead of further down. */
     if (g_viewMode == VIEW_TARGET) {
@@ -591,7 +588,7 @@ void drawWorldEffects(void) {
 }
 
 void drawHudWorldOverlay(void) {
-    int p, lockFlag, r, wpEntry, tmp, t, missileSpecD, loftDist, e, missileSpec, marker, idx, g, radius, objIdx, pointY, pointX, dist, wpIdx, prevX, compat, prevY;
+    int lockFlag, tmp, missileSpecD, loftDist, missileSpec, idx, pointY, pointX, wpIdx, compat;
 
     g_prevKillMarker = g_targetVisibleNow;
     g_targetVisibleNow = 0;
@@ -971,8 +968,6 @@ void drawTargetLabel(const char *text, int16 color, int16 size) {
 
 // ==== seg000:0xc40b ====
 void buildRangeString(int16 rangeRaw) {
-    int16 p, a, b, c, d;
-
     strcpy(strBuf, "Range ");
     strcat(strBuf, itoa(rangeRaw >> 6, g_itoaScratch, 10));
     strcat(strBuf, ".");

@@ -5,7 +5,6 @@
 
 void drawTacticalMap(char page);
 void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int spriteHeight, int transparent);
-void cacheScopePanel();
 void restoreScopePanel();
 void captureScopePanel();
 

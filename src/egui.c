@@ -22,7 +22,7 @@
 #include <memory.h>
 
 /* Private helpers for this translation unit. */
-void drawMapMarkerBox(int centerX, int centerY, int color);
+void drawMapMarkerBox(int color);
 void projectMapPoint(int mapX, int mapY);
 void blitGaugeSprite(int srcCol, int srcRow, int destX, int destY);
 static int drawRotatedGaugeSprite(int srcCol, int srcRow, float cx, float cy, int angle16);
@@ -110,14 +110,14 @@ void drawTacticalMap(char page) {
             projectMapPoint(g_simObjects[i].posX, g_simObjects[i].posY);
             if (g_projDepth != -1) {
                 if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR && i == g_airTargetLock) {
-                    drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
+                    drawMapMarkerBox(7);
                 }
                 /* The original stores the threat label as a 16-bit encoded
                  * complement; keep the subtraction unsigned so labels like
                  * 0xfffe still identify object index 1 instead of promoting
                  * to signed -2 and making the branch unreachable. */
                 if (g_scopeSweepTimer > 0 && i == 0xffff - (uint16)g_threatLabelTarget) {
-                    drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, g_scopeArcColor);
+                    drawMapMarkerBox(g_scopeArcColor);
                 }
                 altDiff = g_simObjects[i].alt - g_playerViewAlt;
                 altBand = 0;
@@ -144,7 +144,7 @@ void drawTacticalMap(char page) {
             projectMapPoint(g_mapTargets[i].mapX, g_mapTargets[i].mapY);
             if (g_projDepth != -1) {
                 if (g_currentWeaponType == WEAPONTYPE_AIR_TO_GROUND && i == g_groundTargetLock) {
-                    drawMapMarkerBox(vtxScratch.vproj.x.lo, vtxScratch.vproj.y.lo, 7);
+                    drawMapMarkerBox(7);
                 }
                 code = 5;
                 if (g_mapTargets[i].flags & (TARGETF_AIRFIELD | TARGETF_CARRIER)) {
@@ -231,12 +231,10 @@ void drawTacticalMap(char page) {
 }
 
 // ==== seg000:0xa740 ====
-void drawMapMarkerBox(int centerX, int centerY, int color) {
+void drawMapMarkerBox(int color) {
     /* Centre on the sub-pixel projected blip (g_scopeFx/y, set by the immediately
      * preceding projectMapPoint); the ±4×±3 box reads square after the 1.2 stretch. */
     float x = g_scopeFx, y = g_scopeFy;
-    (void)centerX;
-    (void)centerY;
     setDrawColor(color);
     scopeLine(x - 4, y - 3, x + 4, y - 3, 0.5f);
     scopeLine(x + 4, y - 3, x + 4, y + 3, 0.5f);
@@ -326,11 +324,6 @@ void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int s
     }
     blitSpriteParams.flags = 0x10;
     gfx_blitSpriteOpaque((int16 *)&blitSpriteParams);
-}
-
-// ==== seg000:0xa934 ====
-void cacheScopePanel(void) {
-    gfx_captureToImage(g_eg2dBacking, *g_pageFront, 24, 112, 24, 112, 73, 57);
 }
 
 // ==== seg000:0xa962 ====

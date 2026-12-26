@@ -92,7 +92,6 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
                              float ax, float ay, float exX, float exY,
                              float eyX, float eyY,
                              int cx0, int cy0, int cx1, int cy1);
-void FAR CDECL gfx_complexRender(int bxArg, int dxArg, int cxArg, int siArg); /* slot 0x0b: HUD pitch-ladder renderer */
 /* Writable pixels + stride of a page (its surface is the single back buffer), for
  * the egame HUD primitives that fill the page directly (eghudr fillSpanRect). */
 uint8 *gfx_pagePixels(int page, int *pitchOut);
@@ -103,7 +102,6 @@ int FAR CDECL gfx_getPresetOffset1();                                           
 int FAR CDECL gfx_getPresetOffset2();                                                                                             /* slot 0x1d: returns baked constant 0x1950 */
 int FAR CDECL gfx_getBlitOffset();                                                                                                /* slot 0x1e: returns live blitOffset (cs:0x1a0) */
 void FAR CDECL gfx_drawLine(uint16 x1, uint16 y1, uint16 x2, uint16 y2);                                                          /* slot 0x1f: drawLine (Bresenham) */
-void FAR CDECL gfx_setDrawColor(uint16 color);                                                                                    /* slot 0x20: set fill/draw colour */
 void FAR CDECL gfx_setColor(int color);                                                                                           /* slot 0x21: set fill/draw color */
 void FAR CDECL gfx_nop22();                                                                                                       /* slot 0x22: bare RETF no-op (does NOT reset blitOffset) */
 void FAR CDECL gfx_nop23();                                                                                                       /* slot 0x23: bare RETF no-op */

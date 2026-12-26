@@ -1467,11 +1467,6 @@ extern int16 lineX1, lineY1, lineX2, lineY2;
 void drawLineWrapper(void) {
     gfx_drawLine((uint16)lineX1, (uint16)lineY1, (uint16)lineX2, (uint16)lineY2);
 }
-/* Slot 0x20: register-called via the _gfx_setDrawColor shim — AH = fill colour.
- * Stores the clearRect/fill colour (MGRAPHIC slot 0x20 = `mov [fillColor],ah`). */
-void FAR CDECL gfx_setDrawColor(uint16 color) {
-    gfx_getState()->fillColor = (uint8)color;
-}
 void FAR CDECL gfx_nop23(void) { return; }
 /* Slot 0x25/0x28: fill the per-row dirty spans. minBuf points at the per-row
  * dirtyMinBuf; the matching dirtyMaxBuf sits 0x1b8 bytes after it. For each row
@@ -1576,96 +1571,6 @@ void FAR CDECL gfx_commitPage(void) {
 void FAR CDECL gfx_blitSpriteClipped(int16 *ptr) { gfx_blitSprite((struct SpriteParams *)ptr); }
 void FAR CDECL gfx_blitSpriteOpaque(int16 *ptr) { gfx_blitSprite((struct SpriteParams *)ptr); }
 
-/* ---- Slot 0x0b: gfx_complexRender — HUD pitch-ladder renderer ----
- * MGRAPHIC code @0x615. Register-called (via the _gfx_complexRender shim in
- * regshim.asm) with BX=row, DX=orientation(dl), CX=mode-gate(cl), SI=ladder
- * variant (0 or 2). It writes colour 0x0f into the back buffer along a column whose
- * X base + row Y-bounds come from a 12-word geometry table at MGRAPHIC data-seg
- * 0x1c84 (baked below — the disasm's `mov ds,0` is a relocated reference to the
- * overlay's data base, so the table is statically extractable, NOT seg-0 BSS):
- *   base[i]=0x1c84[i]   loY[i]=0x1c84[i+4]   hiY[i]=0x1c84[i+8]
- * It walks rows from BX downward by 2, drawing a 1/2/3-pixel-thick mark per row
- * driven by a cycling 1..10 thickness counter (init 0xA), the thickness running
- * left (SI==0) or right (SI!=0). egame's drawInstrumentGauges calls it twice
- * (SI=0 and SI=2).
- *
- * Performance note: egame computes BX via `sub word [g_tapeRenderX],AX` (egseg2.asm
- * :240) which can underflow to a large unsigned value, so BX may start far above
- * hiY. The original asm then burns up to ~32k cheap skip iterations decrementing
- * BX by 2 until it reaches the loY..hiY window — negligible in hand-asm, but slow
- * enough in C to look like a hang (it froze the flight on the first HUD frame).
- * Those leading iterations never draw, so we fast-forward over them, advancing
- * the iteration index `t` so the thickness counter keeps the exact same phase as
- * the naive loop would have at the first in-window row. */
-static const int g_ladderGeom[12] = {
-    71, 248, 120, 200, 26, 26, 68, 68, 86, 86, 98, 98};
-
-void FAR CDECL gfx_complexRender(int bxArg, int dxArg, int cxArg, int siArg) {
-    GfxState FAR *s = gfx_getState();
-    SDL_Surface *surf;
-    uint8 *page;
-    uint8 color = 0x0f;
-    int dir; /* +1 (SI!=0, cld) or -1 (SI==0, std) */
-    int wi;  /* word index into the geometry table */
-    uint16 base, loY, hiY;
-    uint16 bx;
-    long t; /* 1-based iteration index of the naive MGRAPHIC loop */
-    int cl = cxArg & 0xff;
-    int dl = dxArg & 0xff;
-
-    dir = (siArg == 0) ? -1 : 1; /* set from the ORIGINAL si (before +=4) */
-    bx = (uint16)(bxArg - 1);
-    if ((int8)dl >= 1) bx += 20; /* `cmp dl,1; jl` is a signed byte test */
-    if (cl != 0) {
-        siArg += 4;
-        bx++;
-    }
-
-    wi = siArg / 2; /* si is a byte offset; table is word-indexed */
-    if (wi < 0 || wi + 8 > 11) return;
-    base = (uint16)g_ladderGeom[wi];
-    loY = (uint16)g_ladderGeom[wi + 4];
-    hiY = (uint16)g_ladderGeom[wi + 8];
-
-    surf = ensurePage(0);
-    if (!surf) return;
-    page = (uint8 *)surf->pixels;
-    initRowOffsets();
-
-    /* Skip the leading non-drawing iterations (bx > hiY). bx steps by 2, so the
-     * first in-window value is bx - 2*ceil((bx-hiY)/2); advance t to match. The
-     * (uint16) cast yields the true unsigned gap even when bx underflowed. */
-    t = 1;
-    if (bx > hiY) {
-        long skip = ((long)(uint16)(bx - hiY) + 1L) / 2L;
-        bx = (uint16)(bx - (uint16)(skip * 2L));
-        t += skip;
-    }
-
-    for (;; t++) {
-        int phase, thickness;
-        if (bx < loY) break;           /* unsigned, matches `jc` */
-        phase = (int)((t - 1L) % 10L); /* thickness counter: 1..10 phase */
-        thickness = (phase == 0) ? 10 : phase;
-        if (bx <= hiY) { /* `ja` skips the store when bx>hiY */
-            uint16 dstOff = (uint16)(s->rowOffsets[bx] + base);
-            if (thickness == 5) {
-                page[dstOff] = color;
-                dstOff = (uint16)(dstOff + dir);
-                page[dstOff] = color;
-            } else if (thickness == 10) {
-                page[dstOff] = color;
-                dstOff = (uint16)(dstOff + dir);
-                page[dstOff] = color;
-                dstOff = (uint16)(dstOff + dir);
-                if (cl == 0) page[dstOff] = color;
-            } else {
-                page[dstOff] = color;
-            }
-        }
-        bx -= 2;
-    }
-}
 void FAR CDECL gfx_setBlitOffset2(void) {
     GfxState FAR *s = gfx_getState();
     s->blitOffset = 0;

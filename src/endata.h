@@ -71,8 +71,6 @@ extern struct SpriteParams spriteSamDef;
 extern struct SpriteParams spriteSamBlinkDef;
 extern struct SpriteParams spriteGroundDef;
 extern struct SpriteParams spriteGroundBlinkDef;
-extern struct SpriteParams spriteBombDef;
-extern struct SpriteParams spriteBombBlinkDef;
 extern struct SpriteParams spriteWaypointDef;
 extern struct SpriteParams spriteWaypointBlinkDef;
 extern int16 *debriefPage;

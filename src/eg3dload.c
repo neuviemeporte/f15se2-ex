@@ -158,7 +158,6 @@ void load3DT(char *fileName) {
 
 // ==== seg000:0x2e54 ====
 void load3DG() {
-    int16 unused_1, unused_2, unused_3;
     strcpyFromDot(regnStr, ".3dG");
     while ((fileHandle = openFile(regnStr, 0)) == NULL) {
         drawStringBothPages("Please insert scenario disk", 104, 40, 0x0f);

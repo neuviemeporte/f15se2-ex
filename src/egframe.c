@@ -41,7 +41,7 @@ int16 setCommWorldbufPtr();
 
 // ==== seg000:0x0720 ====
 void updateFrame(void) {
-    int16 tmp, unused;
+    int16 tmp;
     uint16 val;
     uint16 screenY;
     int16 i, objIdx;
@@ -425,7 +425,6 @@ skip_autopilot:
 
 // ==== seg000:0x14e8 ====
 void dispatchKeyScancode(void) {
-    int16 unused0, unused1, unused2, unused3, unused4, unused5, unused6, unused7;
     keyDispatch(keyScancode);
 }
 
@@ -560,7 +559,7 @@ void applyGravityFall() {
 
 // ==== seg000:0x18f6 ====
 void initFrameRandom(void) {
-    int16 seedSum, unused0, unused1, unused2;
+    int16 seedSum;
 
     seedRng();
     clearStatusPanel();

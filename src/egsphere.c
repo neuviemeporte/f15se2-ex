@@ -67,7 +67,7 @@ void drawProjectionSphere(int16 skyColor) {
         facePts[5] = foreY[ringIx + 1];
         facePts[6] = rearX[ringIx + 1];
         facePts[7] = rearY[ringIx + 1];
-        drawPolygonOutline(g_sphereColor, 4, facePts, ringIx + 0x60);
+        drawPolygonOutline(4, facePts, ringIx + 0x60);
         ringIx++;
     } while (ringIx < 16);
     g_sphereRingRadii[0] = g_viewPosZ / 0x200;
@@ -106,7 +106,7 @@ void drawProjectionSphere(int16 skyColor) {
         facePts[5] = foreY[ringIx + 1];
         facePts[6] = rearX[ringIx + 1];
         facePts[7] = rearY[ringIx + 1];
-        drawPolygonOutline(g_sphereColor, 4, facePts, ringIx + 0x70);
+        drawPolygonOutline(4, facePts, ringIx + 0x70);
         ringIx++;
     } while (ringIx < 16);
 }

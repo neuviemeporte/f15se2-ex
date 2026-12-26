@@ -17,7 +17,7 @@
 /* Private helpers for this translation unit. */
 int mapToScreenY(unsigned char mapCoord);
 int mapToScreenX(unsigned char mapCoord);
-void drawClippedLineEx(int x1, int y1, int x2, int y2, int cx1, int cy1, int cx2, int cy2, int flag);
+void drawClippedLineEx(int x1, int y1, int x2, int y2, int cx1, int cy1, int cx2, int cy2);
 void drawClippedLine(int x1, int y1, int x2, int y2);
 int drawEventSprite(int recordIdx);
 void drawMapPixel(int x, int y, int color);
@@ -27,8 +27,7 @@ unsigned int countFlightRecords(void);
 void showEventPopup(void);
 void drawFlightLine(int p1, int p2, int p3, int p4);
 char *formatFlightTime(int timeValue, char *buffer);
-void plotMapPoint(int x, int y, int color, int unused);
-void timerWait(unsigned int ticks);
+void plotMapPoint(int x, int y, int color);
 void processDebriefInput(const int16 *cursorBounds, const MenuItem *menuItem);
 void drawMenuItem(const MenuItem *items, unsigned int index, int16 *gfxPage);
 static void drawEventBlinkSprite(int recordIdx);
@@ -68,21 +67,8 @@ void computeMissionResult(void) {
     missionResult = gridFlags[gridX + gridY * 16] & 3;
 }
 
-void processMenuItems(MenuItem *items, int unused, int itemCount, int cursorStartX, int cursorStartY, int16 *gfxPage) {
-    char p[2];
-    char a[2];
-    char c[2];
+void processMenuItems(MenuItem *items, int itemCount, int cursorStartX, int cursorStartY, int16 *gfxPage) {
     int idx;
-    char f[2];
-    (void)unused;
-    p[0] = 0x0d;
-    p[1] = 0;
-    c[0] = 0x89;
-    c[1] = 0;
-    a[0] = 0x8d;
-    a[1] = 0;
-    f[0] = 0x80;
-    f[1] = 0;
     idx = 0;
     for (; idx < itemCount; idx++) {
         if (items[idx].state == 2) {
@@ -101,22 +87,9 @@ void processMenuItems(MenuItem *items, int unused, int itemCount, int cursorStar
 }
 
 // 224a
-int selectMenuItem(MenuItem *items, int unused, int itemCount, int16 *inputState, int16 *gfxPage) {
-    char p[2];
-    char c[2];
-    char e[2];
+int selectMenuItem(MenuItem *items, int itemCount, int16 *inputState, int16 *gfxPage) {
     int groupIdx;
-    char h[2];
     int curIdx;
-    (void)unused;
-    p[0] = 0x0d;
-    p[1] = 0;
-    e[0] = 0x89;
-    e[1] = 0;
-    c[0] = 0x8d;
-    c[1] = 0;
-    h[0] = 0x80;
-    h[1] = 0;
     debriefPresent();
     colorAnimEnabled = 0;
     curIdx = 0;
@@ -350,21 +323,11 @@ int isPointInRect(const MenuItem *p) {
 
 // 2bd1
 void drawMenuItem(const MenuItem *items, unsigned int index, int16 *gfxPage) {
-    char p[2];
-    char a[2];
     char prefix[2];
-    char d[2];
-    int m;
     char numBuf[22];
     unsigned int unitIdx;
-    p[0] = 0x0a;
-    p[1] = 0;
     prefix[0] = 0x89;
     prefix[1] = 0;
-    a[0] = 0x8d;
-    a[1] = 0;
-    d[0] = 0x80;
-    d[1] = 0;
     // 2c07
     if ((items[index].flags & MENUITEM_HAS_SPRITE) != 0) {
         // 2c1d
@@ -637,7 +600,7 @@ static void drawFullPathLines(unsigned int maxRecord) {
     while (++recIdx, (flightRecords[recIdx].status & STATUS_TYPE_MASK) != 0 && (unsigned)recIdx <= maxRecord) {
         gfx_setColor(0);
         if (recIdx == 0) {
-            plotMapPoint(flightRecords[0].mapX, flightRecords[0].mapY, 0, 0);
+            plotMapPoint(flightRecords[0].mapX, flightRecords[0].mapY, 0);
             prevX = flightRecords[0].mapX;
             prevY = flightRecords[0].mapY;
         } else {
@@ -795,10 +758,9 @@ int mapToScreenY(unsigned char mapCoord) {
     return ((unsigned int)mapCoord << 7) / MAP_SCALE_Y;
 }
 
-void plotMapPoint(int x, int y, int color, int unused) {
+void plotMapPoint(int x, int y, int color) {
     int sx;
     int sy;
-    (void)unused;
     sx = mapToScreenX(x);
     sy = mapToScreenY(y);
     if (color != -1 &&
@@ -810,24 +772,16 @@ void plotMapPoint(int x, int y, int color, int unused) {
     }
 }
 
-void timerWait(unsigned int ticks) {
-    timerCounter = 0;
-    setTimerIrqHandler();
-    while (ticks >= timerCounter) timerYield();
-    restoreTimerIrqHandler();
-}
-
 void drawFlightLine(int p1, int p2, int p3, int p4) {
-    drawClippedLineEx(mapToScreenX(p1), mapToScreenY(p2), mapToScreenX(p3), mapToScreenY(p4), mapViewX1, mapViewX2, mapViewY1, mapViewY2, 1);
+    drawClippedLineEx(mapToScreenX(p1), mapToScreenY(p2), mapToScreenX(p3), mapToScreenY(p4), mapViewX1, mapViewX2, mapViewY1, mapViewY2);
 }
 
 void drawClippedLine(int x1, int y1, int x2, int y2) {
-    drawClippedLineEx(x1, y1, x2, y2, mapViewX1, mapViewX2, mapViewY1, mapViewY2, 1);
+    drawClippedLineEx(x1, y1, x2, y2, mapViewX1, mapViewX2, mapViewY1, mapViewY2);
 }
 
-void drawClippedLineEx(int x1, int y1, int x2, int y2, int cx1, int cy1, int cx2, int cy2, int flag) {
+void drawClippedLineEx(int x1, int y1, int x2, int y2, int cx1, int cy1, int cx2, int cy2) {
     int w, h;
-    (void)flag;
     w = cy1 - cx1;
     h = cy2 - cx2;
     gfx_setBlitOffset(gfx_calcRowAddr(cx1, cx2));
@@ -854,7 +808,6 @@ void drawMapPixel(int x, int y, int color) {
 
 long calcMissionScore(int param) {
     int weaponCount;
-    int a;
     int recIdx;
     int ejected;
     long score;

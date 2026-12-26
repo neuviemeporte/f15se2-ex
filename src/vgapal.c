@@ -365,8 +365,6 @@ static void addCycle(int lo, int melo, int me, int mehi, int hi) {
  * The palette is always written here as 64-level.
  */
 static void buildPalette(void) {
-    int x = 0;
-
     /* Add the 16-color palette first */
     add16Color(0, 21, 42, 63);
 

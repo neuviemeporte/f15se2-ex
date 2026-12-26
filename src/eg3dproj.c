@@ -124,10 +124,8 @@ void projectObjects(int16 heading, int16 rangeGate, int32 worldX, int32 worldY, 
     int subIdx;
     int fracY;
     int sampleIdx;
-    int tmp0;
     int tileX;
     int tileY;
-    int tmp1;
     long scaled;
     int cell;
 
