@@ -5,7 +5,7 @@
  * Display-list -> structured Mesh decoder.
  *
  * A "model" in the original is a raw DOS display-list byte stream inside
- * g_world3dData, re-decoded every frame by the software rasterizer. A GPU
+ * world3dData, re-decoded every frame by the software rasterizer. A GPU
  * backend can't consume that, so this module parses the stream once into clean
  * geometry that can be uploaded to a VBO/IBO. The software backend keeps
  * rasterizing the raw stream (it's proven and low-end fast); this struct is the
@@ -19,13 +19,13 @@
  * Coordinates are model-space int16. Colours stay as the raw colorByte (final
  * palette index = colorLut[colorByte] + shade) so palette/shade changes need no
  * re-decode. The decoder resolves the shared-vertex indirection
- * (buf3d3_1/2/3 -> the vertexX / modelVertY / modelVertZ pools) into flat coords.
+ * (objectPointXSlots/2/3 -> the vertexX / modelVertY / modelVertZ pools) into flat coords.
  */
 
 #include "inttype.h"
 
-#define R3DMESH_MAX_LOD 6      /* g_curLod is 0..4; a few headers max */
-#define R3DMESH_MAX_VERTS 128  /* g_vtxCamX[121] caps per-model vertices */
+#define R3DMESH_MAX_LOD 6      /* mapDetailLevel is 0..4; a few headers max */
+#define R3DMESH_MAX_VERTS 128  /* vtxCamX[121] caps per-model vertices */
 #define R3DMESH_MAX_NORMALS 32 /* face-normal count is 5 bits (<=31) */
 #define R3DMESH_MAX_EDGES 256
 #define R3DMESH_MAX_FACES 256
@@ -65,7 +65,7 @@ typedef struct {
 } MeshLine;
 
 typedef struct {
-    int32 gateDistance; /* colorLut[0x10+bits] distance gate; -1 = terminal LOD */
+    int32 gateDistance; /* lodDistances[bits] distance gate; -1 = terminal LOD */
     uint8 form;         /* MESH_FORM_* */
     uint8 sortFlag;     /* nonzero if the object needs depth sorting (0x40 bit) */
 
@@ -101,10 +101,10 @@ typedef struct {
  * loaded game tables (eg3dload.c) via r3dmesh_useGamePools(), or NULL to skip
  * coordinate resolution (parse-only). */
 typedef struct {
-    const uint8 *idxX, *idxY, *idxZ; /* buf3d3_1/2/3: ref -> coord index */
+    const uint8 *idxX, *idxY, *idxZ; /* objectPointXSlots/2/3: ref -> coord index */
     const int16 *coordX, *coordY, *coordZ;
-    int nRefs;      /* size3d3_3 */
-    int nX, nY, nZ; /* size3d3_4/5/6 */
+    int nRefs;      /* sharedVertexCount */
+    int nX, nY, nZ; /* coordCountX/5/6 */
 } MeshVtxPools;
 
 /* Decode one LOD body (starting just after its 3-byte header, or at the model
@@ -118,10 +118,10 @@ int r3dmesh_decodeLod(const uint8 *body, const uint8 *limit,
  * skip to a sibling/shared header); the finest LOD is the near branch at every
  * header, so this never follows a skip and is immune to the signed/shared-skip
  * graph. The GPU backend uses the finest LOD always. Result lands in
- * out->lods[0] with out->nLods == 1. `colorLut`
+ * out->lods[0] with out->nLods == 1. `lodDistances`
  * supplies the distance gate (may be NULL). Returns body bytes consumed, or -1. */
 int r3dmesh_decode(const uint8 *model, const uint8 *limit,
-                   const MeshVtxPools *pools, const uint8 *colorLut,
+                   const MeshVtxPools *pools, const int16 *lodDistances,
                    Mesh *out);
 
 /* Whether the renderers can draw the model at `offset` in `data` without leaving
@@ -130,7 +130,7 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
 bool r3dmesh_check(const uint8 *data, int size, int offset, int nRefs);
 
 /* Bind `pools` to the currently loaded game vertex tables (the world-shape
- * shared pool: buf3d3_1/2/3 -> vertexX / modelVertY / modelVertZ). Aircraft view
+ * shared pool: objectPointXSlots/2/3 -> vertexX / modelVertY / modelVertZ). Aircraft view
  * models carry inline coords and ignore the pool. */
 void r3dmesh_gamePools(MeshVtxPools *pools);
 
@@ -140,7 +140,7 @@ void r3dmesh_gamePools(MeshVtxPools *pools);
  * point/edgerun/empty model or a decode error. Uses the game vertex pools. */
 int r3dmesh_boundRadius(const uint8 *model, const uint8 *limit);
 
-/* Run a self-test over every loaded world shape (buf3d3) using the game pools,
+/* Run a self-test over every loaded world shape (regionShapeOffsets) using the game pools,
  * cross-checking each non-terminal LOD's consumed length against the header's
  * declared skip offset (byte-exact). Logs a summary; returns the number of
  * shapes that failed to decode cleanly (0 = all good). */

@@ -44,7 +44,7 @@ const std::vector<Field> kTileObjectFields = {
 const std::vector<NamedSize> kWorldTables = {
     /* g_shapeTargetCategory: which weapons work against a shape */
     {"shape_target_category_table", 100},
-    /* g_tileKillTally in flight, then worldUnitFlags in the debriefing. The name stays
+    /* worldUnitFlags in flight and in the debriefing. The name stays
      * careful until the meaning of all bits is known. */
     {"kill_tally_or_unit_flags", 100},
     /* mission generation matches these with missionTable[].tensionMask */
@@ -52,7 +52,7 @@ const std::vector<NamedSize> kWorldTables = {
     {"terrain_grid", 256},
 };
 
-/* lookupGridCell() uses these as a hierarchy: a 4x4 top grid, a 16x16 grid, and then
+/* stLookupGridCell() uses these as a hierarchy: a 4x4 top grid, a 16x16 grid, and then
  * three levels of 4x4 subgrids that are selected by the cell above. */
 const std::vector<NamedSize> kGridLevels = {
     {"level4_top_grid", 16},

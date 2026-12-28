@@ -1,3 +1,4 @@
+/* eg3dmap.c - map objects (finding, replacing and hitting them), the terrain of the map displays, and drawing a 3D scene */
 #include "eg3dcam.h"
 #include "eg3dgrid.h"
 #include "eg3dmap.h"
@@ -5,230 +6,217 @@
 #include "eg3dvp.h"
 #include "egcode.h"
 #include "egdata.h"
-#include "egsphere.h"
+#include "egskygnd.h"
 #include "egtypes.h"
-#include "offsets.h"
 #include "log.h"
 #include "gfx_impl.h"
 #include "const.h"
-
 #include "comm.h"
 
-#include <dos.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+int16 tacmapZoomShiftBits;
+int16 addedTileIdx = 0;
+int16 tileSize = 0;
+int16 tilesPerSide = 0;
+int16 mapPixelX = 0;
+int16 mapPixelY = 0;
+int16 lodBit = 0;
+int16 passNo = 0;
+/* mapTileLodTable: LOD level selected per object pass, indexed by passNo (0..4) in
+   the tile-object draw loop; feeds mapDetailLevel / lookupGridCell. */
+extern const int16 mapTileLodTable[5] = {3, 4, 2, 3, 4};
 
 /* Private helpers for this translation unit. */
 void drawMapTiles(int16 originX, int16 originY, int16 zoomShift);
 void computeTileBounds(int16 *, int16 *, int16 *, int16 *);
-void worldToTileIndex(int16, int16, int16 *, int16 *);
+void screenToTileIndex(int16, int16, int16 *, int16 *);
 void drawMapTileObject(char FAR *, int16, int16);
 void drawModelPoint(int16 x, int16 y);
-void buildVertexSignMask(int16 screenX, int16 screenY);
+void findPlanesFacingUp();
 void projectModelVertices(int16 screenX, int16 screenY);
 int16 aspectScaleY(int16 screenY);
 
 struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY) {
-    // These locals keep single-letter names on purpose: MSC 5.1 hashes each
-    // name to a fixed stack-frame slot, and this frame (18 scalars, with two
-    // hash collisions and an int16-aliased-as-long scratch) only byte-matches the
-    // original with this exact layout. Renaming to descriptive names shifts the
-    // slots and breaks the match. See drawNearestTileObject() below for the same
-    // algorithm with readable names. Legend:
-    //   c = lod (detail level 1..2)      e = neighbour sample index 0..8
-    //   m = scaleCoordToLod() scratch (a 32-bit int now holds the whole value)
-    //   i = tileX     k = tileY          r = fracX     d = fracY  (query point)
-    //   a = neighbour col delta          b = neighbour row delta
-    //   o = baseDx    p = baseDy         (query point -> neighbour cell offset)
-    //   n = tile block index (process3dg)    f = entry index within the block
-    //   g = shape id/bits
-    //   h = objDx     j = objDy          (query point -> candidate object)
-    //   q = distance metric (best-so-far compare)
-    int16 p, q, a, r, b, c, d, e, f, g, h, i, j, k, n, o;
-    int32 m; /* the "int-aliased-as-long" scratch: must hold the full 20-bit fine coord */
+    int16 offsetX, tileNum;
+    uint32 scaledPos;
+    int16 gridRow, relY, tileCol, relX, curShape, entryIdx, ringIdx, fracY, lodIdx, fracX, gridDy, tileDist, gridDx, offsetY;
 
-    nearestTile.dist = 0x7fff;
-    for (c = 1; c <= 2; c++) {
-        for (e = 0; e < 9; e++) {
-            m = (int)scaleCoordToLod(c, worldX);
-            i = (int16)((unsigned)m >> 0xc);
-            r = m & 0xfff;
-            m = (int)scaleCoordToLod(c, worldY);
-            k = (int16)((unsigned)m >> 0xc);
-            d = m & 0xfff;
-            a = g_neighborSampling.gridX[e];
-            b = g_neighborSampling.gridY[e];
-            /* lut[delta] for delta in {-1,0,+1} is exactly delta*0x1000 (the
-             * original relied on lut[-1] aliasing gridY[10] in the struct — an
-             * out-of-bounds index). Multiply, don't shift: a/b may be negative. */
-            o = (int16)(a * 0x1000 - r + 0x800);
-            p = (int16)(b * 0x1000 - d + 0x800);
-            n = process3dg(c, i += a, k += b);
-            if (n != -1) {
-                g_curTileEntry = matrix3dt_2[c][n];
-                for (f = 0; matrix3dt[c][n] > f; f++) {
-                    if (g_unitSideTable[g_curTileEntry->shape & 0x7f] != 0) {
-                        h = o + g_curTileEntry->x;
-                        j = g_curTileEntry->y + p;
-                        q = (int16)(abs(h) + abs(j));
-                        if (c == 1) {
-                            q >>= 2;
+    hitTileObject.dist = 0x7fff;
+    for (lodIdx = 1; lodIdx <= 2; lodIdx++) {
+        for (ringIdx = 0; ringIdx < 9; ringIdx++) {
+            scaledPos = scaleCoordToLod(lodIdx, worldX);
+            tileCol = (int16)(scaledPos >> 12);
+            fracX = scaledPos & 0xfff;
+            scaledPos = scaleCoordToLod(lodIdx, worldY);
+            gridRow = (int16)(scaledPos >> 12);
+            fracY = scaledPos & 0xfff;
+            gridDx = neighborX[ringIdx];
+            gridDy = neighborY[ringIdx];
+            offsetX = (int16)(gridDx * 0x1000 - fracX + 0x800);
+            offsetY = (int16)(gridDy * 0x1000 - fracY + 0x800);
+            tileNum = lookupGridCell(lodIdx, tileCol += gridDx, gridRow += gridDy);
+            if (tileNum != -1) {
+                nextTileObj = terrainTileStarts[lodIdx][tileNum];
+                for (entryIdx = 0; entryIdx < tileObjectCounts[lodIdx][tileNum]; entryIdx++) {
+                    if (unitSideTable[nextTileObj->shape & OBJECT_ID_MASK] != 0) {
+                        relX = offsetX + nextTileObj->x;
+                        relY = nextTileObj->y + offsetY;
+                        tileDist = (int16)(abs(relX) + abs(relY));
+                        if (lodIdx == 1) {
+                            tileDist >>= 2;
                         } else {
-                            h = (int16)(h << 2);
-                            j = (int16)(j << 2);
+                            relX = (int16)(relX << 2);
+                            relY = (int16)(relY << 2);
                         }
-                        g = g_curTileEntry->shape;
-                        if ((g_curTileEntry->shape & 0x80) != 0 &&
-                            lookupTileEntry(c, f, i, k) != 0) {
-                            g = g_dynTileEntries[g_tileEntryIdx].shape;
+                        curShape = nextTileObj->shape;
+                        if ((nextTileObj->shape & TILESHAPE_REPLACED) != 0 &&
+                            findReplacedTileObject(lodIdx, entryIdx, tileCol, gridRow) != 0) {
+                            curShape = addedTileList[addedTileIdx].shape;
                         }
-                        /* bit 7 = "needs tile lookup" flag, not part of the index
-                         * (cf. eg3dproj.c, struct.h TileObject). When 0x80 is set
-                         * but no dynamic entry resolves (e.g. it was stored at a
-                         * different lod), the original left the flag in g and read
-                         * buf3d3[]/nearestTile.id out of bounds. Mask to the base
-                         * shape so both the model lookup and the id stay in range. */
-                        g &= 0x7f;
-                        if (q < nearestTile.dist) {
-                            g_modelStreamPtr = (char far *)(g_world3dData + buf3d3[g]);
-                            if (rdI16(g_modelStreamPtr) != 0 ||
-                                *((char far *)g_modelStreamPtr + 2) != 0 ||
-                                g_render3DTiles != 0) {
-                                nearestTile.lod = (uint8)c;
-                                nearestTile.subIndex = (uint8)f;
-                                nearestTile.tileX = (uint8)i;
-                                nearestTile.tileY = (uint8)k;
-                                nearestTile.entry = g_curTileEntry;
-                                nearestTile.id = g;
-                                nearestTile.dist = q;
-                                nearestTile.x = worldX + (int32)h;
-                                nearestTile.y = worldY + (int32)j;
+                        /* TILESHAPE_REPLACED is set for the tile type, so it is also seen in other cells that use the
+                         * same tile. Nothing is found for those, and the bit isn't part of the index. */
+                        curShape &= OBJECT_ID_MASK;
+                        if (tileDist < hitTileObject.dist) {
+                            modelStreamPtr = world3dData + regionShapeOffsets[curShape];
+                            if (rdI16(modelStreamPtr) != 0 ||
+                                *(modelStreamPtr + 2) != 0 ||
+                                render3DTiles != 0) {
+                                hitTileObject.lod = (uint8)lodIdx;
+                                hitTileObject.subIndex = (uint8)entryIdx;
+                                hitTileObject.tileX = (uint8)tileCol;
+                                hitTileObject.tileY = (uint8)gridRow;
+                                hitTileObject.entry = nextTileObj;
+                                hitTileObject.id = curShape;
+                                hitTileObject.dist = tileDist;
+                                hitTileObject.x = worldX + (int32)relX;
+                                hitTileObject.y = worldY + (int32)relY;
                             }
                         }
                     }
-                    g_curTileEntry++;
+                    nextTileObj++;
                 }
             }
         }
     }
-    if (nearestTile.dist != 0x7fff) {
-        return &nearestTile;
+    if (hitTileObject.dist != 0x7fff) {
+        return &hitTileObject;
     }
     return 0;
 }
 
-void addTileEntry(struct TileObject *rec, int16 value, char tag) {
+void replaceTileObject(struct TileObject *rec, int16 value, char tag) {
     /* The original has no limit here and overruns the table. */
-    if (g_tileEntryCount >= DYN_TILE_ENTRY_MAX) {
-        LogWarn(("addTileEntry: override table full, tile object %d keeps its shape", rec->id));
+    if (tileItemsUsed >= DYN_TILE_ENTRY_MAX) {
+        LogWarn(("replaceTileObject: override table full, tile object %d keeps its shape", rec->id));
         return;
     }
     rec->shapeOff = value;
     rec->flag = tag;
-    memcpy(&g_dynTileEntries[g_tileEntryCount++], &rec->lod, 8);
-    rec->entry->shape |= 0x80;
+    memcpy(&addedTileList[tileItemsUsed++], &rec->lod, 8);
+    rec->entry->shape |= TILESHAPE_REPLACED;
 }
 
-int16 lookupTileEntry(int16 lod, int16 subIndex, int16 tileX, int16 tileY) {
-    for (g_tileEntryIdx = g_tileEntryCount - 1; g_tileEntryIdx >= 0; g_tileEntryIdx--) {
-        if (g_dynTileEntries[g_tileEntryIdx].lod == lod &&
-            g_dynTileEntries[g_tileEntryIdx].subIndex == subIndex &&
-            g_dynTileEntries[g_tileEntryIdx].tileX == tileX &&
-            g_dynTileEntries[g_tileEntryIdx].tileY == tileY) {
-            return g_dynTileEntries[g_tileEntryIdx].value;
+int16 findReplacedTileObject(int16 lod, int16 subIndex, int16 tileX, int16 tileY) {
+    for (addedTileIdx = tileItemsUsed - 1; addedTileIdx >= 0; addedTileIdx--) {
+        if (addedTileList[addedTileIdx].lod == lod &&
+            addedTileList[addedTileIdx].subIndex == subIndex &&
+            addedTileList[addedTileIdx].tileX == tileX &&
+            addedTileList[addedTileIdx].tileY == tileY) {
+            return addedTileList[addedTileIdx].value;
         }
     }
     return 0;
 }
 
-void drawNearestTileObject(uint32 coord1, uint32 coord2, uint32 coord3) {
-    int16 yOff, fracX, lod, fracY, subIdx, relX, relY, tileX, tileY, cell, xOff;
-    uint32 scaled;
+void testInsideNearestObject(uint32 worldX, uint32 worldY, uint32 worldZ) {
+    int16 lodIdx, fracX, yOff, fracY, relX, objNum, relY, nearTileX, nearTileY, tileNum, offsetX;
+    uint32 scaledPos;
 
-    *(char *)&g_posVisibleFlag = 0;
-    nearestTile.dist = 0x7fff;
-    lod = 4;
-    scaled = scaleCoordToLod(lod, coord1);
-    tileX = (int16)(scaled >> 12);
-    fracX = (int16)scaled & 0xfff;
-    scaled = scaleCoordToLod(lod, coord2);
-    tileY = (int16)(scaled >> 12);
-    fracY = (int16)scaled & 0xfff;
-    g_viewPosZ = (int16)scaleCoordToLod(lod, coord3);
-    xOff = 0x800 - fracX;
+    insideObjectCount = 0;
+    hitTileObject.dist = 0x7fff;
+    lodIdx = 4;
+    scaledPos = scaleCoordToLod(lodIdx, worldX);
+    nearTileX = (int16)(scaledPos >> 12);
+    fracX = scaledPos & 0xfff;
+    scaledPos = scaleCoordToLod(lodIdx, worldY);
+    nearTileY = (int16)(scaledPos >> 12);
+    fracY = scaledPos & 0xfff;
+    viewPosZ = (int16)scaleCoordToLod(lodIdx, worldZ);
+    offsetX = 0x800 - fracX;
     yOff = 0x800 - fracY;
-    g_viewPosX = fracX - 0x800;
-    g_viewPosY = fracY - 0x800;
-    cell = process3dg(lod, tileX, tileY);
-    if (cell != -1) {
-        g_curTileEntry = matrix3dt_2[lod][cell];
-        for (subIdx = 1; subIdx < matrix3dt[lod][cell]; subIdx++) {
-            relX = g_curTileEntry->x + xOff;
-            relY = g_curTileEntry->y + yOff;
-            g_objDistance = (int16)(abs(relX) + abs(relY));
-            if (nearestTile.dist > g_objDistance) {
-                nearestTile.entry = g_curTileEntry;
-                nearestTile.dist = g_objDistance;
+    viewPosX = fracX - 0x800;
+    viewPosY = fracY - 0x800;
+    tileNum = lookupGridCell(lodIdx, nearTileX, nearTileY);
+    if (tileNum != -1) {
+        nextTileObj = terrainTileStarts[lodIdx][tileNum];
+        /* This counts from 1 but starts at the first object, so the last one is never tested. The first is the ground,
+         * but in most tiles with mountains the last is one of them, and can be flown through. */
+        for (objNum = 1; objNum < tileObjectCounts[lodIdx][tileNum]; objNum++) {
+            relX = nextTileObj->x + offsetX;
+            relY = nextTileObj->y + yOff;
+            objDistance = (int16)(abs(relX) + abs(relY));
+            if (hitTileObject.dist > objDistance) {
+                hitTileObject.entry = nextTileObj;
+                hitTileObject.dist = objDistance;
             }
-            g_curTileEntry++;
+            nextTileObj++;
         }
     }
-    if (nearestTile.dist != 0x7fff) {
-        g_curTileEntry = nearestTile.entry;
-        /* mask the 0x80 "needs tile lookup" flag off the buf3d3 index (see findNearestTileObject). */
-        g_modelStreamPtr = (char FAR *)(g_world3dData + buf3d3[nearestTile.entry->shape & 0x7f]);
-        g_objRelX = g_curTileEntry->x - g_viewPosX;
-        g_objRelY = g_curTileEntry->y - g_viewPosY;
-        g_objTransform[0] = g_curTileEntry->z - g_viewPosZ;
-        g_modelStreamPtr++;
-        *(uint8 *)&g_objRenderMode = 0;
-        g_objDistance = 0;
+    if (hitTileObject.dist != 0x7fff) {
+        nextTileObj = hitTileObject.entry;
+        modelStreamPtr = world3dData + regionShapeOffsets[hitTileObject.entry->shape & OBJECT_ID_MASK];
+        objRelX = nextTileObj->x - viewPosX;
+        objRelY = nextTileObj->y - viewPosY;
+        objTransform[0] = nextTileObj->z - viewPosZ;
+        modelStreamPtr++;
+        objSizeClass = 0;
+        objDistance = 0;
         advanceModelPointerLod();
-        if (*g_modelStreamPtr & 0x40) {
-            g_objHasRotation = 0;
-            rotatePoint3dFar();
+        if (*modelStreamPtr & MODELF_RAISED) {
+            objHasRotation = 0;
+            findVisiblePlanesFar();
         }
     }
 }
 
-void renderMapTerrain(const int16 *transform, int16 mapX, int16 mapY, int16 zoomShift) {
-    g_objShade = 0;
-    setup3DTransform(transform, 0, 0, 0, 0, 0, 0, 0);
-    /* clip-left / clip-top are 16-bit descriptor words (see setupViewport). */
-    gfx_setBlitOffset(gfx_calcRowAddr(transform[9], transform[7]));
+void renderMapTerrain(const struct PageDesc *viewParams, int16 mapX, int16 mapY, int16 zoomShift) {
+    objShade = 0;
+    beginScene(viewParams, 0, 0, 0, 0, 0, 0, 0);
+    gfx_setBlitOffset(gfx_calcRowAddr(viewParams->clipLeft, viewParams->clipTop));
     drawMapTiles(mapX, mapY, zoomShift);
-    rasterize3DWorld();
+    drawQueuedObjects();
 }
 
 void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
-    int16 maxTileY, screenY, minTileX, minTileY, subIdx, col, row, cell, maxTileX, screenX;
+    int16 dotY, endY, minTileX, objNum, minTileY, tileNum, gridRow, col, dotX, endX;
 
-    g_mapOriginX = (int16)(originX >> (char)zoomShift);
-    g_mapOriginY = (int16)(originY >> (char)zoomShift);
-    for (g_mapLodIndex = 4; g_mapLodIndex >= 0; g_mapLodIndex--) {
-        g_curLod = g_mapTileLodTable[g_mapLodIndex];
-        g_modelEvenOddBit = (g_mapLodIndex <= 1) ? 0x40 : 0;
-        g_tileZoomShift = (int16)(zoomShift - g_curLod * 2 + 8);
-        g_tileWorldSize = 0x1000 >> (char)g_tileZoomShift;
-        if (g_tileWorldSize > 16) {
-            g_tileGridDim = (int16)(4 << (8 - (char)g_curLod * 2));
-            computeTileBounds(&minTileX, &maxTileX, &minTileY, &maxTileY);
-            for (row = minTileY; row <= maxTileY; row++) {
-                for (col = minTileX; col <= maxTileX; col++) {
-                    screenX = (int16)(col * g_tileWorldSize - g_mapOriginX + (g_tileWorldSize >> 1));
-                    screenY = (int16)(row * g_tileWorldSize - g_mapOriginY + (g_tileWorldSize >> 1));
-                    cell = process3dg(g_curLod, col, row);
-                    if (cell != -1) {
-                        g_curTileEntry = matrix3dt_2[g_curLod][cell];
-                        for (subIdx = 0; matrix3dt[g_curLod][cell] > subIdx; subIdx++) {
-                            if (g_curTileEntry->z == 0) {
-                                g_modelStreamPtr = (char FAR *)(g_world3dData + buf3d3[g_curTileEntry->shape & 0x7f]);
-                                drawMapTileObject(g_modelStreamPtr,
-                                                  (int16)((g_curTileEntry->x >> (char)g_tileZoomShift) + screenX),
-                                                  (int16)((g_curTileEntry->y >> (char)g_tileZoomShift) + screenY));
+    mapPixelX = (int16)(originX >> zoomShift);
+    mapPixelY = (int16)(originY >> zoomShift);
+    for (passNo = 4; passNo >= 0; passNo--) {
+        mapDetailLevel = mapTileLodTable[passNo];
+        lodBit = (passNo <= 1) ? MODELF_RAISED : 0;
+        tacmapZoomShiftBits = (int16)(zoomShift - mapDetailLevel * 2 + 8);
+        tileSize = 0x1000 >> tacmapZoomShiftBits;
+        if (tileSize > 16) {
+            tilesPerSide = 4 << (8 - mapTileLodTable[passNo] * 2);
+            computeTileBounds(&minTileX, &endX, &minTileY, &endY);
+            for (gridRow = minTileY; gridRow <= endY; gridRow++) {
+                for (col = minTileX; col <= endX; col++) {
+                    dotX = (int16)(col * tileSize - mapPixelX + (tileSize >> 1));
+                    dotY = (int16)(gridRow * tileSize - mapPixelY + (tileSize >> 1));
+                    tileNum = lookupGridCell(mapDetailLevel, col, gridRow);
+                    if (tileNum != -1) {
+                        nextTileObj = terrainTileStarts[mapDetailLevel][tileNum];
+                        for (objNum = 0; objNum < tileObjectCounts[mapDetailLevel][tileNum]; objNum++) {
+                            if (nextTileObj->z == 0) {
+                                modelStreamPtr = world3dData + regionShapeOffsets[nextTileObj->shape & OBJECT_ID_MASK];
+                                drawMapTileObject(modelStreamPtr,
+                                                  (int16)((nextTileObj->x >> tacmapZoomShiftBits) + dotX),
+                                                  (int16)((nextTileObj->y >> tacmapZoomShiftBits) + dotY));
                             }
-                            g_curTileEntry++;
+                            nextTileObj++;
                         }
                     }
                 }
@@ -238,102 +226,99 @@ void drawMapTiles(int16 originX, int16 originY, int16 zoomShift) {
 }
 
 void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 *maxTileY) {
-    worldToTileIndex(0, 0, minTileX, minTileY);
+    screenToTileIndex(0, 0, minTileX, minTileY);
     if (*minTileX < 0) {
         *minTileX = 0;
     }
     if (*minTileY < 0) {
         *minTileY = 0;
     }
-    worldToTileIndex(g_clipMaxX, g_clipMaxY, maxTileX, maxTileY);
-    if (*maxTileX >= g_tileGridDim) {
-        *maxTileX = g_tileGridDim - 1;
+    screenToTileIndex(clipMaxX, clipMaxY, maxTileX, maxTileY);
+    if (*maxTileX >= tilesPerSide) {
+        *maxTileX = tilesPerSide - 1;
     }
-    if (*maxTileY >= g_tileGridDim) {
-        *maxTileY = g_tileGridDim - 1;
+    if (*maxTileY >= tilesPerSide) {
+        *maxTileY = tilesPerSide - 1;
     }
 }
 
-void worldToTileIndex(int16 worldX, int16 worldY, int16 *outCol, int16 *outRow) {
-    *outCol = (int16)((worldX - g_viewCenterX + g_mapOriginX) / g_tileWorldSize);
-    *outRow = (int16)(((worldY - g_viewCenterY) * 4 / 3 + g_mapOriginY) / g_tileWorldSize);
+void screenToTileIndex(int16 screenX, int16 screenY, int16 *outCol, int16 *outRow) {
+    *outCol = (int16)((screenX - viewCenterX + mapPixelX) / tileSize);
+    *outRow = (int16)(((screenY - viewCenterY) * 4 / 3 + mapPixelY) / tileSize);
 }
 
 void drawMapTileObject(char FAR *modelData, int16 screenX, int16 screenY) {
-    *(char FAR **)&g_modelStreamPtr = modelData;
-    g_modelStreamPtr++;
-    g_objDistance = 0;
+    modelStreamPtr = modelData;
+    modelStreamPtr++;
+    objDistance = 0;
     advanceModelPointerLod();
-    if ((*g_modelStreamPtr & 0x60) == 0x60) g_modelStreamPtr++; /* spin marker */
-    if (g_curLod >= 3) {
-        if ((**(char FAR **)&g_modelStreamPtr & 0x40) != g_modelEvenOddBit)
+    if ((*modelStreamPtr & 0x60) == 0x60) modelStreamPtr++; /* spin marker */
+    if (mapDetailLevel >= 3) {
+        if ((*modelStreamPtr & MODELF_RAISED) != lodBit)
             return;
     }
-    switch ((uint16)(uint8) * *(char FAR **)&g_modelStreamPtr & 0x3f) {
-    case 0x3e:
+    switch ((uint8)*modelStreamPtr & MODELTYPE_MASK) {
+    case MODELTYPE_POINT_CLOUD:
         return;
-    case 0x3f:
+    case MODELTYPE_POINT:
         drawModelPoint(screenX, screenY);
         return;
     }
-    buildVertexSignMask(screenX, screenY);
+    findPlanesFacingUp();
     projectModelVertices(screenX, screenY);
     projectModelEdgesFar();
     drawModelDisplayList();
 }
 
 void drawModelPoint(int16 x, int16 y) {
-    g_lineX2 = g_lineX1 = x + g_viewCenterX;
-    g_lineY2 = g_lineY1 = (int16)(-y + g_viewCenterY);
-    ++g_modelStreamPtr;
-    gfx_setColor((uint8)*g_modelStreamPtr++);
+    lineX2 = lineX1 = x + viewCenterX;
+    lineY2 = lineY1 = (int16)(-y + viewCenterY);
+    ++modelStreamPtr;
+    gfx_setColor((uint8)*modelStreamPtr++);
     drawClipLineGlobal();
 }
 
-void buildVertexSignMask(int16 screenX, int16 screenY) {
-    int32 bit;
+void findPlanesFacingUp() {
     int16 edgeIdx;
+    int32 vertexMask;
 
-    bit = 1L;
-    g_modelEdgeCount = (int16)(uint8)(*((*(char far **)&g_modelStreamPtr)++)) & 0x1f;
-    g_vtxSignMask.Lo = -1;
-    g_vtxSignMask.Hi = -1;
-    *(char *)&g_modelWideVtxFlag = (g_modelEdgeCount > 16) ? 1 : 0;
-    edgeIdx = 0;
-    while (edgeIdx < g_modelEdgeCount) {
-        g_modelStreamPtr += 4;
-        if (rdI16(g_modelStreamPtr) < 0) {
-            /* Lo:Hi are an adjacent int16 pair forming one 32-bit sign mask;
-             * access as int32 — native `long` would over-read 4 bytes past Hi. */
-            g_vtxSignMask.Value ^= bit;
+    vertexMask = 1L;
+    modelPlaneCount = (uint8)*modelStreamPtr++ & 0x1f;
+    visiblePlanesLo = -1;
+    visiblePlanesHi = -1;
+    modelWidePlaneMasks = (modelPlaneCount > 16) ? 1 : 0;
+    for (edgeIdx = 0; edgeIdx < modelPlaneCount; edgeIdx++) {
+        modelStreamPtr += 4;
+        if (rdI16(modelStreamPtr) < 0) {
+            visiblePlanesLo ^= (int16)vertexMask;
+            visiblePlanesHi ^= (int16)(vertexMask >> 16);
         }
-        g_modelStreamPtr += 4; /* int16 mask word read above (+2) + skip (+2) */
-        bit <<= 1;
-        edgeIdx++;
+        modelStreamPtr += 4; /* the word read above and the one after it */
+        vertexMask <<= 1;
     }
 }
 
 void projectModelVertices(int16 screenX, int16 screenY) {
-    int16 vtxIdx, vtxRef, packed, screenVtxX, screenVtxY;
+    int16 vtxIdx, packed, vertexData, screenVtxX, screenVtxY;
 
-    packed = (int16)(uint8) * *(char FAR **)&g_modelStreamPtr & 0x80;
-    g_modelVtxCount = (int16)(uint8)(*(*(char FAR **)&g_modelStreamPtr)++) & 0x7F;
-    for (vtxIdx = 0; vtxIdx < g_modelVtxCount; vtxIdx++) {
-        g_modelStreamPtr += (uint8)g_modelWideVtxFlag * 2 + 2;
+    packed = (uint8)*modelStreamPtr & MODELF_SHARED_VERTICES;
+    modelVtxCount = (uint8)*modelStreamPtr++ & 0x7F;
+    for (vtxIdx = 0; vtxIdx < modelVtxCount; vtxIdx++) {
+        modelStreamPtr += modelWidePlaneMasks * 2 + 2;
         if (packed != 0) {
-            vtxRef = (int16)(uint8)(*(*(char FAR **)&g_modelStreamPtr)++);
-            screenVtxX = (int16)((g_replayLog.vertexX[buf3d3_1[vtxRef]] >> g_tileZoomShift) + screenX);
-            screenVtxY = (int16)((((int16 *)g_modelVertY)[buf3d3_2[vtxRef]] >> g_tileZoomShift) + screenY);
+            vertexData = (uint8)*modelStreamPtr++;
+            screenVtxX = (int16)((pointVertPoolOfX[objectPointXSlots[vertexData]] >> tacmapZoomShiftBits) + screenX);
+            screenVtxY = (int16)((pointVertPoolOfY[objectPointYSlots[vertexData]] >> tacmapZoomShiftBits) + screenY);
         } else {
-            screenVtxX = (int16)((rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenX);
-            g_modelStreamPtr += 2;
-            screenVtxY = (int16)((rdI16(g_modelStreamPtr) >> g_tileZoomShift) + screenY);
-            g_modelStreamPtr += 4; /* consumed Y word (+2) + original skip (+2) */
+            screenVtxX = (int16)((rdI16(modelStreamPtr) >> tacmapZoomShiftBits) + screenX);
+            modelStreamPtr += 2;
+            screenVtxY = (int16)((rdI16(modelStreamPtr) >> tacmapZoomShiftBits) + screenY);
+            modelStreamPtr += 4; /* the Y word and the one after it */
         }
         vtxScratch.vproj.in[vtxIdx].num = 1;
         vtxScratch.vproj.in[vtxIdx].div = 1;
-        vtxScratch.vproj.x.v[vtxIdx] = screenVtxX + g_viewCenterX;
-        vtxScratch.vproj.y.v[vtxIdx] = -aspectScaleY(screenVtxY) + g_viewCenterY;
+        vtxScratch.vproj.x.v[vtxIdx] = screenVtxX + viewCenterX;
+        vtxScratch.vproj.y.v[vtxIdx] = -aspectScaleY(screenVtxY) + viewCenterY;
     }
 }
 
@@ -341,29 +326,28 @@ int16 aspectScaleY(int16 screenY) {
     return screenY - (screenY >> 2);
 }
 
-void setup3DTransform(const int16 *model, int16 angleX, int16 angleY, int16 angleZ, int16 posX, int16 posY, int16 posZ, int16 renderScene) {
-    setupViewport(model);
-    setViewRotation(angleX, angleY, angleZ);
+void beginScene(const struct PageDesc *viewParams, int16 heading, int16 pitch, int16 bank, int16 posX, int16 posY, int16 posZ, int16 renderScene) {
+    setupViewport(viewParams);
+    setViewRotation(heading, pitch, bank);
     setViewPosition(posX, posY, posZ);
     if (renderScene != 0) {
-        g_posVisibleFlag = 0;
-        if (g_detailLevel == DETAIL_LOW) {
-            g_offscreenRender = 1;
+        insideObjectCount = 0;
+        if (graphicsDetails == DETAIL_LOW) {
+            skipSharedVertices = 1;
         }
-        if (g_offscreenRender == 0) {
-            transformModelVerticesFar();
+        if (skipSharedVertices == 0) {
+            rotateSharedVerticesFar();
         }
-        drawProjectionSphere(model[2]);
+        drawHorizonGradient(viewParams->color);
     }
-    g_sortedObjCount = 0;
+    sortedObjCount = 0;
     /* Scaled by sim steps this frame so the spin advances at the sim rate, not
      * the (now higher) render rate; 0 on pure interpolation frames. */
-    g_spinAngle = (int16)(g_spinAngle - (g_simStepsThisFrame * (0x3000 / g_frameRateScaling)));
+    spinAngle = (int16)(spinAngle - (g_simStepsThisFrame * (0x3000 / framesPerSecond)));
 }
 
-void rasterize3DWorld(void) {
+void drawQueuedObjects(void) {
     renderSortedListFar();
     gfx_setBlitOffset2();
-    gfx_nop23();
-    g_offscreenRender = 0;
+    skipSharedVertices = 0;
 }

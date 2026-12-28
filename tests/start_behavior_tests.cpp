@@ -2,26 +2,27 @@
 //
 // The original auto-generated test was a 2600-line all-spy harness that pinned
 // the exact DOS I/O / gfx / pilot-roster call sequence of the whole START
-// mission generator. That machinery is gone or rewritten (the comm-bridge
-// world transfer became worldxfer, moveDst/setMoveDstComm7A were deleted) and
+// mission generator. That machinery is gone or rewritten and
 // the file/input paths block or need on-disk assets, so they can't run headless.
 //
 // What is still worth guarding is the pure math the generator relies on:
 // distance approximation, bearing computation, value clamping, and the grid-
 // reference formatting shown in the briefing. Those are deterministic (no RNG
 // sensitivity, no I/O), so they link the real code and assert exact results.
+#include "stmain.h"
 #include "comm.h"
 #include "const.h"
 #include "inttype.h"
+#include "sttypes.h"
 
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <string>
 
-int16 approxDistance(int16 dx, int16 dy);
-int16 calcBearing(int16 dx, int16 dy);
-int16 clampValue(int16 val, int16 lo, int16 hi);
+int rangeApprox(int dx, int dy);
+int16 computeBearing(int16 dx, int16 dy);
+int16 clampRange(int16 val, int16 lo, int16 hi);
 char *formatGridRef(int16 wx, int16 wy);
 void advanceCampaign(int16 missionFlown);
 
@@ -47,9 +48,9 @@ void require(bool condition, const char *message) {
     }
 }
 
-int bearing16(int dx, int dy) { return calcBearing(dx, dy) & kBearingMask; }
+int bearing16(int dx, int dy) { return computeBearing(dx, dy) & kBearingMask; }
 
-// Reference reimplementation of formatGridRef (reads gameData->theater), used to
+// Reference reimplementation of formatGridRef (reads gameVars->theater), used to
 // cross-check the real function without pinning a hand-computed string.
 std::string expectedGridRef(int16 wx, int16 wy, int theater) {
     char buf[5] = {};
@@ -75,15 +76,15 @@ std::string expectedGridRef(int16 wx, int16 wy, int theater) {
 
 std::string gridRef(int16 wx, int16 wy, int theater, struct Game &game) {
     game.theater = static_cast<int16>(theater);
-    gameData = &game;
+    gameVars = &game;
     return std::string(formatGridRef(wx, wy));
 }
 
 void testCampaign() {
     struct GameComm comm = {};
     struct Game game = {};
-    commData = &comm;
-    gameData = &game;
+    commonInfo = &comm;
+    gameVars = &game;
 
     game.theater = THEATER_LIBYA;
     game.difficulty = DIFFICULTY_PILOT;
@@ -115,7 +116,7 @@ void testCampaign() {
     advanceCampaign(1);
     require(game.theater == THEATER_VIETNAM, "a training mission does not advance the tour");
     comm.trainingFlag = 0;
-    game.campaignProgress = 1;
+    game.careerState = 1;
     advanceCampaign(1);
     require(game.theater == THEATER_VIETNAM, "the tour stops when the career has ended");
 }
@@ -123,17 +124,23 @@ void testCampaign() {
 } // namespace
 
 int main() {
+    std::srand(0x12345);
+    const int unseeded = std::rand();
+    std::srand(0x12345);
+    initGraphics();
+    require(std::rand() != unseeded, "initGraphics seeds the RNG");
+
     testCampaign();
 
-    // approxDistance: half the shorter axis plus the longer, capped at 0x7fff.
-    require(approxDistance(30, 40) == 55 && approxDistance(40, 30) == 55,
+    // rangeApprox: half the shorter axis plus the longer, capped at 0x7fff.
+    require(rangeApprox(30, 40) == 55 && rangeApprox(40, 30) == 55,
             "approxDistance is symmetric in its axes");
-    require(approxDistance(-30, -40) == 55,
+    require(rangeApprox(-30, -40) == 55,
             "approxDistance ignores sign");
-    require(approxDistance(30000, 30000) == kDistanceCap,
+    require(rangeApprox(30000, 30000) == kDistanceCap,
             "approxDistance saturates at the original 0x7fff ceiling");
 
-    // calcBearing: cardinal directions land on the exact 16-bit compass points.
+    // computeBearing: cardinal directions land on the exact 16-bit compass points.
     require(bearing16(0, 1) == BEARING_NORTH, "calcBearing north");
     require(bearing16(1, 0) == BEARING_EAST, "calcBearing east");
     require(bearing16(0, -1) == BEARING_SOUTH, "calcBearing south");
@@ -144,11 +151,11 @@ int main() {
     require(bearing16(-100, -100) == kBearingSouthwest, "calcBearing southwest diagonal");
     require(bearing16(-100, 100) == kBearingNorthwest, "calcBearing northwest diagonal");
 
-    // clampValue: hi cap, pass-through, lo floor, and the original underflow wrap.
-    require(clampValue(20, -10, 10) == 10, "clampValue caps above hi");
-    require(clampValue(5, -10, 10) == 5, "clampValue passes in-range values");
-    require(clampValue(-20, -10, 10) == -10, "clampValue floors above the -16384 wrap");
-    require(clampValue(-16384, -10, 10) == 10,
+    // clampRange: hi cap, pass-through, lo floor, and the original underflow wrap.
+    require(clampRange(20, -10, 10) == 10, "clampValue caps above hi");
+    require(clampRange(5, -10, 10) == 5, "clampValue passes in-range values");
+    require(clampRange(-20, -10, 10) == -10, "clampValue floors above the -16384 wrap");
+    require(clampRange(-16384, -10, 10) == 10,
             "clampValue wraps to hi at/below the original -0x4000 threshold");
 
     // formatGridRef: briefing grid label, cross-checked against the reference.

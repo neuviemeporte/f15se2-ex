@@ -9,7 +9,7 @@
 #include "gfx.h"
 #include "gfx_impl.h"
 #include "endata.h"
-#include "enbrief.h"
+#include "endbrui.h"
 #include "struct.h"
 #include "headless.h"
 #include "golden.h"
@@ -20,11 +20,10 @@
 #include <cstring>
 #include <iostream>
 
-// clearRect is declared per-program (endcode.h/stcode.h) with differing arg
-// names; declare it locally to avoid pulling in a program-specific header. Word
-// 0 of the pageDesc is the page index, word 3 the fill colour.
-void clearRect(int16 *pageDesc, int16 x1, int16 y1, int16 x2, int16 y2);
-void drawMenuItem(const MenuItem *items, unsigned int index, int16 *gfxPage);
+// clearRect is declared in shared/common.h with differing arg
+// names; declare it locally to avoid pulling in a program-specific header.
+void clearRect(struct PageDesc *pageDesc, int16 x1, int16 y1, int16 x2, int16 y2);
+void drawDebriefPanel(const MenuItem *items, unsigned int index, struct PageDesc *gfxPage);
 
 namespace {
 
@@ -41,7 +40,7 @@ enum GfxRenderConstant : int {
     kTransparentIndex = 0,
     // Font 0 is the fixed-pitch (advance 4) in-flight HUD font; every glyph.
     kFont0Advance = 4,
-    // gfx_setFont fallback advance for a NULL/absent table or a control char.
+    // gfx_charWidth fallback advance for a NULL/absent table or a control char.
     kFontFallbackAdvance = 8,
     // A char >= 0x80 is an inline colour escape: no glyph, zero advance.
     kColorEscapeChar = 0x90,
@@ -102,18 +101,18 @@ void test_pagePixels_and_alias() {
 
 // ---- clearRect fill + clamping --------------------------------------------
 void test_clearRect() {
-    int16 pd[4] = {0, 0, 0, 0};
-    pd[0] = 2;   /* target page */
-    pd[3] = 0x21; /* fill colour (clearRect reads word 3) */
+    struct PageDesc pd = {};
+    pd.page = 2;
+    pd.bgColor = 0x21;
     fillPageRaw(2, 0);
-    clearRect(pd, 10, 20, 15, 25);
+    clearRect(&pd, 10, 20, 15, 25);
     require(pagePixel(2, 10, 20) == 0x21 && pagePixel(2, 15, 25) == 0x21,
-            "clearRect fills the inclusive rectangle with pageDesc[3]");
+            "clearRect fills the inclusive rectangle with bgColor");
     require(pagePixel(2, 9, 20) == 0 && pagePixel(2, 16, 25) == 0,
             "clearRect leaves pixels outside the rectangle untouched");
     // Out-of-range x2/y2 clamp to the surface; a right/bottom-edge fill must not
     // crash or spill into the next row.
-    clearRect(pd, 315, 195, 400, 400);
+    clearRect(&pd, 315, 195, 400, 400);
     require(pagePixel(2, 319, 199) == 0x21, "clearRect clamps x2/y2 to the surface");
 }
 
@@ -123,25 +122,25 @@ void test_debriefAircraftName() {
     struct GameComm comm = {};
     struct Game game = {};
     MenuItem item = {};
-    int16 pageDesc[7] = {2, 0, 0, 0, 0, 0, 0};
+    struct PageDesc pageDesc = {2};
 
-    commData = &comm;
-    gameData = &game;
-    std::memset(flightDataBuf, 0, sizeof(flightDataBuf));
-    curRecordIdx = 0;
-    ejectedFlag = 0;
-    flightRecords[0].status = EVENT_SAM_KILL;
-    flightRecords[0].unitId = 0;
+    commonInfo = &comm;
+    gameVars = &game;
+    std::memset(missionTrackRecords, 0, sizeof(missionTrackRecords));
+    trackReplayPosition = 0;
+    doReplayRestart = 0;
+    missionTrackRecords[0].type = EVENT_AIRCRAFT_SHOT_DOWN;
+    missionTrackRecords[0].arg = 0;
     item.flags = MENUITEM_HAS_SPRITE | MENUITEM_SPRITE_BLINK;
-    drawMenuItem(&item, 0, pageDesc);
+    drawDebriefPanel(&item, 0, &pageDesc);
 
-    require(popupVisible == 1,
+    require(eventPopupShown == 1,
             "debrief renderer completes the aircraft-shot-down event path");
 }
 
 // ---- gfx_switchColor selective recolour -----------------------------------
 void test_switchColor() {
-    int16 pageDesc = 2;
+    struct PageDesc pageDesc = {2};
     fillPageRaw(2, 5);
     // Paint a lone pixel a different colour so we can prove only `oldColor`
     // pixels within the rect change.
@@ -152,20 +151,6 @@ void test_switchColor() {
     require(pagePixel(2, 30, 31) == 12, "gfx_switchColor replaces oldColor inside the rect");
     require(pagePixel(2, 30, 30) == 9, "gfx_switchColor leaves non-matching colours alone");
     require(pagePixel(2, 10, 10) == 5, "gfx_switchColor leaves pixels outside the rect alone");
-}
-
-// ---- gfx_copyRect between pages -------------------------------------------
-void test_copyRect() {
-    fillPageRaw(2, 0);
-    fillPageRaw(0, 0);
-    int16 srcDesc = 2;
-    // Stamp a 3x3 block of colour 7 on page 2.
-    gfx_switchColor(&srcDesc, 0, 0, 2, 2, 0, 7);
-    require(pagePixel(2, 1, 1) == 7, "fixture block present on source page");
-    gfx_copyRect(/*src*/ 2, 0, 0, /*dst*/ 0, 100, 50, 3, 3);
-    require(pagePixel(0, 100, 50) == 7 && pagePixel(0, 102, 52) == 7,
-            "gfx_copyRect copies the block to the destination page/offset");
-    require(pagePixel(0, 103, 50) == 0, "gfx_copyRect copies only the requested width");
 }
 
 // ---- gfx_blitSprite transparency (skip index 0) + edge clipping -----------
@@ -291,43 +276,41 @@ void test_dirtyRect2() {
     require(pagePixel(0, 0, 30) == 0, "gfx_dirtyRect2 treats a lo==hi==0 row as empty");
 }
 
-// ---- gfx_setFont advance-width rules --------------------------------------
+// ---- gfx_charWidth advance-width rules --------------------------------------
 void test_setFont() {
-    require(gfx_setFont('A', 0) == kFont0Advance && gfx_setFont(' ', 0) == kFont0Advance,
+    require(gfx_charWidth('A', 0) == kFont0Advance && gfx_charWidth(' ', 0) == kFont0Advance,
             "font 0 is fixed-pitch (advance 4)");
-    require(gfx_setFont('A', 2) == kFontFallbackAdvance,
+    require(gfx_charWidth('A', 2) == kFontFallbackAdvance,
             "an absent (NULL) font table falls back to advance 8");
-    require(gfx_setFont('A', 8) == kFontFallbackAdvance,
+    require(gfx_charWidth('A', 8) == kFontFallbackAdvance,
             "an out-of-range font index falls back to advance 8");
-    require(gfx_setFont(kColorEscapeChar, 0) == 0,
+    require(gfx_charWidth(kColorEscapeChar, 0) == 0,
             "a >=0x80 inline colour escape has zero advance");
-    require(gfx_setFont(0x10, 0) == kFontFallbackAdvance,
+    require(gfx_charWidth(0x10, 0) == kFontFallbackAdvance,
             "a control char below the first printable falls back to advance 8");
     // A real proportional font returns a positive, bounded advance for a glyph.
-    int w = gfx_setFont('W', 4);
+    int w = gfx_charWidth('W', 4);
     require(w > 0 && w <= 32, "a proportional font returns a positive bounded advance");
 }
 
 // ---- Bitmap glyph rasterization -------------------------------------------
 void test_drawStringBitmapBits() {
     static const uint32 kFont1AGoldenHash = 0x1f66d074u;
-    int16 params[11] = {};
-    params[0] = 2;
-    params[2] = 7;
-    params[4] = 10;
-    params[5] = 20;
-    params[6] = 1;
+    struct PageDesc params = {};
+    params.page = 2;
+    params.color = 7;
+    params.x = 10;
+    params.y = 20;
+    params.font = 1;
 
     fillPageRaw(2, 0);
-    gfx_drawString(params, "A");
+    gfx_drawString(&params, "A");
     require(pageHash(2) == kFont1AGoldenHash,
             "font rasterization consumes each packed glyph bit exactly once");
 }
 
-// ---- gfx_calcRowAddr / gfx_getRowOffset / blitOffset round-trip -----------
+// ---- gfx_calcRowAddr / blitOffset round-trip -----------
 void test_rowAddrAndBlitOffset() {
-    require(gfx_getRowOffset(0) == 0 && gfx_getRowOffset(5) == 5 * kLogicalWidth,
-            "gfx_getRowOffset returns row*320");
     // calcRowAddr takes (col, row) and returns rowTable[row]+col.
     require(gfx_calcRowAddr(3, 5) == 5 * kLogicalWidth + 3,
             "gfx_calcRowAddr(col,row) == row*320 + col");
@@ -359,7 +342,7 @@ void test_dacPalette() {
 // under test: a background fill, two recoloured rectangles, a diagonal line and
 // a transparent sprite. Kept self-contained so the golden is reproducible.
 void composeScene(int page) {
-    int16 pageDesc = (int16)page;
+    struct PageDesc pageDesc = {(int16)page};
     fillPageRaw(page, 1); /* background index 1 */
     // Two nested rectangles via switchColor (recolour the whole-page bg inside
     // each rect).
@@ -409,7 +392,7 @@ void test_goldenInitialStateInjection() {
         std::memcpy((uint8 *)dst->pixels + (size_t)y * dst->pitch,
                     (uint8 *)seed->pixels + (size_t)y * seed->pitch, dst->w);
     SDL_DestroySurface(seed);
-    int16 pageDesc = 2;
+    struct PageDesc pageDesc = {2};
     gfx_switchColor(&pageDesc, 40, 40, 100, 70, 12, 6); /* recolour the inner rect */
     require(golden_check(gfx_getPageSurface(2), "composed_scene_recolored"),
             "recolouring the injected initial state matches its golden");
@@ -428,7 +411,6 @@ int main() {
     test_clearRect();
     test_debriefAircraftName();
     test_switchColor();
-    test_copyRect();
     test_blitSprite();
     test_spriteBufExhaustion();
     test_drawLine();

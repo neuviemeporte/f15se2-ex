@@ -11,16 +11,15 @@
 // is never reached here and references render/timer/flight symbols from TUs this
 // isolation target doesn't compile. GNU/Clang drop that dead code via
 // --gc-sections; MSVC links whole objects, so the references need definitions.
-// aRegn_xxx backs egdata.c's regnStr global. None of these are ever called.
-char aRegn_xxx[] = "regn.xxx";
-void drawInstrumentGaugesFar(void) {}
+// None of these are ever called.
+void drawHudTapesFar(void) {}
 void timerPump(void) {}
 uint64 timerNowNs(void) { return 0; }
 void gfx_dacAnimate(void) {}
-void renderFrame(void) {}
+void renderView(void) {}
 void renderHudFrame() {}
 void stepFlightModel(void) {}
-void updateFrame(void) {}
+void updateMission(void) {}
 
 namespace {
 
@@ -61,8 +60,8 @@ void require(bool condition, const char *message) {
 void resetSysState() {
     std::memset(g_dacCalls, 0, sizeof(g_dacCalls));
     g_dacCallCount = 0;
-    g_horizonGroundColor = kGroundRampCopyColor;
-    g_nightMode = kNightModeOff;
+    horizonGroundColor = kGroundRampCopyColor;
+    nightMode = kNightModeOff;
 }
 
 } // namespace
@@ -87,19 +86,19 @@ int main() {
                 std::memcmp(g_dacCalls[1].data, dacValues, kGroundRampOffset) == 0,
             "setupDac loads day dacValues into the original second DAC register range");
     require(std::memcmp(g_dacCalls[1].data + kGroundRampOffset,
-                        g_dacGroundPaletteSrc,
+                        dacGroundPaletteSrc,
                         kGroundRampBytes) == 0,
             "setupDac loads the replacement ground ramp during day setup");
 
     // A theater with its own ground ramp may follow one that replaced it.
     resetSysState();
-    g_horizonGroundColor = kGroundRampSkipColor;
+    horizonGroundColor = kGroundRampSkipColor;
     setupDac();
     require(std::memcmp(g_dacCalls[1].data, dacValues, sizeof(dacValues)) == 0,
             "setupDac restores the built-in ground ramp for the original sentinel ground color");
 
     resetSysState();
-    g_nightMode = kNightModeOn;
+    nightMode = kNightModeOn;
     setupDac();
     require(g_dacCalls[1].data == otherDacValues,
             "setupDac selects the original night DAC table when night mode is active");

@@ -1,8 +1,8 @@
 // EGAME flight-math + attitude/orientation behavior tests (LINK_CORE).
 //
 // Exercises the real deterministic math against the linked core library: the
-// trig/fixed-point primitives (sine/cosine/fixedMulQ14/shiftLong*/clamp/bearing/
-// signedRatio16/valueToAngle/complementAngle/isqrt/hudPitchScale/randomRange) and
+// trig/fixed-point primitives (sine/cosine/fixedMulQ15Round/shiftLong*/clamp/bearing/
+// divideQ15/arcsine/arccosine/isqrt/hudPitchScale/randomRange) and
 // the orientation pipeline (rebuildOrientation/computeAttitudeAngles/
 // applyRotationDelta), all pure functions of game state. Golden values are
 // cross-checked against independent reimplementations that deliberately hit the
@@ -19,14 +19,13 @@
 #include <iostream>
 #include <utility>
 
-extern const int16 g_angleLut[];
+extern const int16 sineTable[];
 extern int rangeApprox(int deltaX, int deltaY);
 extern int16 sinMul(int16 angle, int16 value);
 extern int randomRange(int maxVal);
-extern uint16 signedRatio16(int16 numerator, int16 denominator);
-extern int valueToAngle(int value);
-extern int complementAngle(int value);
-extern int16 FAR CDECL hudSine(int16 angle);
+extern uint16 divideQ15(int16 numerator, int16 denominator);
+extern int arcsine(int value);
+extern int arccosine(int value);
 extern int FAR CDECL hudPitchScale(int ap);
 extern void applyRotationDelta(const int16 *matA, const int16 *matB);
 extern void computeAttitudeAngles(void);
@@ -69,9 +68,9 @@ void require(bool condition, const char *message) {
 int attitudeDecodeError(int head, int pitch, int roll) {
     int16 pose[9], rebuilt[9];
     buildRotationMatrixFar(pose, head, pitch, roll);
-    std::memcpy(g_orientMatrix, pose, sizeof(pose));
+    std::memcpy(orientMatrix, pose, sizeof(pose));
     computeAttitudeAngles();
-    buildRotationMatrixFar(rebuilt, g_ourHead, g_ourPitch, g_ourRoll);
+    buildRotationMatrixFar(rebuilt, ourHeading, ourPitch, ourRoll);
     int worst = 0;
     for (int i = 0; i < 9; ++i) {
         const int diff = std::abs(pose[i] - rebuilt[i]);
@@ -90,8 +89,8 @@ int expectedSine(int angle) {
     const unsigned wrapped = static_cast<uint16>(angle);
     const int idx = (wrapped >> 8) & kAngleFractionMask;
     const int frac = wrapped & kAngleFractionMask;
-    const int v0 = g_angleLut[idx];
-    const int v1 = g_angleLut[idx + 1];
+    const int v0 = sineTable[idx];
+    const int v1 = sineTable[idx + 1];
     const int32 step = static_cast<int32>(v1 - v0) * frac;
     return v0 + sar32(step + kSineRound, 8);
 }
@@ -156,9 +155,9 @@ int expectedValueToAngle(int value) {
     const int magnitude = std::abs(value);
     int angle = 0;
     for (int tableIndex = (magnitude >> kAsinTableShift) + 1; tableIndex >= 0; --tableIndex) {
-        if (g_angleLut[tableIndex] <= magnitude) {
-            const int tableSpan = g_angleLut[tableIndex + 1] - g_angleLut[tableIndex];
-            angle = static_cast<int>((static_cast<long>(magnitude - g_angleLut[tableIndex]) *
+        if (sineTable[tableIndex] <= magnitude) {
+            const int tableSpan = sineTable[tableIndex + 1] - sineTable[tableIndex];
+            angle = static_cast<int>((static_cast<long>(magnitude - sineTable[tableIndex]) *
                                       kWordDegreeStep) /
                                      static_cast<long>(tableSpan)) +
                     tableIndex * kWordDegreeStep;
@@ -183,7 +182,7 @@ int expectedIsqrt(int value) {
 } // namespace
 
 int main() {
-    // --- trig lookup: sine / cosine / hudSine -------------------------------
+    // --- trig lookup: sine / cosine -----------------------------------------
     const int sampleAngles[] = {
         0,
         1,
@@ -204,7 +203,6 @@ int main() {
     for (int angle : sampleAngles) {
         require(sine(angle) == expectedSine(angle), "sine interpolation matches original lookup");
         require(cosine(angle) == expectedSine(angle + kAngleQuarterTurn), "cosine is sine plus quarter turn");
-        require(hudSine(angle) == expectedSine(angle), "HUD sine matches original lookup");
     }
 
     // --- fixed-point multiply + 32-bit shift helpers ------------------------
@@ -213,7 +211,7 @@ int main() {
     };
     for (int a : wordSamples) {
         for (int b : wordSamples) {
-            require(fixedMulQ14(a, b) == expectedFixedMulQ14(a, b),
+            require(fixedMulQ15Round(a, b) == expectedFixedMulQ14(a, b),
                     "fixedMulQ14 preserves original rounding");
         }
     }
@@ -238,7 +236,7 @@ int main() {
     for (int value : clampSamples) {
         require(clampRange(value, -10, 10) == expectedClampRange(value, -10, 10),
                 "clampRange preserves wrap-floor high clamp");
-        require(egClampValue(value, -10, 10) == (value > 10 ? 10 : (value < -10 ? -10 : value)),
+        require(clampValue(value, -10, 10) == (value > 10 ? 10 : (value < -10 ? -10 : value)),
                 "egClampValue is plain clamp");
         require(signOf(value) == (value == 0 ? 0 : (value > 0 ? 1 : -1)), "signOf matches original");
     }
@@ -273,22 +271,22 @@ int main() {
                 "cosMul matches original fixed multiply");
     }
 
-    // --- signed ratio + inverse trig (valueToAngle / complementAngle) -------
+    // --- signed ratio + inverse trig (arcsine / arccosine) -------
     for (auto [num, den] : {
              std::pair{0, 1}, std::pair{1, 1}, std::pair{-1, 1}, std::pair{1, -1}, std::pair{-1, -1},
              std::pair{16383, 32767}, std::pair{-16383, 32767}, std::pair{32767, 32767},
              std::pair{-32767, 32767}, std::pair{-12000, -24000}, std::pair{12345, 23456},
          }) {
-        require(static_cast<uint16>(signedRatio16(num, den)) == expectedSignedRatio16(num, den),
+        require(static_cast<uint16>(divideQ15(num, den)) == expectedSignedRatio16(num, den),
                 "signedRatio16 returns original 16-bit quotient bit pattern");
     }
     const int inverseTrigSamples[] = {
         -32768, -32767, -4096, -2048, -513, -512, -1, 0, 1, 511, 512, 2048, 4096, 32766, 32767,
     };
     for (int value : inverseTrigSamples) {
-        require(static_cast<uint16>(valueToAngle(value)) == static_cast<uint16>(expectedValueToAngle(value)),
+        require(static_cast<uint16>(arcsine(value)) == static_cast<uint16>(expectedValueToAngle(value)),
                 "valueToAngle matches original table interpolation");
-        require(static_cast<uint16>(complementAngle(value)) ==
+        require(static_cast<uint16>(arccosine(value)) ==
                     static_cast<uint16>(kAngleQuarterTurn - expectedValueToAngle(value)),
                 "complementAngle is quarter turn minus valueToAngle");
     }
@@ -312,88 +310,88 @@ int main() {
     }
 
     // --- rebuildOrientation + computeAttitudeAngles round trip --------------
-    // Orientation math is pure: rebuildOrientation builds g_orientMatrix from the
+    // Orientation math is pure: rebuildOrientation builds orientMatrix from the
     // Euler attitude via the real buildRotationMatrixFar; computeAttitudeAngles
-    // recovers the attitude (valueToAngle/complementAngle/signedRatio16 path).
-    g_ourHead = g_ourPitch = g_ourRoll = 0;
-    g_orientationDirty = 1;
-    g_rotationCounter = 99;
+    // recovers the attitude (arcsine/arccosine/divideQ15 path).
+    ourHeading = ourPitch = ourRoll = 0;
+    orientationDirty = 1;
+    rotationCounter = 99;
     rebuildOrientation();
-    require(g_orientationDirty == 0 &&
-                g_rotationCounter == 0 &&
-                g_orientMatrix[0] == kQ15ZeroAngleProduct &&
-                g_orientMatrix[4] == kQ15ZeroAngleProduct &&
-                g_orientMatrix[8] == kQ15ZeroAngleProduct,
+    require(orientationDirty == 0 &&
+                rotationCounter == 0 &&
+                orientMatrix[0] == kQ15ZeroAngleProduct &&
+                orientMatrix[4] == kQ15ZeroAngleProduct &&
+                orientMatrix[8] == kQ15ZeroAngleProduct,
             "rebuildOrientation rebuilds the original zero-angle matrix and clears dirty state");
     computeAttitudeAngles();
-    require(g_ourHead == 0 && g_ourPitch == 0 && g_ourRoll == 0,
+    require(ourHeading == 0 && ourPitch == 0 && ourRoll == 0,
             "computeAttitudeAngles recovers original zero attitude from identity orientation");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[2] = kAttitudeWideComponent;
-    g_orientMatrix[3] = kAttitudeWideComponent;
-    g_orientMatrix[4] = kAttitudeNarrowComponent;
-    g_orientMatrix[5] = 0;
-    g_orientMatrix[8] = kAttitudeNarrowComponent;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[2] = kAttitudeWideComponent;
+    orientMatrix[3] = kAttitudeWideComponent;
+    orientMatrix[4] = kAttitudeNarrowComponent;
+    orientMatrix[5] = 0;
+    orientMatrix[8] = kAttitudeNarrowComponent;
     computeAttitudeAngles();
-    require(g_ourHead == complementAngle(std::abs(static_cast<int>(
+    require(ourHeading == arccosine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(kAttitudeNarrowComponent, kQ15Identity))))) &&
-                g_ourRoll == complementAngle(std::abs(static_cast<int>(
+                ourRoll == arccosine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(kAttitudeNarrowComponent, kQ15Identity))))),
             "computeAttitudeAngles uses original complement-angle path for wide heading and roll components");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[2] = kAttitudeNarrowComponent;
-    g_orientMatrix[3] = kAttitudeNarrowComponent;
-    g_orientMatrix[4] = -kAttitudeNarrowComponent;
-    g_orientMatrix[5] = 0;
-    g_orientMatrix[8] = -kAttitudeNarrowComponent;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[2] = kAttitudeNarrowComponent;
+    orientMatrix[3] = kAttitudeNarrowComponent;
+    orientMatrix[4] = -kAttitudeNarrowComponent;
+    orientMatrix[5] = 0;
+    orientMatrix[8] = -kAttitudeNarrowComponent;
     computeAttitudeAngles();
-    require(g_ourHead == 0x8000 - valueToAngle(std::abs(static_cast<int>(
+    require(ourHeading == 0x8000 - arcsine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(kAttitudeNarrowComponent, kQ15Identity))))) &&
-                g_ourRoll == 0x8000 - valueToAngle(std::abs(static_cast<int>(
+                ourRoll == 0x8000 - arcsine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(kAttitudeNarrowComponent, kQ15Identity))))),
             "computeAttitudeAngles preserves original positive/negative quadrant folding");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[2] = -kAttitudeNarrowComponent;
-    g_orientMatrix[3] = -kAttitudeNarrowComponent;
-    g_orientMatrix[4] = kAttitudeNarrowComponent;
-    g_orientMatrix[5] = 0;
-    g_orientMatrix[8] = kAttitudeNarrowComponent;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[2] = -kAttitudeNarrowComponent;
+    orientMatrix[3] = -kAttitudeNarrowComponent;
+    orientMatrix[4] = kAttitudeNarrowComponent;
+    orientMatrix[5] = 0;
+    orientMatrix[8] = kAttitudeNarrowComponent;
     computeAttitudeAngles();
-    require(static_cast<uint16>(g_ourHead) == static_cast<uint16>(-valueToAngle(std::abs(static_cast<int>(
+    require(static_cast<uint16>(ourHeading) == static_cast<uint16>(-arcsine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(-kAttitudeNarrowComponent, kQ15Identity)))))) &&
-                static_cast<uint16>(g_ourRoll) == static_cast<uint16>(0x10000 - valueToAngle(std::abs(static_cast<int>(
+                static_cast<uint16>(ourRoll) == static_cast<uint16>(0x10000 - arcsine(std::abs(static_cast<int>(
                 static_cast<int16>(expectedSignedRatio16(-kAttitudeNarrowComponent, kQ15Identity)))))),
             "computeAttitudeAngles preserves original negative/positive quadrant folding");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[2] = 0;
-    g_orientMatrix[3] = 0;
-    g_orientMatrix[4] = -kAttitudeNarrowComponent;
-    g_orientMatrix[5] = 0;
-    g_orientMatrix[8] = -kAttitudeNarrowComponent;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[2] = 0;
+    orientMatrix[3] = 0;
+    orientMatrix[4] = -kAttitudeNarrowComponent;
+    orientMatrix[5] = 0;
+    orientMatrix[8] = -kAttitudeNarrowComponent;
     computeAttitudeAngles();
-    require(static_cast<uint16>(g_ourHead) == kAngleHalfTurn &&
-                static_cast<uint16>(g_ourRoll) == kAngleHalfTurn,
+    require(static_cast<uint16>(ourHeading) == kAngleHalfTurn &&
+                static_cast<uint16>(ourRoll) == kAngleHalfTurn,
             "computeAttitudeAngles preserves original high-byte quadrant add for zero/negative axes");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[5] = kQ15Identity; /* +1.0 sine input maps pitch to the -90 degree dirty band. */
-    g_orientationDirty = 0;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[5] = kQ15Identity; /* +1.0 sine input maps pitch to the -90 degree dirty band. */
+    orientationDirty = 0;
     computeAttitudeAngles();
-    require(g_orientationDirty == 1,
+    require(orientationDirty == 1,
             "computeAttitudeAngles dirties orientation in the original negative near-vertical pitch band");
 
-    std::memset(g_orientMatrix, 0, sizeof(int16) * 9);
-    g_orientMatrix[0] = g_orientMatrix[4] = g_orientMatrix[8] = kQ15Identity;
-    g_rollWasNonzero = 1;
-    g_orientationDirty = 0;
+    std::memset(orientMatrix, 0, sizeof(int16) * 9);
+    orientMatrix[0] = orientMatrix[4] = orientMatrix[8] = kQ15Identity;
+    rollWasNonzero = 1;
+    orientationDirty = 0;
     computeAttitudeAngles();
-    require(g_ourRoll == 0 && g_orientationDirty == 1,
+    require(ourRoll == 0 && orientationDirty == 1,
             "computeAttitudeAngles preserves original roll-was-nonzero dirty guard");
-    g_rollWasNonzero = 0;
+    rollWasNonzero = 0;
 
     // --- attitude decode never changes the orientation ----------------------
     // Diverges from the original, which flipped or mirrored some of these poses:
@@ -424,14 +422,14 @@ int main() {
     int16 identityB[9] = {};
     identityA[0] = identityA[4] = identityA[8] = kQ15Identity;
     identityB[0] = identityB[4] = identityB[8] = kQ15Identity;
-    g_rotationCounter = kRotationDirtyPeriod - 1;
-    g_orientationDirty = 0;
+    rotationCounter = kRotationDirtyPeriod - 1;
+    orientationDirty = 0;
     applyRotationDelta(identityA, identityB);
-    require(g_rotationCounter == kRotationDirtyPeriod &&
-                g_orientationDirty == 1 &&
-                g_orientMatrix[0] == kQ15ZeroAngleProduct &&
-                g_orientMatrix[4] == kQ15ZeroAngleProduct &&
-                g_orientMatrix[8] == kQ15ZeroAngleProduct,
+    require(rotationCounter == kRotationDirtyPeriod &&
+                orientationDirty == 1 &&
+                orientMatrix[0] == kQ15ZeroAngleProduct &&
+                orientMatrix[4] == kQ15ZeroAngleProduct &&
+                orientMatrix[8] == kQ15ZeroAngleProduct,
             "applyRotationDelta multiplies matrices and dirties orientation every original eighth rotation");
 
     std::cout << "original_behavior_tests passed\n";

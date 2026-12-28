@@ -63,8 +63,8 @@ static void ringPush(uint16 word) {
 
 void input_ringReset(void) {
     ringHead = ringTail = 0;
-    g_joyRawX = 0x80;
-    g_joyRawY = 0x80;
+    joyRawX = 0x80;
+    joyRawY = 0x80;
 }
 
 bool input_keyWaiting(void) {
@@ -474,8 +474,8 @@ static void menuKeyDown(const SDL_Event *ev) {
 static void updateStick(void) {
     const bool *ks = SDL_GetKeyboardState(NULL);
     const Uint8 LO = 0x26, HI = 0xDA; /* centre 0x80 -/+ 0x5A */
-    Uint8 x = 0x80;                   /* g_joyRawX = roll  (left = LO, right = HI) */
-    Uint8 y = 0x80;                   /* g_joyRawY = pitch (up   = LO, down  = HI) */
+    Uint8 x = 0x80;                   /* joyRawX = roll  (left = LO, right = HI) */
+    Uint8 y = 0x80;                   /* joyRawY = pitch (up   = LO, down  = HI) */
 
     if (ks[SDL_SCANCODE_UP] || ks[SDL_SCANCODE_KP_8]) y = LO;
     if (ks[SDL_SCANCODE_DOWN] || ks[SDL_SCANCODE_KP_2]) y = HI;
@@ -499,16 +499,16 @@ static void updateStick(void) {
         x = HI;
     }
 
-    g_joyRawX = x;
-    g_joyRawY = y;
+    joyRawX = x;
+    joyRawY = y;
 }
 
 /* Gamepad flight bindings ----------------------------------------------------
  * The left stick (roll/pitch) and the fire triggers (RT guns, LT missiles) are
  * read directly by the game through joystick.c. The remaining cockpit actions
  * are discrete keystrokes, so we feed the corresponding BIOS key word into the
- * same ring the keyboard uses: stepFlightModel reads one keyScancode per frame
- * and both it (throttle) and keyDispatch (egkeys.c: weapons, views,
+ * same ring the keyboard uses: stepFlightModel reads one lastKeyPress per frame
+ * and both it (throttle) and handleControls (egkeys.c: weapons, views,
  * countermeasures, ...) act on it. Everything is edge-triggered (one press =
  * one keystroke) except thrust, which auto-repeats while held.
  *
@@ -580,7 +580,7 @@ static void rightStickView(void) {
 }
 
 static void pollGamepadFlight(void) {
-    /* Weapon-select keys 's'/'m'/'g' cycle missileSpecIndex 0->1->2; rotate
+    /* Weapon-select keys 's'/'m'/'g' cycle weaponSlotIndex 0->1->2; rotate
      * through them so one button toggles the loadout. */
     static const uint16 weaponKeys[3] = {0x1f73, 0x326d, 0x2267};
     static int weaponSel = 0;

@@ -1,5 +1,5 @@
-// LINK_CORE + headless. END's per-tick quit guard checkQuitFlag(): when quitFlag
-// is set it tears down (cleanup + restoreCbreakHandler) and exit(0)s; when clear
+// LINK_CORE + headless. END's per-tick quit guard checkQuitFlag(): when cbreakHit
+// is set it tears down (cleanup) and exit(0)s; when clear
 // it must return to the caller. Both branches are observed in forked children so
 // the "returns without exiting" case is actually verified (not just asserted) —
 // the child reaching a distinct sentinel code proves control flow returned.
@@ -29,7 +29,7 @@ void require(bool condition, const char *message) {
     }
 }
 
-// Run checkQuitFlag() in a child with the given quitFlag and return the child's
+// Run checkQuitFlag() in a child with the given cbreakHit and return the child's
 // exit status. If checkQuitFlag returns, the child reaches exit(kReturnedSentinel).
 // Observing exit() vs return requires forked children, so this is POSIX-only.
 #if !defined(_WIN32)
@@ -37,7 +37,7 @@ int runInChild(int flag) {
     const pid_t child = fork();
     require(child >= 0, "test should be able to fork for checkQuitFlag behavior");
     if (child == 0) {
-        quitFlag = flag;
+        cbreakHit = flag;
         checkQuitFlag();
         std::exit(kReturnedSentinel); /* only reached if checkQuitFlag returned */
     }
@@ -54,10 +54,10 @@ int runInChild(int flag) {
 int main() {
     test_headless_init();
 
-    require(runInChild(/*quitFlag=*/0) == kReturnedSentinel,
-            "checkQuitFlag returns to its caller (no teardown/exit) when quitFlag is clear");
-    require(runInChild(/*quitFlag=*/1) == 0,
-            "checkQuitFlag cleans up and exit(0)s when quitFlag is set");
+    require(runInChild(/*cbreakHit=*/0) == kReturnedSentinel,
+            "checkQuitFlag returns to its caller (no teardown/exit) when cbreakHit is clear");
+    require(runInChild(/*cbreakHit=*/1) == 0,
+            "checkQuitFlag cleans up and exit(0)s when cbreakHit is set");
 
     std::cout << "end_runtime_behavior_tests passed\n";
     return 0;

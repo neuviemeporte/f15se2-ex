@@ -11,7 +11,7 @@
 #include <thread>
 
 extern int kbhit(void);
-extern void waitForKeyPress(void);
+extern void pauseUntilKey(void);
 
 namespace {
 
@@ -142,7 +142,7 @@ int main() {
     require(SDL_Init(SDL_INIT_VIDEO), "SDL initializes headless for input behavior tests");
 
     resetInputState();
-    require(g_joyRawX == kStickCenter && g_joyRawY == kStickCenter,
+    require(joyRawX == kStickCenter && joyRawY == kStickCenter,
             "setInt9Handler recenters the raw keyboard-stick axes");
 
     pushKey(SDL_SCANCODE_R);
@@ -257,11 +257,11 @@ int main() {
     // The flight pause loop must ignore another Alt-P and block for a real
     // resume key without advancing simulation timing while paused.
     resetInputState();
-    g_frameTimingAccum = kPauseTimingValue;
+    frameTimingAccum = kPauseTimingValue;
     pushKey(SDL_SCANCODE_P, SDL_KMOD_ALT);
     pushKey(SDL_SCANCODE_ESCAPE);
-    waitForKeyPress();
-    require(g_frameTimingAccum == kPauseTimingValue,
+    pauseUntilKey();
+    require(frameTimingAccum == kPauseTimingValue,
             "waitForKeyPress ignores repeated Alt-P and restores frame timing");
     require(kbhit() == 0,
             "waitForKeyPress consumes the resume key after repeated Alt-P");
@@ -285,7 +285,6 @@ int main() {
     require(readCount == kRingStoredCapacity,
             "key ring drops overflow after its one-empty-slot capacity");
 
-    restoreInt9Handler();
     SDL_Quit();
     std::cout << "input_behavior_tests passed\n";
     return 0;

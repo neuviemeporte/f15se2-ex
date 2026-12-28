@@ -50,7 +50,7 @@ static int s_vrEyes;     /* eyes to render this flight frame (xr_beginFrame); 0 
 static int s_vrSkyIdx;   /* sky palette index for the eye clears */
 static float s_vrFarGl;  /* far depth gate in camera-space units, for the eye projection */
 static float s_vrHeadRot[9]; /* head orientation this frame (xr_headRotation, row-major) */
-static int s_vrViewPosZ;     /* scene g_viewPosZ (the tile walk reuses the global) */
+static int s_vrViewPosZ;     /* scene viewPosZ (the tile walk reuses the global) */
 #ifdef F15_VR
 /* Camera-space units per metre: the scene's camera space runs ~1024 units per foot
  * (measured as the ground-plane distance against altitude). Sets the stereo IPD and
@@ -139,16 +139,16 @@ static uint8 s_nbr[R3DMESH_MAX_VERTS][2];
 static uint8 s_nbrN[R3DMESH_MAX_VERTS];
 
 static void fillPools(MeshVtxPools *pools) {
-    pools->idxX = buf3d3_1;
-    pools->idxY = buf3d3_2;
-    pools->idxZ = buf3d3_3;
-    pools->coordX = g_replayLog.vertexX;
-    pools->coordY = (const int16 *)g_modelVertY;
-    pools->coordZ = (const int16 *)g_modelVertZ;
-    pools->nRefs = (int)size3d3_3;
-    pools->nX = (int)size3d3_4;
-    pools->nY = (int)size3d3_5;
-    pools->nZ = (int)size3d3_6;
+    pools->idxX = objectPointXSlots;
+    pools->idxY = objectPointYSlots;
+    pools->idxZ = objectPointZSlots;
+    pools->coordX = pointVertPoolOfX;
+    pools->coordY = pointVertPoolOfY;
+    pools->coordZ = (const int16 *)pointVertPoolOfZ;
+    pools->nRefs = (int)sharedVertexCount;
+    pools->nX = (int)coordCountX;
+    pools->nY = (int)coordCountY;
+    pools->nZ = (int)coordCountZ;
 }
 
 /* ---- scene state -------------------------------------------------------- */
@@ -192,7 +192,7 @@ static float s_vpW, s_vpH;   /* active 3D viewport size in window pixels (screen
  * z-buffer (GL_LEQUAL) resolves genuine occlusion painter's order alone got wrong
  * (a plane behind a building does not show through); the objects are still
  * collected and drawn in the original's painter's order — farthest-first by the
- * LOD-normalized origin depth (insertSortedObject's key), faces in display-list
+ * LOD-normalized origin depth (queueObject's key), faces in display-list
  * order — so that surfaces a z-buffer cannot separate (paper-thin
  * coplanar faces: jet fire on the engine, surf on the sea, deck markings) keep the
  * original look, the later draw winning at equal depth. */
@@ -275,7 +275,7 @@ static const float WIRE_HW_POW   = 0.6f;
 static const float WIRE_FLAT_VERT = 0.00030f;  /* lay flat when within ~17deg of horizontal */
 
 /* Peek a shape's finest-LOD sort flag (the 0x40 bit on the body's first opcode).
- * projectSceneObject draws an object immediately (behind the sorted queue) only
+ * drawOrQueueObject draws an object immediately (behind the sorted queue) only
  * when this bit is clear and the object sits at world Z=0 (flat ground/sea); the
  * GL backend reproduces that order so flat terrain never paints over elevated
  * objects. Descends to the finest LOD to match what the GL path actually renders. */
@@ -323,8 +323,8 @@ static int modelIsFlat(const char *model) {
     fillPools(&pools);
     flat = 0; /* undecodable / non-model -> treat as solid (z-buffer it; the safe side) */
     if (r3dmesh_decode((const uint8 *)model,
-                       (const uint8 *)g_world3dData + WORLD3D_DATA_SIZE,
-                       &pools, colorLut, &s_mesh) >= 0) {
+                       (const uint8 *)world3dData + WORLD3D_DATA_SIZE,
+                       &pools, lodDistances, &s_mesh) >= 0) {
         l = &s_mesh.lods[0];
         if (l->form == MESH_FORM_MODEL && l->nVerts > 0) {
             minx = maxx = l->verts[0].x;
@@ -349,7 +349,7 @@ static int modelIsFlat(const char *model) {
 }
 
 /* Atmospheric haze. The original colours each object by distance through 8 discrete
- * palette bands (g_objShade = (v<<4)+0x80, added to colorLut[colorByte]): the near
+ * palette bands (objShade = (v<<4)+0x80, added to colorLut[colorByte]): the near
  * band 0x80 is the saturated true colour, and with distance every hue brightens and
  * desaturates toward a light grey — but in coarse, visible steps. GL_FOG reproduces
  * the same effect per-pixel and smooth: draw with the near/saturated base colour
@@ -472,7 +472,7 @@ static void sphereQuadGrad(const float *pts, int palNear, int palFar) {
     glEnd();
 }
 
-/* Float counterpart of fixedMulQ14 (round((a*b)>>15)): the sphere edge vertices
+/* Float counterpart of fixedMulQ15Round (round((a*b)>>15)): the sphere edge vertices
  * are computed in float and never snapped to the 320-space integer grid, so the
  * horizon stays sub-pixel-stable when this viewport is upscaled to the window.
  * (The software rasterizer must round to whole pixels; GL interpolates, so it
@@ -481,7 +481,7 @@ static void sphereQuadGrad(const float *pts, int palNear, int palFar) {
  * transform that the depth sort depends on.) */
 static float fmulQ15(float a, float b) { return a * b * (1.0f / 32768.0f); }
 
-/* GL horizon/sky background — a port of drawProjectionSphere (egsphere.c). The
+/* GL horizon/sky background — a port of drawHorizonGradient (egskygnd.c). The
  * software path stacks screen-space ring quads whose between-ring edges step
  * through the sky ramp (palette 0x60+) and ground ramp (0x70+); here each ring is
  * a flat GL quad filled from that ramp, drawn in an ortho viewport with depth off
@@ -491,11 +491,11 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
     float rearX[17], rearY[17], foreX[17], foreY[17], facePts[8];
     int ringIx;
     float ringRad, radiusScale, i, j;
-    /* Ring Y is g_viewCenterY - (1 - vAspectK)*(pitch/roll term): the vertical
+    /* Ring Y is viewCenterY - (1 - vAspectK)*(pitch/roll term): the vertical
      * grid-aspect must match the 3D terrain so the gradient horizon doesn't drift
      * from the terrain horizon. buildProjection projects the GL world with a 5/6
      * vertical aspect, so vAspectK = 1/6 here (1 - 1/6 = 5/6); the software sphere
-     * (egsphere.c) uses >>2 = 1/4 → 3/4, matching the software raster's 3/4 world. */
+     * (egskygnd.c) uses >>2 = 1/4 → 3/4, matching the software raster's 3/4 world. */
     const float vAspectK = 1.0f / 6.0f;
 
     glMatrixMode(GL_PROJECTION);
@@ -511,26 +511,26 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
     glShadeModel(GL_SMOOTH); /* gradient across each ring; restored to flat below */
 
     for (ringIx = 0; ringIx < 16; ringIx++)
-        g_sphereRingRadii[ringIx] = g_sphereRingTable[ringIx];
-    g_sphereTiltZ = (int16)(-g_spherePitch);
+        horizonRadiuses[ringIx] = horizonSkyRadiuses[ringIx];
+    negSinOfRoll = (int16)(-rotSinRoll);
     /* Kept in float (the software path truncates to int): radiusScale ~= 0 when
      * the horizon sits at screen centre, so its integer step there is the whole
      * horizon displacement — a one-pixel pop as the view crosses the horizon. */
-    radiusScale = ((float)g_sphereRadius * 256.0f) /
-                  (float)(g_sphereDistZ < 0x200 ? 0x200 : g_sphereDistZ);
-    if (g_extraScaleShift != 0) radiusScale *= (float)(1 << g_extraScaleShift);
-    if (g_halfScaleRender != 0) radiusScale *= 0.5f;
+    radiusScale = ((float)rotSinPitch * 256.0f) /
+                  (float)(rotCosPitch < 0x200 ? 0x200 : rotCosPitch);
+    if (extraScaleShift != 0) radiusScale *= (float)(1 << extraScaleShift);
+    if (halfScaleRender != 0) radiusScale *= 0.5f;
 
     for (ringIx = 0; ringIx < 17; ringIx++) {
-        ringRad = (ringIx < 16) ? (float)g_sphereRingRadii[ringIx] + radiusScale : (float)0x5848;
-        i = fmulQ15(-0x5848, g_sphereRoll);
-        j = fmulQ15(ringRad, g_sphereTiltZ);
-        rearX[ringIx] = (g_viewCenterX + i) - j;
-        foreX[ringIx] = -i + g_viewCenterX - j;
-        i = fmulQ15(ringRad, g_sphereRoll);
-        j = fmulQ15(-0x5848, g_sphereTiltZ);
-        rearY[ringIx] = -(-(((i + j) * vAspectK) - i) + j) + g_viewCenterY;
-        foreY[ringIx] = (((i - j) * vAspectK) + g_viewCenterY) - i + j;
+        ringRad = (ringIx < 16) ? (float)horizonRadiuses[ringIx] + radiusScale : (float)0x5848;
+        i = fmulQ15(-0x5848, rotCosRoll);
+        j = fmulQ15(ringRad, negSinOfRoll);
+        rearX[ringIx] = (viewCenterX + i) - j;
+        foreX[ringIx] = -i + viewCenterX - j;
+        i = fmulQ15(ringRad, rotCosRoll);
+        j = fmulQ15(-0x5848, negSinOfRoll);
+        rearY[ringIx] = -(-(((i + j) * vAspectK) - i) + j) + viewCenterY;
+        foreY[ringIx] = (((i - j) * vAspectK) + viewCenterY) - i + j;
     }
     for (ringIx = 0; ringIx < 16; ringIx++) {
         facePts[0] = rearX[ringIx];     facePts[1] = rearY[ringIx];
@@ -541,20 +541,20 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
         sphereQuadGrad(facePts, 0x60 + ringIx, 0x60 + (ringIx < 15 ? ringIx + 1 : 15));
     }
 
-    g_sphereRingRadii[0] = g_viewPosZ / 0x200;
+    horizonRadiuses[0] = viewPosZ / 0x200;
     for (ringIx = 1; ringIx < 16; ringIx++)
-        g_sphereRingRadii[ringIx] = (int16)(g_viewPosZ / ((16 - ringIx) * 0x20) - g_sphereRingRadii[0]);
-    g_sphereRingRadii[0] = 0;
+        horizonRadiuses[ringIx] = (int16)(viewPosZ / ((16 - ringIx) * 0x20) - horizonRadiuses[0]);
+    horizonRadiuses[0] = 0;
     for (ringIx = 0; ringIx < 17; ringIx++) {
-        ringRad = (ringIx < 16) ? radiusScale - (float)g_sphereRingRadii[ringIx] : (float)-0x5848;
-        i = fmulQ15(-0x5848, g_sphereRoll);
-        j = fmulQ15(ringRad, g_sphereTiltZ);
-        rearX[ringIx] = (g_viewCenterX + i) - j;
-        foreX[ringIx] = -i + g_viewCenterX - j;
-        i = fmulQ15(ringRad, g_sphereRoll);
-        j = fmulQ15(-0x5848, g_sphereTiltZ);
-        rearY[ringIx] = -(-(((i + j) * vAspectK) - i) + j) + g_viewCenterY;
-        foreY[ringIx] = (((i - j) * vAspectK) + g_viewCenterY) - i + j;
+        ringRad = (ringIx < 16) ? radiusScale - (float)horizonRadiuses[ringIx] : (float)-0x5848;
+        i = fmulQ15(-0x5848, rotCosRoll);
+        j = fmulQ15(ringRad, negSinOfRoll);
+        rearX[ringIx] = (viewCenterX + i) - j;
+        foreX[ringIx] = -i + viewCenterX - j;
+        i = fmulQ15(ringRad, rotCosRoll);
+        j = fmulQ15(-0x5848, negSinOfRoll);
+        rearY[ringIx] = -(-(((i + j) * vAspectK) - i) + j) + viewCenterY;
+        foreY[ringIx] = (((i - j) * vAspectK) + viewCenterY) - i + j;
     }
     for (ringIx = 0; ringIx < 16; ringIx++) {
         facePts[0] = rearX[ringIx];     facePts[1] = rearY[ringIx];
@@ -589,7 +589,7 @@ static void beginModelPass(void) {
 }
 
 #ifdef F15_VR
-/* Turn the flight camera with the pilot's head: rotate g_viewRotMatrix (the matrix
+/* Turn the flight camera with the pilot's head: rotate viewRotMatrix (the matrix
  * every object/terrain transform and frustum cull reads) into the head's frame, so
  * the scene is fetched and culled around where the pilot looks. The eye pass rotates
  * it back (renderVrEyes), keeping the world fixed to the aircraft.
@@ -604,13 +604,13 @@ static void applyHeadRotation(void) {
     xr_headRotation(s_vrHeadRot);
     for (a = 0; a < 3; a++)
         for (b = 0; b < 3; b++) h[a * 3 + b] = s_vrHeadRot[a * 3 + b] * flip[a] * flip[b];
-    for (k = 0; k < 9; k++) m[k] = (float)g_viewRotMatrix[k];
+    for (k = 0; k < 9; k++) m[k] = (float)viewRotMatrix[k];
     for (k = 0; k < 3; k++)
         for (a = 0; a < 3; a++) {
             float v = 0.0f;
             for (b = 0; b < 3; b++) v += h[b * 3 + a] * m[3 * k + b];
             v = SDL_roundf(v);
-            g_viewRotMatrix[3 * k + a] = (int16)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
+            viewRotMatrix[3 * k + a] = (int16)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
         }
 }
 #endif
@@ -626,28 +626,28 @@ static void gl_beginSubScene(const R3DScene *s) {
     float scaleX, scaleY, fGate;
 
     r3d_setObjCullWiden(1, 1, 1, 1); /* the MFD is inside the pillarboxed 4:3 UI box */
-    setup3DTransform(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
+    beginScene(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
                      (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 
-    vpTop = s->viewport[7];
-    vpBot = s->viewport[8];
-    vpLeft = s->viewport[9];
-    vpRight = s->viewport[10];
+    vpTop = s->viewport->clipTop;
+    vpBot = s->viewport->clipBottom;
+    vpLeft = s->viewport->clipLeft;
+    vpRight = s->viewport->clipRight;
     Wv = vpRight - vpLeft + 1;
     Hv = vpBot - vpTop + 1;
     if (Wv < 1) Wv = 1;
     if (Hv < 1) Hv = 1;
 
-    fGate = (float)(*(int16 *)(colorLut + 0x20));
+    fGate = (float)cullDistances[0];
     if (fGate < 2.0f) fGate = 8192.0f;
-    buildProjection(Wv, Hv, g_viewCenterX, g_viewCenterY, fGate);
+    buildProjection(Wv, Hv, viewCenterX, viewCenterY, fGate);
     /* The target view magnifies the model by dividing the perspective depth by
-     * 2^g_extraScaleShift (projectVertexToScreen); reproduce that as a matching
-     * boost to the projection's x/y focal terms. g_halfScaleRender halves it. */
+     * 2^extraScaleShift (projectVertexToScreen); reproduce that as a matching
+     * boost to the projection's x/y focal terms. halfScaleRender halves it. */
     {
         float sc = 1.0f;
-        if (g_extraScaleShift) sc *= (float)(1 << g_extraScaleShift);
-        if (g_halfScaleRender) sc *= 0.5f;
+        if (extraScaleShift) sc *= (float)(1 << extraScaleShift);
+        if (halfScaleRender) sc *= 0.5f;
         s_proj[0] *= sc;
         s_proj[5] *= sc;
     }
@@ -724,26 +724,26 @@ static void gl_beginScene(const R3DScene *s) {
 
     /* Reuse the software scene setup minus the sphere / shared-vertex precompute
      * (renderScene = 0 here): view matrix + position + viewport + spin advance +
-     * sort reset. The GL submit reads g_viewRotMatrix / g_viewPos* indirectly via
+     * sort reset. The GL submit reads viewRotMatrix / g_viewPos* indirectly via
      * r3d_objTransformFar. */
-    setup3DTransform(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
+    beginScene(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
                      (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 #ifdef F15_VR
     if (s_vrEyes) applyHeadRotation();
 #endif
 
-    vpTop = s->viewport[7];
-    vpBot = s->viewport[8];
-    vpLeft = s->viewport[9];
-    vpRight = s->viewport[10];
+    vpTop = s->viewport->clipTop;
+    vpBot = s->viewport->clipBottom;
+    vpLeft = s->viewport->clipLeft;
+    vpRight = s->viewport->clipRight;
     Wv = vpRight - vpLeft + 1;
     Hv = vpBot - vpTop + 1;
     if (Wv < 1) Wv = 1;
     if (Hv < 1) Hv = 1;
 
-    fGate = (float)(*(int16 *)(colorLut + 0x20));
+    fGate = (float)cullDistances[0];
     if (fGate < 2.0f) fGate = 8192.0f;
-    buildProjection(Wv, Hv, g_viewCenterX, g_viewCenterY, fGate);
+    buildProjection(Wv, Hv, viewCenterX, viewCenterY, fGate);
 
     SDL_GetWindowSizeInPixels(s_win, &win_w, &win_h);
     /* The 320x200 UI box maps to the window through the shared r2d letterbox so
@@ -847,8 +847,8 @@ static void gl_beginScene(const R3DScene *s) {
     glShadeModel(GL_FLAT);
 
     /* Clear to the flat sky colour first (render3DView resolved the sky palette
-     * index into viewport[2]); the gradient sphere then overdraws the viewport. */
-    skyIdx = s->viewport[2];
+     * index into viewport->color); the gradient sphere then overdraws the viewport. */
+    skyIdx = s->viewport->color;
     {
         uint8 r, g, b;
         gfx_paletteRGB((int)(uint8)skyIdx, &r, &g, &b);
@@ -860,13 +860,13 @@ static void gl_beginScene(const R3DScene *s) {
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     s_vrSkyIdx = (int)(uint8)skyIdx;
-    s_vrViewPosZ = g_viewPosZ;
+    s_vrViewPosZ = viewPosZ;
     s_vrFarGl = fGate * 65536.0f;
 
     /* Sky/ground background sphere (detail >= 3) drawn first (farthest) with the
      * depth test off so it stays behind everything; the 3D projection is then
      * restored for the objects. */
-    if ((char)g_detailLevel >= DETAIL_VGA && !s_vrEyes)
+    if ((char)graphicsDetails >= DETAIL_VGA && !s_vrEyes)
         glDrawSphere(sphOrtho[0], sphOrtho[1], sphOrtho[2], sphOrtho[3]);
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixf(s_proj);
@@ -887,7 +887,7 @@ static void gl_beginScene(const R3DScene *s) {
     glEnable(GL_POLYGON_OFFSET_LINE);
     glEnable(GL_POLYGON_OFFSET_POINT);
 
-    /* Distance haze (the GL equivalent of the software path's stepped g_objShade
+    /* Distance haze (the GL equivalent of the software path's stepped objShade
      * bands). Enabled after the sky sphere so the background gradient itself isn't
      * fogged; disabled in gl_endScene.
      * Fog colour = live horizon colour so geometry fades into the horizon line. The
@@ -949,13 +949,13 @@ static void gl_submit(const R3DSubmit *o) {
     r->camX = camTransX;
     r->camY = camTransY;
     r->shade = shade;
-    r->colorBase = g_objColorBase;
-    r->curLod = g_curLod;
+    r->colorBase = objColorBase;
+    r->curLod = mapDetailLevel;
     r->posZ = o->posZ;
     r->shadow = o->shadow;
 
     /* Immediate = the no-z-buffer ground class (drawn first, painter's): a flat,
-     * Z=0, unsorted shape. Unlike projectSceneObject (which keys only on Z=0 + sort
+     * Z=0, unsorted shape. Unlike drawOrQueueObject (which keys only on Z=0 + sort
      * flag), we also require the model to be geometrically FLAT, so a 3D object that
      * merely SITS at sea level — a cargo ship with a tall bridge — is NOT lumped in
      * with the sea and instead gets z-buffered (pass 2), fixing its self-occlusion.
@@ -963,20 +963,20 @@ static void gl_submit(const R3DSubmit *o) {
      * faces are junk that would otherwise read as relief). */
     r->immediate = (!o->shadow && o->posZ == 0 &&
                     !peekSortFlag((const uint8 *)o->mesh,
-                                  (const uint8 *)g_world3dData + WORLD3D_DATA_SIZE) &&
-                    (g_objColorBase == 0x400 || modelIsFlat((const char *)o->mesh)));
+                                  (const uint8 *)world3dData + WORLD3D_DATA_SIZE) &&
+                    (objColorBase == 0x400 || modelIsFlat((const char *)o->mesh)));
     r->seq = s_nSub;
     s_nSub++;
 
     /* Painter's sort key: the LOD-normalized origin depth, exactly as
-     * insertSortedObject computes it (so terrain across LODs and dynamic objects
+     * queueObject computes it (so terrain across LODs and dynamic objects
      * order on a common scale, with the LOD-2/render-mode-5 farther bias). */
     depth = camTransY;
-    shift = 8 - 2 * g_curLod;
+    shift = 8 - 2 * mapDetailLevel;
     if (shift > 0) depth >>= shift;
     r->sortLo = (int)(uint16)(int16)depth;
     r->sortHi = (int)(int16)(depth >> 16);
-    if (g_curLod == 2 && g_objRenderMode == 5) r->sortHi += 0x20;
+    if (mapDetailLevel == 2 && objSizeClass == 5) r->sortHi += 0x20;
 }
 
 static void gl_submitLine(const R3DLine *o) {
@@ -1086,17 +1086,17 @@ static void drawSub(const GlSub *r) {
 
     fillPools(&pools);
     if (r3dmesh_decode((const uint8 *)r->model,
-                       (const uint8 *)g_world3dData + WORLD3D_DATA_SIZE,
-                       &pools, colorLut, &s_mesh) < 0)
+                       (const uint8 *)world3dData + WORLD3D_DATA_SIZE,
+                       &pools, lodDistances, &s_mesh) < 0)
         return;
     l = &s_mesh.lods[0];
 
-    /* POINT (sceneObjPoint): the object origin as one shaded pixel. The origin
+    /* POINT (drawPointObject): the object origin as one shaded pixel. The origin
      * axes (camBase = screen-X, camX = screen-Y, camY = depth) project exactly as a
      * model vertex at (0,0,0) does — the LOD scale cancels in the perspective ratio,
      * so no scaleDiv is needed. Sized by distance (drawDepthPoint). */
     if (l->form == MESH_FORM_POINT) {
-        if ((int)(r->camY >> 16) < 1) return; /* g_camTransYHi < 1 cull */
+        if ((int)(r->camY >> 16) < 1) return; /* camTransYHi < 1 cull */
         beginSmoothPoints();
         drawDepthPoint((float)r->camBase, (float)r->camX, r->camY,
                        colorLut[l->pointColor] + GL_NEAR_SHADE);
@@ -1104,7 +1104,7 @@ static void drawSub(const GlSub *r) {
         return;
     }
 
-    /* EDGERUN (sceneObjEdgeRun): a run of distance-shaded points, each a shared-pool
+    /* EDGERUN (drawPointCloud): a run of distance-shaded points, each a shared-pool
      * vertex transformed by the object matrix (the on-the-fly path's emitModelVertex).
      * No LOD scale (emitModelVertex applies none), so depth feeds glEdgeRunColor raw. */
     if (l->form == MESH_FORM_EDGERUN) {
@@ -1146,15 +1146,15 @@ static void drawSub(const GlSub *r) {
     for (i = 0; i < 9; i++) cm[i] = (float)r->combined[i];
 
     /* Shadow: build the ground-plane projection basis. World-up in this camera
-     * basis is g_viewRotMatrix's Z column (same as the wire ground test); the plane
+     * basis is viewRotMatrix's Z column (same as the wire ground test); the plane
      * passes through the object origin, which sits at ground level (the shadow is
      * submitted at the terrain altitude, level). Vertices are projected onto it
      * below, flattening the model's vertical relief into a flat outline. */
     if (r->shadow) {
         float ul;
-        snx = (float)g_viewRotMatrix[3];
-        sny = (float)g_viewRotMatrix[4];
-        snz = (float)g_viewRotMatrix[5];
+        snx = (float)viewRotMatrix[3];
+        sny = (float)viewRotMatrix[4];
+        snz = (float)viewRotMatrix[5];
         ul = SDL_sqrtf(snx * snx + sny * sny + snz * snz);
         if (ul > 1e-3f) { snx /= ul; sny /= ul; snz /= ul; }
         sox = (float)r->camBase / scaleDiv;
@@ -1313,11 +1313,11 @@ static void drawSub(const GlSub *r) {
      * up) so it stays pinned flat to the ground; a steeper wire is extruded camera-
      * facing (perpendicular to the line and the view ray) so it always reads as a
      * line. World-up in camera space is the matrix column the model Z axis maps
-     * through, i.e. (g_viewRotMatrix[3..5]) in this (camX,camY,depth) basis. */
+     * through, i.e. (viewRotMatrix[3..5]) in this (camX,camY,depth) basis. */
     if (l->nLines && !r->shadow) {
-        float ux = (float)g_viewRotMatrix[3];
-        float uy = (float)g_viewRotMatrix[4];
-        float uz = (float)g_viewRotMatrix[5];
+        float ux = (float)viewRotMatrix[3];
+        float uy = (float)viewRotMatrix[4];
+        float uz = (float)viewRotMatrix[5];
         float ul = SDL_sqrtf(ux * ux + uy * uy + uz * uz);
         if (ul > 1e-3f) { ux /= ul; uy /= ul; uz /= ul; }
         for (i = 0; i < l->nLines; i++) {
@@ -1391,7 +1391,7 @@ static void drawSub(const GlSub *r) {
 static const float GL_EFFECT_HW_FRAC = 0.0016f;
 
 /* The LOD coordinate scale drawWorldObject/gl_submit apply to these effects
- * (g_curLod == 1 -> 1 << (8 - 2*1)). drawSub divides every model vertex by the
+ * (mapDetailLevel == 1 -> 1 << (8 - 2*1)). drawSub divides every model vertex by the
  * same scaleDiv; it cancels in the x/y projection ratio but sets the absolute
  * magnitude the fog distance (vd_) is read in, so a loose line must divide too or
  * it hazes ~64x too hard. */
@@ -1445,7 +1445,7 @@ static void drawGlLine(const GlLine *ln) {
     glEnd();
 }
 
-/* Painter's order, reproducing projectSceneObject + renderSortedListFar: the
+/* Painter's order, reproducing drawOrQueueObject + renderSortedListFar: the
  * immediate (flat ground/sea) objects first in walk order, then the sorted queue
  * farthest first (descending sortHi, then unsigned sortLo). */
 static int subCmp(const void *a, const void *b) {
@@ -1530,9 +1530,9 @@ static void replayScene(void) {
 /* Sky and ground dome: the flat view's horizon sphere (glDrawSphere) is a
  * screen-space effect, so in the headset the same palette ramps are laid on a sphere
  * around the eye. Ring k sits where the flat view puts it: the sky rings at
- * atan(g_sphereRingTable[k] / 256) above the horizon (256 = the flat focal length in
+ * atan(horizonSkyRadiuses[k] / 256) above the horizon (256 = the flat focal length in
  * 320-space pixels), the ground rings at the altitude-dependent depressions drawSphere
- * derives from g_viewPosZ. Drawn first with depth off; the world paints over it. */
+ * derives from viewPosZ. Drawn first with depth off; the world paints over it. */
 static void domeRing(const float *e, const float *f, const float *u, float R, float elevA,
                      float elevB, int colA, int colB) {
     static const int SEG = 32;
@@ -1554,9 +1554,9 @@ static void domeRing(const float *e, const float *f, const float *u, float R, fl
 static void drawVrDome(float farGl) {
     float u[3], e[3], f[3], ul, el, R = farGl * 0.9f, sky[17], gnd[17];
     int k;
-    u[0] = (float)g_viewRotMatrix[3];
-    u[1] = (float)g_viewRotMatrix[4];
-    u[2] = (float)g_viewRotMatrix[5];
+    u[0] = (float)viewRotMatrix[3];
+    u[1] = (float)viewRotMatrix[4];
+    u[2] = (float)viewRotMatrix[5];
     ul = SDL_sqrtf(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
     if (ul < 1e-3f) return;
     u[0] /= ul; u[1] /= ul; u[2] /= ul;
@@ -1570,7 +1570,7 @@ static void drawVrDome(float farGl) {
     f[2] = u[0] * e[1] - u[1] * e[0];
 
     for (k = 0; k < 16; k++) {
-        sky[k] = SDL_atanf((float)g_sphereRingTable[k] / 256.0f);
+        sky[k] = SDL_atanf((float)horizonSkyRadiuses[k] / 256.0f);
         gnd[k] = k == 0 ? 0.0f
                         : SDL_atanf(((float)s_vrViewPosZ / (float)((16 - k) * 0x20) -
                                      (float)s_vrViewPosZ / 0x200) / 256.0f);
@@ -1637,7 +1637,7 @@ static void renderVrEyes(void) {
 static void gl_endScene(void) {
     /* Re-establish the scene's GL state before replaying the deferred subs: an
      * immediate 2D primitive drawn mid-scene (e.g. the far-contact dot from
-     * updateTargetLock) leaves the overlay's full-window ortho/viewport behind,
+     * updateTargetsAndDrawObjects) leaves the overlay's full-window ortho/viewport behind,
      * which would project the whole scene as garbage. */
     glViewport(s_sceneVp[0], s_sceneVp[1], s_sceneVp[2], s_sceneVp[3]);
     glScissor(s_sceneVp[0], s_sceneVp[1], s_sceneVp[2], s_sceneVp[3]);

@@ -13,10 +13,10 @@ SIGNATURE_3D3 = 0x3333
 
 _FACE_PALETTE_RGB8: Optional[List[int]] = None
 _FLIGHT_DAY_COLOR_LUT = [
-    # src/egflight.c calls loadColorPalette(g_nightMode) before render3DView().
-    # For normal day rendering g_nightMode is 0, so color bytes are remapped
-    # through g_colorPalettes[0] before indexing the active VGA palette.
-    # Source: src/egdata.c g_colorPalettes[0].
+    # src/egflight.c calls selectColorLut(nightMode) before render3DView().
+    # For normal day rendering nightMode is 0, so color bytes are remapped
+    # through colorPalettes[0] before indexing the active VGA palette.
+    # Source: src/egdata.c colorPalettes[0].
     0x00,
     0x01,
     0x02,
@@ -614,7 +614,7 @@ def _decode_model_edges_and_primitives(
     if cursor > len(stream):
         raise ValueError("truncated 3D3 face-normal block")
 
-    # In the runtime pipeline, `g_modelEdgeCount` is this face count, and it is
+    # In the runtime pipeline, `modelPlaneCount` is this face count, and it is
     # reused by the 0xFF primitive-order path. The edge table that follows has
     # a separate count.
     rle_entry_count = face_count

@@ -2,20 +2,19 @@
 #define F15_SE2_EG3DRAST
 /*
  * eg3drast.c — portable C reimplementation of the original assembly 2D rasterizer and
- * model-display-list decoder (the NO_ASM / noasm-egame renderer). This is the
+ * model-display-list decoder. This is the
  * 2D-emission backend of the 3D pipeline: model-stream decode, Cohen-Sutherland
  * edge clip, per-scanline span fill, filled-polygon outline, and the sorted
- * object dispatch. All screen output goes through the gfx_* slot trampolines.
+ * object dispatch. All screen output goes through the gfx_* functions.
  */
 #include "inttype.h"
 
-/* Per-scanline span buffers used by the rasterizer. The two arrays are one
- * contiguous block: MGRAPHIC's dirtyRect slot assumes maxX sits 0x1b8 bytes
- * after minX. */
+/* Per-scanline span buffers used by the rasterizer. gfx_dirtyRect gets a pointer
+ * to minX and expects maxX right after it. */
 struct SpanBuffers {
     int16 minX[220]; /* per-scanline left edge  (reset to 0xFFFF) */
     int16 maxX[220]; /* per-scanline right edge (reset to 0) */
 };
-extern struct SpanBuffers g_spanBuf;
+extern struct SpanBuffers spanBuf;
 
 #endif /* F15_SE2_EG3DRAST */

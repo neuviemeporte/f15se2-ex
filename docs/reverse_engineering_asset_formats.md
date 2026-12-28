@@ -283,7 +283,7 @@ in `tools/f15assets/README.md`.
 ## PIC and SPR Images
 
 The shared image loader is in `src/shared/picimpl.c`; wrappers are in
-`src/shared/filepic.c`, `src/egpic.c`, `src/enaward.c`, `src/endbrf.c`, and
+`src/shared/pictures.c`, `src/enaward.c`, `src/endbrf.c`, and
 `src/stmain.c`.
 
 `*.PIC` and `*.SPR` use the same picture decoder path. Examples:
@@ -297,7 +297,7 @@ The shared image loader is in `src/shared/picimpl.c`; wrappers are in
   bytes through the shared LZW decoder.
 
 - `openShowPic("f15.spr", 2)` loads the start sprite sheet.
-- `loadPic(theaterSprFiles[gameData->theater], spriteBufSeg)` loads debrief map
+- `loadPic(theaterSprFiles[gameVars->theater], spriteSheetBufPtr)` loads debrief map
   sprites.
 - `openShowPic("dbicons.spr", 1)` loads debrief icon sprites.
 
@@ -398,9 +398,9 @@ Observed theater headers:
 | `JP.3D3` | 97 | 39110 |
 | `PHOTO.3D3` | 13 | 20477 |
 
-`15FLT.3D3` is the aircraft model file and is loaded by `load15Flt3d3()` in
+`15FLT.3D3` is the aircraft model file and is loaded by `loadAircraftModels()` in
 `src/egmath.c`. It has the same leading signature and offset-table idea, but it
-loads into `g_aircraftModels` rather than `g_world3dData`.
+loads into `aircraftModels` rather than `world3dData`.
 
 Shape selection:
 
@@ -414,22 +414,22 @@ flags request it.
 ## 3D Model Display Lists
 
 The model byte stream is not a simple mesh file. It is a display list interpreted
-by `src/eg3drast.c`, with rendering paths in `projectSceneObject()`,
-`processSceneObject()`, `renderPrimitiveList()`, and `renderPrimitiveCommand()`.
+by `src/eg3drast.c`, with rendering paths in `drawOrQueueObject()`,
+`drawSceneObject()`, `drawDisplayList()`, and `renderPrimitiveCommand()`.
 
 Important facts for a Blender converter:
 
 - Each model starts with a render-mode byte.
 - LOD records can appear before the primitive body. Records whose first byte has
   bit 7 set are skipped or selected based on object distance.
-- Some opcodes store `g_spinAngle` into transform slots for animated/spinning
+- Some opcodes store `spinAngle` into transform slots for animated/spinning
   parts.
 - Opcode `0x3f` draws an origin point.
 - Opcode `0x3e` draws a run of distance-shaded edges.
 - Filled primitives use commands where `(opcode & 3) == 1`.
 - Line primitives use visibility masks, edge indices, and color bytes.
-- `g_modelEdgeCount > 16` switches to a wider visibility mask.
-- Color bytes are remapped through `colorLut[color] + g_objShade`.
+- `modelPlaneCount > 16` switches to a wider visibility mask.
+- Color bytes are remapped through `colorLut[color] + objShade`.
 - Some theater models use the shared vertex pool from the tail of `.3D3`:
   `x_index`, `y_index`, and `z_index` select entries from the X/Y/Z coordinate
   arrays.
@@ -442,7 +442,7 @@ An edited shape loses its LOD chain and face normals.
 ## Terrain Tile Placements (`.3DT`)
 
 The egame loader is `load3DT()` in `src/eg3dload.c`. The start/mission parser is
-`parseTerrain()` in `src/stparse.c`.
+`stLoad3DT()` in `src/st3dload.c`.
 
 Layout:
 
@@ -469,12 +469,12 @@ struct TileSceneObject {
     int16 x;
     int16 y;
     int16 z;
-    uint8 shape; /* bit7 = dynamic lookup/override, low 7 bits = buf3d3 index */
+    uint8 shape; /* bit7 = dynamic lookup/override, low 7 bits = regionShapeOffsets index */
 };
 ```
 
 The file stores the final field as a 16-bit value. `load3DT()` and
-`parseTerrain()` read that word, then store only the low byte in the runtime
+`stLoad3DT()` read that word, then store only the low byte in the runtime
 tile object. `build_3dt()` preserves the original 16-bit
 `shape_word` in text output even if the current game renderer only uses the low
 8 bits.
@@ -487,7 +487,7 @@ Parser output keeps the complete raw suffix as `trailing_bytes` so unusual/exten
 
 ## Terrain/Grid Lookup (`.3DG`)
 
-The start parser in `src/stparse.c` matches the observed file size:
+The start parser in `src/st3dload.c` matches the observed file size:
 
 ```text
 u16 signature       # 0x3232
@@ -506,7 +506,7 @@ All observed `.3DG` files are 1810 bytes:
 If files include additional unknown suffix bytes, keep those bytes as
 `trailing_bytes` in the JSON sidecar so custom tooling can preserve non-canonical tails.
 
-`lookupGridCell()` in `src/stterr.c` treats the data as a five-level nested grid:
+`stLookupGridCell()` in `src/stterr.c` treats the data as a five-level nested grid:
 
 - Level 4 uses `level4_top_grid` as a 4x4 top grid.
 - Level 3 uses `level3_grid` as a 16x16 grid.
@@ -518,7 +518,7 @@ before full 3D rendering.
 
 ## World and Campaign Data (`.WLD`)
 
-The loader is `parseWorld()` in `src/stgen.c`.
+The loader is `loadWorldFile()` in `src/stgen.c`.
 
 Read order:
 
@@ -529,7 +529,7 @@ u16 ground_unit_count
 u16 world_object_count
 WorldObject world_objects[read_item_size]     # 16 bytes each
 u16 flight_unit_count
-FlightUnit flight_units[flight_unit_count]    # 36 bytes each
+Aircraft flight_units[flight_unit_count]      # 36 bytes each
 u8  shape_target_category_table[100]
 u8  kill_tally_or_unit_flags[100]
 u8  mission_object_type_table[100]
@@ -545,51 +545,48 @@ payload rather than raising a parse error.
 
 ```c
 struct WorldObject {
-    uint16 unitRef;     /* index into name_string_table offsets */
-    uint16 x_coord;
-    uint16 y_coord;
-    int16 unitType;
-    int16 targetFlags;  /* 0x100 airbase, 0x200 large, 0x400 waypoint,
-                           0x500 base, 0x800 disabled */
-    int16 occupantType;
-    int16 patrolCount;
-    int16 objectIdx;    /* low 7 bits index wld_obj_table */
+    int16 placeIdx;      /* index into name_string_table offsets */
+    uint16 mapX;
+    uint16 mapY;
+    int16 threatType;    /* index into threatTypes and sams; 0 = none */
+    int16 flags;         /* TARGETF_* in struct.h */
+    int16 aircraftType;  /* 0 in the files, filled in by mission generation */
+    int16 aircraftCount; /* same */
+    int16 objectIdx;     /* low 7 bits index mission_object_type_table */
 };
 ```
 
-`FlightUnit` is a packed 36-byte record:
+`Aircraft` is a packed 36-byte record:
 
 ```c
-struct FlightUnit {
-    int16 waypointIdx;
-    uint16 x;
-    uint16 y;
-    uint16 altitude;
-    int32 xPrecise;
-    int32 yPrecise;
+struct Aircraft {
+    int16 destIdx;      /* index into world_objects */
+    uint16 mapX;
+    uint16 mapY;
+    int16 alt;
+    int32 worldX;
+    int32 worldY;
     int16 heading;
     int16 pitch;
-    int16 roll;
-    int16 planeType;
-    int16 flags;
-    int16 maxSpeed;
-    uint16 fuel;
-    int16 weaponType;    /* SimObject +0x1e after worldImportToEgame() */
-    int16 terrainColor;  /* SimObject +0x20 after worldImportToEgame() */
-    int16 damage;        /* SimObject +0x22 after worldImportToEgame() */
+    int16 bank;
+    int16 spec;         /* index into aircraftTypes */
+    uint16 flags;       /* AIRCRAFTF_* in struct.h */
+    int16 speed;
+    int16 fuel;
+    int16 weaponType;   /* index into sams of its missile */
+    int16 terrainColor;
+    int16 lockLevel;
 };
 ```
 
-The final six `FlightUnit` bytes are proven runtime fields, not padding:
-`worldImportToEgame()` copies the whole 36-byte record into `g_simObjects`, whose
-same offsets are named `weaponType`, `terrainColor`, and `damage` in
-`struct SimObject`.
+The whole record is read into `mapPlaneList`, so the final
+six bytes are runtime fields, not padding.
 
 Coordinates:
 
 - `WORLD_COORD_SHIFT` is 5.
 - Precise coordinates are commonly `world_coord << 5`.
-- `terrainGrid[(x >> 0xb) + ((y >> 0xb) * 16)]` maps world coordinates to a
+- `mapCellSides[(x >> 0xb) + ((y >> 0xb) * 16)]` maps world coordinates to a
   16x16 terrain grid with cells of 0x800 world units.
 - `formatGridRef()` converts world coordinates to map grid references such as
   `TD00`, `JZ00`, `XV00`, `ES00`, `WX00`, `CC00`, and `HZ00`, with per-theater
@@ -597,22 +594,22 @@ Coordinates:
 
 Proven table meanings from source:
 
-- `terrain_target_ids`: `parseWorld()` reads the first two bytes into
-  `wldReadBuf1`; `worldImportToEgame()` maps byte 0 to `g_landTargetId[0]` and
-  byte 1 to `g_waterTargetId[0]`.
-- `shape_target_category_table`: `worldImportToEgame()` copies this table to
-  `g_shapeTargetCategory`; `missileTargetCompat()` indexes it by target
-  `nameIndex & 0x7f` and uses the low nibble with `g_targetCompatTable`.
-- `kill_tally_or_unit_flags`: `worldImportToEgame()` copies this table to
-  `g_tileKillTally`; `worldExportToEnd()` copies it to END's `worldUnitFlags`.
+- `terrain_target_ids`: `loadWorldFile()` reads the first two bytes into
+  `mapFormatNumber`; `loadMissionWorld()` copies byte 0 to `groundWreckageObjectShape[0]` and
+  byte 1 to `waterWreckShape[0]`.
+- `shape_target_category_table`: it is read into
+  `g_shapeTargetCategory`; `weaponEffectOnTarget()` indexes it by target
+  `objectIdx & 0x7f` and uses the low nibble with `targetCompatTable`.
+- `kill_tally_or_unit_flags`: it is read into `worldUnitFlags`,
+  which START, EGAME and END share.
   The storage path is proven, but individual bit meanings still need debrief
   scoring/UI confirmation.
 - `mission_object_type_table`: START mission generation compares
-  `mission_object_type_table[worldObjects[targetIdx].objectIdx & 0x7f]` with
-  `missionTable[slot].tensionMask` to choose mission templates.
+  `mission_object_type_table[stTargetObjectTable[targetIdx].objectIdx & 0x7f]` with
+  `missionTable[slot].objectKind` to choose mission templates.
 
 `exportWorldToComm()` is not a plain `.WLD` writer. It writes most loaded world
-state into `commData->worldBuf`, but omits `mission_object_type_table` and appends
+state into `commonInfo->worldBuf`, but omits `mission_object_type_table` and appends
 mission/runtime fields. `buildWld()` in `tools/f15assets` writes the file, in the load order
 above.
 
@@ -674,9 +671,9 @@ For Blender:
 
 For world/campaign editing:
 
-1. Parse `.WLD` using the exact `parseWorld()` order.
+1. Parse `.WLD` using the exact `loadWorldFile()` order.
 2. Preserve the named binary tables and the name-table payload.
-3. Expose `WorldObject`, `FlightUnit`, `terrainGrid`, and mission object type table as
+3. Expose `WorldObject`, `Aircraft`, `mapCellSides`, and mission object type table as
    editable structured data.
 4. Refuse edits that the game would not load or could not make a mission from
    (`checks.cpp`).

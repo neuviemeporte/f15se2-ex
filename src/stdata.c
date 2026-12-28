@@ -1,131 +1,35 @@
-#include "inttype.h"
-#include "struct.h"
-#include "comm.h"
-#include <stdio.h>
-#include <dos.h>
+/* stdata.c - the uninitialised globals that more than one file of start uses, and the tables of start */
+#include "stdata.h"
 
-typedef struct SDL_IOStream SDL_IOStream;
-
-/* === Group 1 (0x0042-0x0530): Filename, mission selection, UI strings === */
-
-/* Mission selection strings */
-extern const char emptyMissTypeNames[3] = {0, 0, 0};
-extern const char emptyMissTypeDescs[3] = {0, 0, 0};
-extern const char emptyHistDesc1 = 0;
-extern const char emptyHistDesc2 = 0;
-char placeholder_3d3[] = "xx.3d3";
-
-/* === Group 5 (0x146e-0x14d6): Alloc error, highlight, lookup tables === */
-
-/* Mission selection state */
-int16 enableHighlight = 1;
-
-/* Direction/level lookup tables */
-extern const int dirDeltaX[] = {-1, 1, 1, -1, 0, 1, 0, -1, 0};
-extern const int dirDeltaY[] = {1, 1, -1, -1, 1, 0, -1, 0, 0, -8192, -4096};
-/* Per-level grid dimension (max col/row), read as gridLevelSize[level + 3] for
-   level 0..4 -> indices [3..7] = {0x400, 0x100, 0x40, 0x10, 4}, matching the x4
-   gridBuf hierarchy (level 3 = 16-wide gridBuf2, level 4 = 4-wide gridBuf1). */
-extern const int gridLevelSize[] = {0, 0x1000, 0x2000, 0x400, 0x100, 0x40, 0x10, 4};
-
-/* === Group 6 (0x1632-0x1763): Terrain/grid file strings === */
-int16 gridSignature = 0x3232;
-int16 terrainSignature = 0x3131;
-int16 terrainDirtyFlag = 0;
-
-/* regn.xxx buffer: regnPlhPtr's strcpy/fopen target, overwritten with the
-   per-theater region filename (plhFiles[theater]). */
+/* The region file name, theaterFiles[] with the extension of the file to open. See regionFileName */
 char aRegn_xxx[] = "regn.xxx";
 
-/* === Unmapped variables (original relative order preserved) === */
-
-/* Timer variables */
 uint8 timerHandlerInstalled = 0;
 uint8 timerCounter = 0;
 uint8 timerCounter2 = 0;
 uint8 timerCounter3 = 0;
 uint8 timerCounter4 = 0;
 
-/* Sprite blit params struct */
-struct SpriteParams spriteParams = {
-    0, 0, 0, 0, 0, 0, 0, 0, /* bufPtr..height */
-    {0, 0},                 /* pad10 */
-    0x6D,                   /* byte12 */
-    {0, 0, 0},              /* pad13 */
-    0x3F,                   /* byte16 */
-    0x01,                   /* byte17 */
-    0x01,                   /* flags */
-    {0x01, 0x01, 0x00}      /* pad19 */
-};
-
-/* Page descriptors - passed by pointer (as int16 *) to the graphics layer */
-struct PageDesc page1Desc = {
-    1,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0,                        /* color (drawColor) */
-    0x0B,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font (fontIndex) */
-    {0, 0, 0, 0, 0, 0, 0, 0}  /* pad3 */
-};
-/* These word-view aliases must keep pointer-natural alignment: macOS ld rejects
- * a pointer global left at a non-8-aligned offset by an odd-sized packed neighbour. */
-alignas(void *) int16 *page1NumPtr = (int16 *)&page1Desc;
+/* For putting texts together */
+char stStringBuffer[100];
+/* The whole map in 4 x 4 cells */
+uint8 stGridResWorld[16];
+/* What kind of target each 3D object is, compared with missionTable */
+char objTargetKind[OBJECT_KIND_COUNT];
+int16 exitCode;
 struct R2DImage *g_stBacking;
-struct PageDesc screenDesc = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    7,                        /* color (textColor) */
-    0x00,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    1,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}  /* pad3 */
-};
-alignas(void *) int16 *screenBuf = (int16 *)&screenDesc;
-struct PageDesc pageNumPageDesc = {
-    0,                        /* pageNum */
-    {0, 0},                   /* pad1 */
-    0x0C,                     /* color */
-    0x00,                     /* byte6 */
-    {0, 0, 0, 0, 0},          /* pad2 */
-    3,                        /* font */
-    {0, 0, 0, 0, 0, 0, 0, 0}  /* pad3 */
-};
-alignas(void *) int16 *pageNumPtr = (int16 *)&pageNumPageDesc;
 
-int16 nightMissionFlag = 0;
-char bufCoordStr[5] = {0};
+int16 stNightMode = 0;
 
-int16 escortMissionFlag;
-uint32 baseXPrecise = 0;
-struct NearestTerrain nearestTerrain = {0};
-int16 missionDistAccum;
-int16 playerStartLoc;
-uint32 baseYPrecise;
-struct TerrainTile *tileDataPtr;
-uint16 menuSprites;
+uint16 menuSpritesSeg;
 
 uint8 joyAxes[8] = {0};
 
-/* Line drawing parameters */
-int16 lineX1 = 0;
-int16 lineX2 = 0;
-int16 lineY1 = 0;
-int16 lineY2 = 0;
-
-/* Clip bounds */
-int16 clipMaxX = 319;
-int16 clipMaxY = 111;
-
-/* Ctrl-Break handler state */
+/* Set by Ctrl+Break and Alt-Q */
 uint8 cbreakHit = 0;
 
-/* Page descriptor for the screen (color=0x0F, font=1) */
-int16 bufPageDesc[11] = {0, 0, 0x0F, 0, 0, 0, 1};
-alignas(void *) int16 *bufPtr = bufPageDesc;
-
-/* Weapon table (struct ThreatType, 14 bytes/entry, 23 entries) */
-extern const struct ThreatType g_threatTypes[] = {
+/* How dangerous each type of radar site is, by MapTarget.threatType. */
+extern const struct ThreatType threatTypes[] = {
     {"None", 0, 0, 0x0000},
     {"SA-2", 200, 3, 0x0000},
     {"SA-5", 350, 2, 0x0000},
@@ -154,132 +58,7 @@ extern const struct ThreatType g_threatTypes[] = {
 /* Pic decode row buffer */
 uint8 picDecodedRowBuf[320] = {0};
 
-/* Sprite blit state */
-int armPosition = 0;
-int spriteBlitX = 0;
-int spriteBlitY = 0;
-int spriteBlitW = 0;
-int spriteBlitH = 0;
-
-/* Mission state */
-int16 flag4Saved = 0;
-int16 theaterSaved = 0;
-
-/* Pointer arrays for region/world files */
-char *regnPlhPtr = aRegn_xxx;
-const char *plhFiles[] = {"lb.xxx", "pg.xxx", "vn.xxx", "me.xxx", "nc.xxx", "ce.xxx", "jp.xxx", "na.xxx"};
-const char *worldFiles[] = {"Libya.wld", "gulf.wld", "vn.wld", "me.wld", "nc.wld", "ce.wld", "jp.wld", "na.wld"};
-
-/* Mission coordinate state */
-int16 missionMidX = 0;
-int16 missionMidY = 0;
-unsigned int missionTargetX = 0;
-unsigned int missionTargetY = 0;
-int16 missionTarget2X = 0;
-int16 missionTarget2Y = 0;
-int16 missionBase2X = 0;
-int16 missionBase2Y = 0;
-
-/* Mission menu pointer arrays */
-const char *missTheaNames[] = {"Libya", "Persian Gulf", "Vietnam", "Middle East", "Other Areas"};
-const char *missTheaDesc[] = {"Across the \"Line of Death\"", "Keeping the Sea Lanes Open", "America's Longest Air War", "Eagles vs MiGs", "Insert your scenario disk"};
-const char *missDiffLevels[] = {"Rookie", "Pilot", "Veteran", "Ace", "Demo"};
-const char *missDiffDesc[] = {"Get off to a good start", "For the casual player", "For more serious players", "The Ultimate Challenge", "Let's see what this thing can do"};
-const char *scenarioCodePtr[] = {"nc", "ce", "jp", "na"};
-const char *missScenarioNames[] = {"North Cape", "Central Europe", "Desert Storm", "North Atlantic", "Other Areas"};
-const char *missScenarioDesc[] = {"Into the Soviet's Backyard", "Red Storm Raging", "The Fight for Kuwait", "Defending the Iceland-UK Gap", "Select a built-in area"};
-const char *missTypeNames[] = {"Historical Missions", "General Air Strikes", &emptyMissTypeNames[0], &emptyMissTypeNames[1], &emptyMissTypeNames[2]};
-const char *missTypeDesc[] = {"Reenact history", "The core of the Air Campaign", &emptyMissTypeDescs[0], &emptyMissTypeDescs[1], &emptyMissTypeDescs[2]};
-const char *missHistorical1Names[] = {"Saddam's Eyes", "Command and Control", "Scud Busting", "No Nukes", "more historical missions"};
-const char *missHistorical1Desc[] = {"Iraq's Early Warning Radar", "Iraqi Defense Nerve Center", "Stop Saddam's Terror Weapon", "Nuclear Research Facility", &emptyHistDesc1};
-const char *missHistorical2Names[] = {"'Baby Milk Factory'", "Stop the Spill", "Bridges to Nowhere", "Republican Guards", "more historical missions"};
-const char *missHistorical2Desc[] = {"Chemical/Biological Weapons Plant", "Sever the Oil Pumping Manifold", "Saddam's Elite Armored Units", "Cut the Supply Lines", &emptyHistDesc2};
-const char *missionStr = "MISSION";
-char *plh3d3Ptr = placeholder_3d3;
-
-/* Pilot state */
-uint8 pilotSelectFlag = 0;
-
-/* Rank pointer array */
-const char *ranks[] = {"2nd Lt. ", "1st Lt. ", "Capt. ", "Major ", "Lt Col. ", "Colonel ", "Gen. "};
-
-/* Medal sprite tables (7 entries for 7 medals, null-terminated) */
-extern const uint8 medalSpriteX[] = {130, 113, 129, 112, 111, 161, 159, 0};
-extern const uint8 medalSpriteY[] = {128, 128, 179, 179, 145, 145, 162, 0};
-extern const uint8 medalWidth[] = {9, 11, 11, 13, 47, 11, 15, 0};
-
-/* Blink animation colors */
-extern const int16 blinkColors[] = {7, 0x0F};
-int16 blinkColorIdx = 0;
-
-/* Pilot name input colors (2 words: word + byte pair) */
-extern const int16 pilotNameInputColors[] = {0, 0x0008};
-
-/* Arm animation sprite tables (8 entries each) */
-extern const int16 armSrcX[] = {1, 83, 217, 164, 1, 1, 191, 266};
-extern const int16 armSrcY[] = {0, 0, 0, 46, 62, 124, 106, 83};
-extern const int16 armBlitX[] = {62, 62, 61, 62, 62, 62, 63, 62};
-extern const int16 armBlitY[] = {28, 47, 53, 54, 55, 56, 57, 56};
-extern const int16 armBlitW[] = {82, 93, 102, 102, 104, 92, 75, 53};
-extern const int16 armBlitH[] = {62, 46, 37, 45, 62, 75, 93, 116};
-
-/* Mission pick state */
-int16 missionPick = -1;    /* 0xFFFF */
-extern const int16 armSpriteIndex[] = {1, 2, 3, 4, 5, 6, 7};
-
-/* Joystick repeat flag */
-uint8 joyRepeatFlag = 0;
-
-/* Weapon loadout table (26 bytes per entry, accessed via weaponLoadouts[idx].qty) */
-extern const struct WeaponLoadout weaponLoadouts[] = {
-    {4, "AIM-9M\0\0\0", "Sidewinder\0", 23},       /* 0 */
-    {4, "AIM-120\0\0", "AMRAAM \0\0\0\0", 22},     /* 1 */
-    {4, "AGM-88A\0\0", "HARM\0\0\0\0\0\0\0", 24},  /* 2 */
-    {4, "AIM-7M\0\0\0", "Sparrow\0\0\0\0", 22},    /* 3 */
-    {1, "AGM-86A\0\0", "Harpoon\0\0\0\0", 26},     /* 4 */
-    {6, "AGM-65D\0\0", "Maverick\0\0\0", 27},      /* 5 */
-    {8, "GBU-12\0\0\0", "Paveway\0\0\0\0", 28},    /* 6 */
-    {2, "Mk 20\0\0\0\0", "Rockeye\0\0\0\0", 29},   /* 7 */
-    {2, "Dndl\0\0\0\0\0", "Durandal\0\0\0", 29},   /* 8 */
-    {3, "Mk 82-0\0\0", "Slick\0\0\0\0\0\0", 30},   /* 9 */
-    {3, "Mk 82-1\0\0", "Snakeye\0\0\0\0", 29},     /* 10 */
-    {4, "Mk 20\0\0\0\0", "Rockeye II\0", 28},      /* 11 */
-    {2, "Mk 122\0\0\0", "Fireeye\0\0\0\0", 30},    /* 12 */
-    {2, "CBU-72\0\0\0", "Fuel-Air\0\0\0", 28},     /* 13 */
-    {2, "Mk 35\0\0\0\0", "IN Cluster\0", 29},      /* 14 */
-    {1, "ISC B-1\0\0", "Minelets\0\0\0", 29},      /* 15 */
-    {1, "135 mm\0\0\0", "Camera\0\0\0\0\0", -1},   /* 16 */
-    {1, "1900lbs\0\0", "Extra Fuel\0", -2},        /* 17 */
-    {1, "20 mm\0\0\0\0", "Guns\0\0\0\0\0\0\0", 0}, /* 18 */
-    {1, "Special\0\0", "Equip\0\0\0\0\0\0", 38},   /* 19 */
-};
-
-/* Plane/aircraft table - 19 entries used by mission generator */
-extern const struct Plane planes[19] = {
-    {{"MIG-23"}, {"Flogger"}, 740, 560, {3, 0, 17, 0, 10, 0, 2, 0, 0, 0}},
-    {{"MIG-25"}, {"Foxbat"}, 570, 700, {2, 0, 18, 0, 0, 0, 2, 0, 0, 0}},
-    {{"MIG-29"}, {"Fulcrum"}, 700, 400, {5, 0, 19, 0, 20, 0, 2, 0, 0, 0}},
-    {{"F-1"}, {"Mirage"}, 790, 930, {3, 0, 20, 0, 0, 0, 2, 0, 0, 0}},
-    {{"Su-27"}, {"Flanker"}, 725, 715, {4, 0, 19, 0, 20, 0, 2, 0, 0, 0}},
-    {{"IL-76"}, {"Mainstay"}, 400, 4000, {1, 0, 16, 0, 12, 0, 2, 0, 0, 0}},
-    {{"F-4E"}, {"Phantom"}, 800, 520, {4, 0, 18, 0, 11, 0, 2, 0, 0, 0}},
-    {{"F-14"}, {"Tomcat"}, 800, 800, {4, 0, 19, 0, 8, 0, 2, 0, 0, 0}},
-    {{"F-18"}, {"Hornet"}, 660, 461, {5, 0, -1, -1, 0, 0, 2, 0, 0, 0}},
-    {{"An-72"}, {"Coaler"}, 350, 620, {2, 0, 0, 0, 9, 0, 2, 0, 0, 0}},
-    {{"F-18"}, {"Hornet"}, 660, 461, {5, 0, -1, -1, 4, 0, 2, 0, 0, 0}},
-    {{"MIG-23"}, {"Flogger"}, 740, 560, {3, 0, 0, 0, 4, 0, 2, 0, 0, 0}},
-    {{"F-14"}, {"Tomcat"}, 800, 800, {4, 0, -1, -1, 8, 0, 2, 0, 0, 0}},
-    {{"F-4E"}, {"Phantom"}, 800, 520, {4, 0, -1, -1, 11, 0, 2, 0, 0, 0}},
-    {{"MIG-17"}, {"Fresco"}, 550, 300, {3, 0, 17, 0, 16, 0, 2, 0, 0, 0}},
-    {{"Tu-95"}, {"Bear"}, 410, 5100, {1, 0, 0, 0, 18, 0, 2, 0, 0, 0}},
-    {{"Mi-24"}, {"Hind"}, 200, 300, {1, 0, 17, 0, 19, 0, 2, 0, 0, 0}},
-    {{"F-5"}, {"Tiger"}, 500, 250, {3, 0, 22, 0, 22, 0, 2, 0, 0, 0}},
-    {{"767"}, {"Boeing"}, 400, 1000, {1, 0, -1, -1, 18, 0, 2, 0, 0, 0}},
-};
-
-/* === Mission generation coordinate tables === */
-
-/* Unit type remapping table - maps unit type to alternative types */
+/* What the unit at a target is replaced with to make the mission harder or easier */
 extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT] = {
     {0, 0},
     {2, 0},
@@ -308,138 +87,62 @@ extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT] = {
     {0, 0},
 };
 
-/* Difficulty level saved from game state */
-int difficultySaved = 1;
-
-/* Mission table - 56 entries defining mission types per theater/tension */
+/* The missions there are for each kind of target */
 extern const struct MissionTableEntry missionTable[56] = {
-    {4, 1, 0x2F, 0, 0x0F, 7},
-    {4, 1, 0x2F, 0, 0x0F, 1},
-    {3, 1, 0x3A, 0, 0x0F, 6},
-    {3, 1, 0x3A, 0, 0x0F, 3},
-    {1, 2, 0, 0, 0x0F, 6},
-    {2, 2, 0, 0, 0x0F, 6},
-    {2, 3, 0, 1, 0x0F, 7},
-    {1, 4, 0, 0, 0x0F, 6},
-    {2, 4, 0, 0, 0x0F, 1},
-    {1, 5, 0, 0, 0x0F, 7},
-    {2, 5, 0, 0, 0x0F, 7},
-    {1, 6, 0, 9, 0x0F, 4},
-    {2, 6, 0, 9, 0x0F, 3},
-    {1, 7, 0, 4, 0x0F, 7},
-    {2, 7, 0, 4, 0x0F, 7},
-    {1, 0x16, 0, 5, 0x0F, 7},
-    {2, 0x16, 0, 5, 0x0F, 7},
-    {1, 0x16, 0, 6, 0x0F, 7},
-    {2, 0x16, 0, 6, 0x0F, 3},
-    {1, 0x16, 0x22, 6, 0x0F, 7},
-    {2, 0x16, 0x22, 6, 3, 3},
-    {1, 0x17, 0, 0x0B, 3, 7},
-    {2, 0x17, 2, 0x0B, 0x0F, 1},
-    {1, 0x0A, 0, 3, 0x0F, 6},
-    {2, 0x0A, 0, 3, 0x0F, 7},
-    {1, 0x0C, 0, 7, 3, 7},
-    {2, 0x0C, 2, 7, 3, 7},
-    {2, 0x0C, 0, 7, 3, 7},
-    {1, 0x0D, 0, 1, 3, 7},
-    {2, 0x0D, 0, 1, 2, 3},
-    {1, 0x0E, 0, 8, 2, 7},
-    {2, 0x0E, 0, 8, 3, 3},
-    {1, 0x0F, 0, 2, 3, 7},
-    {2, 0x0F, 0, 2, 0x0F, 3},
-    {1, 0x10, 0, 0, 0x0F, 6},
-    {2, 0x10, 0, 0, 0x0F, 3},
-    {1, 0x11, 0x22, 0, 3, 7},
-    {2, 0x11, 0x22, 0, 0x0F, 3},
-    {1, 0x12, 0, 0, 0x0F, 6},
-    {2, 0x12, 0, 0, 0x0F, 1},
-    {1, 0x13, 0, 0, 0x0F, 7},
-    {2, 0x13, 0, 0, 0x0B, 7},
-    {1, 9, 0, 0, 0x0B, 7},
-    {2, 9, 0, 0, 0x0C, 6},
-    {2, 9, 2, 0, 0x0F, 6},
-    {1, 0x14, 0, 0, 0x0F, 6},
-    {2, 0x14, 0, 0, 0x0C, 6},
-    {5, 0x15, 0, 0, 3, 7},
-    {5, 0x15, 0, 0, 0x0C, 6},
-    {7, 0x15, 0, 0, 3, 3},
-    {7, 0x15, 0, 0, 0x0B, 1},
-    {7, 0x15, 0, 0, 0x0F, 3},
-    {6, 0x15, 0, -15, 0x0C, 6},
-    {8, 0x15, 0, -15, 0x0D, 6},
-    {8, 0x15, 0, -5, 0x0F, 7},
-    {8, 0x15, 0, -2, 0, 0},
+    {0x0F, 7, MISSION_LANDING, 1, 0x2F, 0},
+    {0x0F, 7, MISSION_LANDING, 1, 0x2F, 0},
+    {0x0F, 1, MISSION_SUPPLY_DROP, 1, 0x3A, 0},
+    {0x0F, 6, MISSION_SUPPLY_DROP, 1, 0x3A, 0},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 2, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 2, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 3, 0, 1},
+    {0x0F, 7, MISSION_PHOTOGRAPH, 4, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 4, 0, 0},
+    {0x0F, 1, MISSION_PHOTOGRAPH, 5, 0, 0},
+    {0x0F, 7, MISSION_DESTROY, 5, 0, 0},
+    {0x0F, 7, MISSION_PHOTOGRAPH, 6, 0, 9},
+    {0x0F, 4, MISSION_DESTROY, 6, 0, 9},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 7, 0, 4},
+    {0x0F, 7, MISSION_DESTROY, 7, 0, 4},
+    {0x0F, 7, MISSION_PHOTOGRAPH, 22, 0, 5},
+    {0x0F, 7, MISSION_DESTROY, 22, 0, 5},
+    {0x0F, 7, MISSION_PHOTOGRAPH, 22, 0, 6},
+    {0x0F, 7, MISSION_DESTROY, 22, 0, 6},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 22, 0x22, 6},
+    {0x0F, 7, MISSION_DESTROY, 22, 0x22, 6},
+    {0x03, 3, MISSION_PHOTOGRAPH, 23, 0, 11},
+    {0x03, 7, MISSION_DESTROY, 23, 0x02, 11},
+    {0x0F, 1, MISSION_PHOTOGRAPH, 10, 0, 3},
+    {0x0F, 6, MISSION_DESTROY, 10, 0, 3},
+    {0x0F, 7, MISSION_PHOTOGRAPH, 12, 0, 7},
+    {0x03, 7, MISSION_DESTROY, 12, 0x02, 7},
+    {0x03, 7, MISSION_DESTROY, 12, 0, 7},
+    {0x03, 7, MISSION_PHOTOGRAPH, 13, 0, 1},
+    {0x03, 7, MISSION_DESTROY, 13, 0, 1},
+    {0x02, 3, MISSION_PHOTOGRAPH, 14, 0, 8},
+    {0x02, 7, MISSION_DESTROY, 14, 0, 8},
+    {0x03, 3, MISSION_PHOTOGRAPH, 15, 0, 2},
+    {0x03, 7, MISSION_DESTROY, 15, 0, 2},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 16, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 16, 0, 0},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 17, 0x22, 0},
+    {0x03, 7, MISSION_DESTROY, 17, 0x22, 0},
+    {0x0F, 3, MISSION_PHOTOGRAPH, 18, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 18, 0, 0},
+    {0x0F, 1, MISSION_PHOTOGRAPH, 19, 0, 0},
+    {0x0F, 7, MISSION_DESTROY, 19, 0, 0},
+    {0x0B, 7, MISSION_PHOTOGRAPH, 9, 0, 0},
+    {0x0B, 7, MISSION_DESTROY, 9, 0, 0},
+    {0x0C, 6, MISSION_DESTROY, 9, 0x02, 0},
+    {0x0F, 6, MISSION_PHOTOGRAPH, 20, 0, 0},
+    {0x0F, 6, MISSION_DESTROY, 20, 0, 0},
+    {0x0C, 6, MISSION_AIRBASE_5, 21, 0, 0},
+    {0x03, 7, MISSION_AIRBASE_5, 21, 0, 0},
+    {0x0C, 6, MISSION_AIRBASE_7, 21, 0, 0},
+    {0x03, 3, MISSION_AIRBASE_7, 21, 0, 0},
+    {0x0B, 1, MISSION_AIRBASE_7, 21, 0, 0},
+    {0x0F, 3, MISSION_AIRBASE_6, 21, 0, -15},
+    {0x0C, 6, MISSION_AIRBASE_8, 21, 0, -15},
+    {0x0D, 6, MISSION_AIRBASE_8, 21, 0, -5},
+    {0x0F, 7, MISSION_AIRBASE_8, 21, 0, -2},
 };
-
-/* Target coordinate arrays per mission pick type */
-extern const int16 targetCoordsX0[3] = {17856, 15680, 3520};
-extern const int16 targetCoordsY0[3] = {15552, 17216, 9408};
-extern const int16 targetCoordsX1[2] = {9920, 10048};
-extern const int16 targetCoordsY1[2] = {8512, 8640};
-extern const int16 targetCoordsX2[2] = {15808, 9664};
-extern const int16 targetCoordsY2[2] = {17344, 15296};
-extern const int16 targetCoordsX3[3] = {8448, 2304, 4352};
-extern const int16 targetCoordsY3[3] = {8960, 2304, 1280};
-extern const int16 targetCoordsX4[4] = {12032, 6912, 15616, 5376};
-extern const int16 targetCoordsY4[4] = {11008, 4864, 11520, 13568};
-extern const int16 targetCoordsX5 = 23232;
-extern const int16 targetCoordsY5 = 15040;
-extern const int16 targetCoordsX6[8] = {18624, 4288, 16576, 17600, 9408, 3776, 4800, 20672};
-extern const int16 targetCoordsY6[8] = {10560, 8512, 9536, 9536, 8512, 2880, 1856, 13632};
-extern const int16 targetCoordsX7[3] = {19776, 19520, 19776};
-extern const int16 targetCoordsY7[3] = {14656, 14784, 14784};
-extern const int16 targetCoordsX2Alt[4] = {15552, 15424, 9408, 9280};
-extern const int16 targetCoordsY2Alt[4] = {16960, 17088, 14912, 15040};
-extern const uint8 missionPickType[8] = {2, 6, 5, 6, 6, 6, 6, 11};
-
-/* Pointer arrays: target coordinates per mission pick index */
-const int16 *targetCoordsXPtrs[8] = {
-    targetCoordsX0, targetCoordsX1, targetCoordsX2, targetCoordsX3,
-    targetCoordsX4, &targetCoordsX5, targetCoordsX6, targetCoordsX7};
-const int16 *targetCoordsYPtrs[8] = {
-    targetCoordsY0, targetCoordsY1, targetCoordsY2, targetCoordsY3,
-    targetCoordsY4, &targetCoordsY5, targetCoordsY6, targetCoordsY7};
-extern const int16 targetCoordsCount[9] = {3, 2, 2, 3, 4, 1, 8, 3, 0};
-
-/* === BSS variables === */
-
-struct Pilot hallfameBuf[8];
-struct GameComm far *commData;
-struct Game far *gameData;
-SDL_IOStream *fileHandle;
-int selectedPilotIdx;
-int readItemSize;
-int flightUnitCount;
-uint8 joyReady[4];
-uint8 intRegs[12];
-char todayMissStrBuf[100];
-int16 exitCode;
-struct NearestTerrain *nearestTerrainResult;
-char objectTypeTable[0x64];
-uint8 wldReadBuf8[0x64];
-uint8 wldReadBuf7[0x64];
-char *wldOffsets[0x64];
-char wldReadBuf11[0x2EE];
-struct TerrainPtrTable terrainTilePtrs[5];
-uint16 worldObjectCount;
-char scenarioFoundArr[6];
-struct WorldObject worldObjects[MAX_WORLD_OBJECTS];
-char terrainGrid[256];
-struct FlightUnit flightUnits[MAX_FLIGHT_UNITS];
-int16 groundUnitCount;
-uint8 wldReadBuf1[2];
-uint8 gridBuf1[17];
-uint8 gridBuf2[0x100];
-uint8 gridBuf3[0x200];
-uint8 gridBuf4[0x200];
-uint8 gridBuf5[0x200];
-struct Target targets[2];
-uint16 terrainBuf1[5] = {0x20, 0x20, 0x20, 0x20, 0x20};
-struct TerrainCountTable terrainTileCounts[5] = {{0}};
-
-/* terrainBuf3, terrainBuf4, terrainBuf5, terrainIdxBuf must be contiguous.
- * Code indexes them with stride 7: terrainBuf3+off(2), terrainBuf4+off(2),
- * terrainBuf5+off(2), terrainIdxBuf+off(1) per tile entry.
- * Max entries: 0xDAC/7 = 0x1F8 (504) tiles.
- */
-struct TerrainTile terrainTileBlock[0x1F8];

@@ -33,8 +33,11 @@ the original DOS game (v451.03). Downloads are on the
 - The aircraft no longer flips or loses its attitude when pointing almost straight up or down.
 - Wrong angles in some directions, which affected missile warnings and enemy aim, among others.
 - The bearing (`BRG`) on the target screen no longer gets stuck on one value.
+- With the software renderer, buildings and other models follow the detail setting: simpler ones up
+  close at low detail, and always the finest ones at the highest.
 - Leftovers from the previous mission, such as missiles, target locks and damage to buildings,
   no longer carry over into the next one.
+- Pictures in the debriefing and the menus no longer go missing from the fourth mission in a row.
 - Missions where one of the targets has no friendly base in range.
 - Starting with `--nointro` no longer overwrites a pilot.
 - Damaged or incomplete game files give an error message instead of a crash.

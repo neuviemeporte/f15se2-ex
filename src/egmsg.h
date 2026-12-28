@@ -1,15 +1,15 @@
 #ifndef F15_SE2_EGMSG
 #define F15_SE2_EGMSG
-/* Bounded building of the message in strBuf; text that does not fit is cut off. */
+/* Bounded building of the message in stringBuffer; text that does not fit is cut off. */
 #include "egdata.h"
 #include <SDL3/SDL_stdinc.h>
 
 static inline void msgSet(const char *text) {
-    SDL_strlcpy(strBuf, text, sizeof(strBuf));
+    SDL_strlcpy(stringBuffer, text, sizeof(stringBuffer));
 }
 
 static inline void msgAdd(const char *text) {
-    SDL_strlcat(strBuf, text, sizeof(strBuf));
+    SDL_strlcat(stringBuffer, text, sizeof(stringBuffer));
 }
 
 static inline void msgAddInt(int value) {

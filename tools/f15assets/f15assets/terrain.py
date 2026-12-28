@@ -102,7 +102,7 @@ def parse_3dg(data: bytes) -> Dict[str, Any]:
     if read_u16_le(data, 0) != SIGNATURE_3DG:
         raise ValueError(f"bad .3DG signature: 0x{read_u16_le(data, 0):04x}")
 
-    # stterr.c lookupGridCell() uses these as a five-level hierarchy:
+    # stterr.c stLookupGridCell() uses these as a five-level hierarchy:
     # level 4 is a 4x4 top grid, level 3 is a 16x16 grid, and levels 2..0 are
     # recursive 4x4 subgrid lookup tables selected by their parent cell.
     offset = 2

@@ -3,15 +3,12 @@
 #include <fstream>
 #include <sstream>
 #include <iomanip>
-#include <cstring>
+#include <vector>
 
 #include "struct.h"
 #include "const.h"
 
 using namespace std;
-
-static_assert(sizeof(WorldObject) == WORLDOBJECT_SIZE, "Invalid WorldObject size");
-static_assert(sizeof(FlightUnit) == FLIGHTUNIT_SIZE, "Invalid FlightUnit size");
 
 template <typename T>
 string hexStr(const T &value) {
@@ -57,69 +54,55 @@ void hexDump(const unsigned char *buf, const size_t size, const size_t off = 0, 
     }
 }
 
-void parseWorld(ifstream &ifs) {
-    uint16 buf1;
-    ifs.read(reinterpret_cast<char *>(&buf1), sizeof(buf1));
-    cout << "--- buf1 = " << hexStr(buf1) << endl;
-    uint16 buf4count;
-    ifs.read(reinterpret_cast<char *>(&buf4count), sizeof(buf4count));
-    cout << "--- buf4count = " << hexStr(buf4count) << endl;
-    uint16 buf2;
-    ifs.read(reinterpret_cast<char *>(&buf2), sizeof(buf2));
-    cout << "--- buf2 = " << hexStr(buf2) << endl;
-    uint16 buf3;
-    ifs.read(reinterpret_cast<char *>(&buf3), sizeof(buf3));
-    cout << "--- buf3 = " << hexStr(buf3) << endl;
-    char buf4data[WORLDOBJECT_SIZE];
-    for (uint16 i = 0; i < buf4count; ++i) {
-        cout << "--- buf4 item " << i << ":" << endl;
-        ifs.read(buf4data, WORLDOBJECT_SIZE);
-        WorldObject item;
-        memcpy(&item, buf4data, sizeof(item));
-        cout << "field_0 = " << hexStr(item.field_0) << endl
-             << "field_2 = " << hexStr(item.field_2) << endl
-             << "field_4 = ";
-        hexDump(reinterpret_cast<uint8 *>(item.field_4), sizeof(item.field_4), 0, false);
-        cout << "field_8 = ";
-        hexDump(reinterpret_cast<uint8 *>(item.field_8), sizeof(item.field_8), 0, false);
+template <typename T>
+void readField(ifstream &ifs, const char *name, T &value) {
+    ifs.read(reinterpret_cast<char *>(&value), sizeof(value));
+    cout << "--- " << name << " = " << hexStr(value) << endl;
+}
+
+void readBytes(ifstream &ifs, const char *name, const size_t size) {
+    vector<char> data(size);
+    ifs.read(data.data(), size);
+    cout << "--- " << name << ":" << endl;
+    hexDump(reinterpret_cast<uint8 *>(data.data()), ifs.gcount());
+}
+
+// The names and the order are those of loadWorldFile() in stgen.c
+void loadWorldFile(ifstream &ifs) {
+    uint16 mapFormatNumber, mapObjTotal, threatObjCount, firstBaseIndex, mapPlanesNumber;
+    readField(ifs, "mapFormatNumber", mapFormatNumber);
+    readField(ifs, "mapObjTotal", mapObjTotal);
+    readField(ifs, "threatObjCount", threatObjCount);
+    readField(ifs, "firstBaseIndex", firstBaseIndex);
+    for (uint16 i = 0; i < mapObjTotal; ++i) {
+        MapTarget item;
+        if (!ifs.read(reinterpret_cast<char *>(&item), sizeof(item))) return;
+        cout << "--- targetObjectTable " << dec << i << ":" << endl
+             << "placeIdx = " << hexStr(item.placeIdx) << endl
+             << "mapX = " << hexStr(item.mapX) << endl
+             << "mapY = " << hexStr(item.mapY) << endl
+             << "threatType = " << hexStr(item.threatType) << endl
+             << "flags = " << hexStr(item.flags) << endl
+             << "objectIdx = " << hexStr(item.objectIdx) << endl;
     }
-    uint16 buf6count;
-    ifs.read(reinterpret_cast<char *>(&buf6count), sizeof(buf6count));
-    cout << "--- buf6count = " << hexStr(buf6count) << endl;
-    char buf6data[FLIGHTUNIT_SIZE];
-    for (uint16 i = 0; i < buf6count; ++i) {
-        cout << "--- buf6 item " << i << ":" << endl;
-        ifs.read(buf6data, FLIGHTUNIT_SIZE);
-        FlightUnit item;
-        memcpy(&item, buf6data, sizeof(item));
-        cout << "field_0 = " << hexStr(item.field_0) << endl
-             << "field_2 = " << hexStr(item.field_2) << endl
-             << "field_4 = ";
-        hexDump(reinterpret_cast<uint8 *>(item.field_4), sizeof(item.field_4), 0, false);
-        cout << "field_16 =" << hexStr(item.field_16) << endl
-             << "field_18 =";
-        hexDump(reinterpret_cast<uint8 *>(item.field_18), sizeof(item.field_18), 0, false);
-        cout << "field_1C =";
-        hexDump(reinterpret_cast<uint8 *>(item.field_1C), sizeof(item.field_1C), 0, false);
+    readField(ifs, "mapPlanesNumber", mapPlanesNumber);
+    for (uint16 i = 0; i < mapPlanesNumber; ++i) {
+        Aircraft item;
+        if (!ifs.read(reinterpret_cast<char *>(&item), sizeof(item))) return;
+        cout << "--- mapPlaneList " << dec << i << ":" << endl
+             << "destIdx = " << hexStr(item.destIdx) << endl
+             << "mapX = " << hexStr(item.mapX) << endl
+             << "mapY = " << hexStr(item.mapY) << endl
+             << "alt = " << hexStr(item.alt) << endl
+             << "spec = " << hexStr(item.spec) << endl
+             << "flags = " << hexStr(item.flags) << endl
+             << "weaponType = " << hexStr(item.weaponType) << endl;
     }
-    char buf7data[BUF7SIZE];
-    ifs.read(buf7data, BUF7SIZE);
-    cout << "--- buf7:" << endl;
-    hexDump(reinterpret_cast<uint8 *>(buf7data), BUF7SIZE);
-    ifs.read(buf7data, BUF7SIZE);
-    cout << "--- buf8:" << endl;
-    hexDump(reinterpret_cast<uint8 *>(buf7data), BUF7SIZE);
-    ifs.read(buf7data, BUF7SIZE);
-    cout << "--- buf9:" << endl;
-    hexDump(reinterpret_cast<uint8 *>(buf7data), BUF7SIZE);
-    char buf10data[BUF10SIZE];
-    ifs.read(buf10data, BUF10SIZE);
-    cout << "--- buf10:" << endl;
-    hexDump(reinterpret_cast<uint8 *>(buf10data), BUF10SIZE);
-    char buf11data[WORLD_BUFSZ];
-    ifs.read(buf11data, WORLD_BUFSZ);
-    cout << "--- buf11:" << endl;
-    hexDump(reinterpret_cast<uint8 *>(buf11data), WORLD_BUFSZ);
+    readBytes(ifs, "unitSideTable", OBJECT_KIND_COUNT);
+    readBytes(ifs, "worldUnitFlags", OBJECT_KIND_COUNT);
+    readBytes(ifs, "objTargetKind", OBJECT_KIND_COUNT);
+    readBytes(ifs, "mapCellSides", MAP_CELL_COUNT);
+    readBytes(ifs, "worldStrBuf", WORLD_BUFSZ);
 }
 
 int main(int argc, char *argv[]) {
@@ -133,6 +116,6 @@ int main(int argc, char *argv[]) {
         cout << "Unable to open file: " << path << endl;
         exit(1);
     }
-    parseWorld(ifs);
+    loadWorldFile(ifs);
     return 0;
 }

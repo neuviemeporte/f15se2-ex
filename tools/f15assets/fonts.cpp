@@ -26,11 +26,11 @@ struct Font {
 };
 
 const Font kFonts[] = {
-    {0, 5, g_font0_bitmaps[0], g_font0_widths},
-    {1, 8, g_font1_bitmaps[0], g_font1_widths},
-    {3, 6, g_font3_bitmaps[0], g_font3_widths},
-    {4, 7, g_font4_bitmaps[0], g_font4_widths},
-    {5, 6, g_font5_bitmaps[0], g_font5_widths},
+    {0, 5, font0_bitmaps[0], font0_widths},
+    {1, 8, font1_bitmaps[0], font1_widths},
+    {3, 6, font3_bitmaps[0], font3_widths},
+    {4, 7, font4_bitmaps[0], font4_widths},
+    {5, 6, font5_bitmaps[0], font5_widths},
 };
 
 std::string unicodeName(int codepoint) {

@@ -5,8 +5,7 @@
  * this is a purposefully divergent implementation that does not try to be faithful to the original binary.
  *
  * It also subsumes the functionality of SU.EXE (SetUp), whose purpose was to ask the user which graphics adapter and
- * sound device they wanted. We only support VGA (MCGA) and no sound, so there are no queries: the COMM values the
- * sub-programs read are simply populated with the VGA / no-sound configuration.
+ * sound device they wanted. There is nothing to choose here, so game_init() fills in the settings the sub-programs read.
  *
  * The purpose of this executable is to do some initial setup and then operate the game main loop, running
  * START, EGAME and END in sequence until the user decides to exit.
@@ -15,7 +14,6 @@
 #include "inttype.h"
 #include "log.h"
 #include "comm.h"
-#include "offsets.h"
 #include "gfx.h"
 #include "gfx_impl.h"
 #include "joystick.h"
@@ -30,32 +28,28 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
-const int RET_MENU = 0xc;
-const int RET_DEBRIEFING = 0x23;
-
 struct GameComm commBuffer;
 struct Game gameBuffer;
 
 void game_init(const int16 showIntro) {
-    commData = &commBuffer;
-    gameData = &gameBuffer;
+    commonInfo = &commBuffer;
+    gameVars = &gameBuffer;
 
-    commData->needSplash = showIntro;
-    commData->setupUseJoy = 0;
-    commData->setupDetail = 4; /* 4 = extended detail: full LOD + long-range draw distance */
+    commonInfo->needSplash = showIntro;
+    commonInfo->setupUseJoy = 0;
+    commonInfo->setupDetail = 4; /* 4 = extended detail: full LOD + long-range draw distance */
 
-    /* No previous mission to advance from or repeat. */
-    gameData->campaignProgress = 1;
-    gameData->difficulty = -1;
-    gameData->theater = 0xffff;
+    gameVars->careerState = CAREER_DESK_JOB; /* no career yet, so start_main() stays in the same theater */
+    gameVars->difficulty = -1;
+    gameVars->theater = 0xffff;
 
     gfx_initState();
     gfx_setMode13();
 
     /* F15.SPR (radar/tac-map/HUD sprite sheet) lives in a sprite-buffer image, not
      * a page. Allocated once here; START decodes f15.spr into it and EGAME blits
-     * from it via gfxBufPtr (the handle). */
-    commData->gfxInitResult = (int16)gfx_allocSpriteBuf();
+     * from it via gfxBufSeg (the handle). */
+    commonInfo->gfxInitResult = (int16)gfx_allocSpriteBuf();
 }
 
 /* In-process entry points for START.EXE / EGAME.EXE / END.EXE — three separate
@@ -117,18 +111,18 @@ int main(int argc, char *argv[]) {
         log_set_app("start");
         err = start_main();
         log_set_app("f15");
-        if (err != RET_MENU) break;
+        if (err != EXIT_MENU) break;
 
         log_set_app("egame");
         err = egame_main();
         log_set_app("f15");
-        if (!commData->missionFlown) continue;
+        if (!commonInfo->missionFlown) continue;
         if (err == 0) break;
 
         log_set_app("end");
         err = end_main();
         log_set_app("f15");
-        if (err != RET_DEBRIEFING) break;
+        if (err != EXIT_DEBRIEF) break;
     }
 
 shutdown:

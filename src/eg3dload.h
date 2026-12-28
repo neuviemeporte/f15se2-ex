@@ -6,7 +6,7 @@
 /* The loaders show a message and return false when a file is damaged. */
 bool load3DAll();
 void printBadModel(const char *fileName, int shape);
-void printError(const char *);
-void strcpyFromDot(char *dst, const char *src);
+void showLoadError(const char *);
+void replaceExtension(char *path, const char *extension);
 
 #endif /* F15_SE2_EG3DLOAD */

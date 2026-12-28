@@ -1,16 +1,17 @@
 #include "shared/common.h"
 #include "stdata.h"
 
+extern char aRegn_xxx[];
+
 #include <dos.h>
 
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 
-const char *parseGrid(void);
-const char *parseGridTerrain(void);
-const char *parseTerrain(char *filename);
-void replaceExtension(char *path, const char *source);
+const char *stLoad3DG(void);
+const char *stLoad3DAll(void);
+const char *stLoad3DT(char *filename);
 
 namespace {
 
@@ -39,7 +40,6 @@ enum StartParseOriginalConstant : int {
                            kGridBuf3Size + kGridBuf4Size + kGridBuf5Size,
     kExpectedOneCall = 1,
     kDirtyByte = 0xA5,
-    kTerrainClean = 0,
     kTestFailureExitCode = 1,
 };
 
@@ -67,12 +67,11 @@ void resetParseState() {
     g_scriptedFileData = nullptr;
     g_scriptedFileSize = 0;
     g_scriptedFileOffset = 0;
-    terrainDirtyFlag = 1;
-    std::memset(gridBuf1, kDirtyByte, kGridEntryCount);
-    std::memset(gridBuf2, kDirtyByte, kGridBuf2Size);
-    std::memset(gridBuf3, kDirtyByte, kGridBuf3Size);
-    std::memset(gridBuf4, kDirtyByte, kGridBuf4Size);
-    std::memset(gridBuf5, kDirtyByte, kGridBuf5Size);
+    std::memset(stGridResWorld, kDirtyByte, kGridEntryCount);
+    std::memset(gridRes3, kDirtyByte, kGridBuf2Size);
+    std::memset(gridRes2, kDirtyByte, kGridBuf3Size);
+    std::memset(gridRes1, kDirtyByte, kGridBuf4Size);
+    std::memset(gridRes0, kDirtyByte, kGridBuf5Size);
 }
 
 bool failedWith(const char *error, const char *expected) {
@@ -99,7 +98,7 @@ SDL_IOStream *openFile(const char *filename, int mode) {
     return g_scriptedFileData ? g_scriptedHandle : nullptr;
 }
 
-void fileClose(SDL_IOStream *) { ++g_closeCalls; }
+void closeFile(SDL_IOStream *) { ++g_closeCalls; }
 
 size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *) {
     const size_t requested = size * count;
@@ -118,26 +117,19 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *) {
     return size == 0 ? 0 : copied / size;
 }
 
-void mystrcpy(char *dest, const char *source) {
-    std::strcpy(dest, source);
+char *regionFileName = aRegn_xxx;
+
+/* The real one is covered by utility_behavior_tests. */
+void replaceExtension(char *path, const char *source) {
+    std::strcpy(path + std::strcspn(path, "."), source);
 }
 
 int main() {
     const char *error;
-    char pathWithDot[] = "REGN.XYZ";
-    char pathWithoutDot[12] = "REGN";
-
-    replaceExtension(pathWithDot, ".3dG");
-    require(std::strcmp(pathWithDot, "REGN.3dG") == 0,
-            "replaceExtension overwrites the original extension at the first dot");
-
-    replaceExtension(pathWithoutDot, ".3dT");
-    require(std::strcmp(pathWithoutDot, "REGN.3dT") == 0,
-            "replaceExtension appends the extension when no dot is present");
 
     resetParseState();
-    std::strcpy(regnPlhPtr, "REGN.XYZ");
-    error = parseGrid();
+    std::strcpy(regionFileName, "REGN.XYZ");
+    error = stLoad3DG();
     require(g_openCalls == kExpectedOneCall &&
                 std::strcmp(g_lastOpenName, "REGN.3dG") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
@@ -146,8 +138,8 @@ int main() {
             "parseGrid reports a missing file");
 
     resetParseState();
-    std::strcpy(regnPlhPtr, "REGN.XYZ");
-    error = parseTerrain(regnPlhPtr);
+    std::strcpy(regionFileName, "REGN.XYZ");
+    error = stLoad3DT(regionFileName);
     require(g_openCalls == kExpectedOneCall &&
                 std::strcmp(g_lastOpenName, "REGN.3dT") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
@@ -160,8 +152,8 @@ int main() {
         uint8 badGrid[] = {static_cast<uint8>(kBadSignature & 0xFF),
                            static_cast<uint8>(kBadSignature >> 8)};
         setScriptedFile(badGrid, sizeof(badGrid));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseGrid();
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DG();
     }
     require(failedWith(error, "Bad Grid file format."),
             "parseGrid bad-signature path reports it and closes the file");
@@ -181,15 +173,15 @@ int main() {
         offset += kGridBuf4Size;
         std::memset(goodGrid + offset, kGoodGridBuf5Byte, kGridBuf5Size);
         setScriptedFile(goodGrid, sizeof(goodGrid));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseGrid();
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DG();
     }
     require(error == nullptr && g_closeCalls == kExpectedOneCall &&
-                gridBuf1[0] == kGoodGridBuf1Byte &&
-                gridBuf2[0] == kGoodGridBuf2Byte &&
-                gridBuf3[0] == kGoodGridBuf3Byte &&
-                gridBuf4[0] == kGoodGridBuf4Byte &&
-                gridBuf5[0] == kGoodGridBuf5Byte,
+                stGridResWorld[0] == kGoodGridBuf1Byte &&
+                gridRes3[0] == kGoodGridBuf2Byte &&
+                gridRes2[0] == kGoodGridBuf3Byte &&
+                gridRes1[0] == kGoodGridBuf4Byte &&
+                gridRes0[0] == kGoodGridBuf5Byte,
             "parseGrid valid-file path reads the original five grid buffers");
 
     resetParseState();
@@ -197,8 +189,8 @@ int main() {
         uint8 badTerrain[] = {static_cast<uint8>(kBadSignature & 0xFF),
                               static_cast<uint8>(kBadSignature >> 8)};
         setScriptedFile(badTerrain, sizeof(badTerrain));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseTerrain(regnPlhPtr);
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DT(regionFileName);
     }
     require(failedWith(error, "Bad Tile file format."),
             "parseTerrain bad-signature path reports it and closes the file");
@@ -213,8 +205,8 @@ int main() {
             appendWord(tooManyTiles, offset, 0);
         }
         setScriptedFile(tooManyTiles, sizeof(tooManyTiles));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseTerrain(regnPlhPtr);
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DT(regionFileName);
     }
     require(failedWith(error, "Too many tiles."),
             "parseTerrain reports too many tiles and closes the file");
@@ -230,8 +222,8 @@ int main() {
         }
         appendWord(tooMuchData, offset, kTerrainOverflowTileCount);
         setScriptedFile(tooMuchData, sizeof(tooMuchData));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseTerrain(regnPlhPtr);
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DT(regionFileName);
     }
     require(failedWith(error, "Too much tile data"),
             "parseTerrain reports too much tile data and closes the file");
@@ -252,20 +244,18 @@ int main() {
         appendWord(badTile, offset, 0);
         appendWord(badTile, offset, badShape);
         setScriptedFile(badTile, sizeof(badTile));
-        std::strcpy(regnPlhPtr, "REGN.XYZ");
-        error = parseTerrain(regnPlhPtr);
+        std::strcpy(regionFileName, "REGN.XYZ");
+        error = stLoad3DT(regionFileName);
         require(failedWith(error, "Bad shape in tile file."),
                 "parseTerrain refuses a shape index outside the region's shapes");
     }
 
     resetParseState();
-    std::strcpy(regnPlhPtr, "REGN.XYZ");
-    error = parseGridTerrain();
+    std::strcpy(regionFileName, "REGN.XYZ");
+    error = stLoad3DAll();
     require(g_openCalls == kExpectedOneCall && error != nullptr &&
                 std::strcmp(error, "Open Error on *.3DG") == 0,
             "parseGridTerrain stops when the grid is missing");
-    require(terrainDirtyFlag == kTerrainClean,
-            "parseGridTerrain clears the original terrain dirty flag after parsing");
 
     std::cout << "start_parse_behavior_tests passed\n";
     return 0;

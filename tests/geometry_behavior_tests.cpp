@@ -29,36 +29,35 @@ extern int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScree
 extern void projectWorldToHud(int16 worldX, int16 worldY, int16 worldZ);
 extern int32 rotateVectorComponent(int16 axis, int16 vecX, int16 vecY, int16 vecZ);
 extern int16 computeMapTargetRange(int16 targetIdx);
-extern int16 computeSimObjectRange(int16 objIdx);
-extern int16 computeTargetBearing(int16 targetX, int16 targetY, int16 wantBearing);
-extern int16 findWaypointEntry(int16 mapX, int16 mapY);
-extern int16 computeLoftAngle();
-extern int16 getTargetSymbol(int16 wpIdx);
+extern int16 computeAircraftRange(int16 objIdx);
+extern int16 computePlayerRange(int16 targetX, int16 targetY, int16 wantBearing);
+extern int16 findOrPlaceTarget(int16 mapX, int16 mapY);
+extern int16 computeBombFallPitch();
+extern int16 getTargetShape(int16 wpIdx);
 extern int16 isTargetOverWater(int16 wpIdx);
-extern void setupViewport(const int16 *rect);
-extern int16 process3dg(int16 lod, int16 col, int16 row);
-extern void addTileEntry(struct TileObject *rec, int16 value, char tag);
-extern int16 lookupTileEntry(int16 lod, int16 subIndex, int16 tileX, int16 tileY);
-extern void worldToTileIndex(int16 worldX, int16 worldY, int16 *outCol, int16 *outRow);
+extern void setupViewport(const struct PageDesc *rect);
+extern int16 lookupGridCell(int16 lod, int16 col, int16 row);
+extern void replaceTileObject(struct TileObject *rec, int16 value, char tag);
+extern int16 findReplacedTileObject(int16 lod, int16 subIndex, int16 tileX, int16 tileY);
+extern void screenToTileIndex(int16 screenX, int16 screenY, int16 *outCol, int16 *outRow);
 extern void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 *maxTileY);
 extern void setViewPosition(int16 viewX, int16 viewY, int16 viewZ);
 extern struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY);
-extern int missileTargetCompat(int weaponType, int objIdx);
-extern void projectMapPoint(int mapX, int mapY);
-extern void hudMessage(const char *src);
-extern void setTimedMessage(char *message);
-extern void buildVertexSignMask(int16 screenX, int16 screenY);
+extern int weaponEffectOnTarget(int weaponType, int objIdx);
+extern void projectScopePoint(int mapX, int mapY);
+extern void showTopMessage(const char *src);
+extern void showBottomMessage(char *message);
+extern void findPlanesFacingUp();
 extern void projectModelVertices(int16 screenX, int16 screenY);
 extern int16 aspectScaleY(int16 screenY);
-extern int16 readAxisInput(int16 axisIdx);
+extern int16 readButton(int16 button);
 extern int shapeDataOffset(int shapeId);
 extern int16 sine(int16 angle);
 extern int16 cosine(int16 angle);
 
-extern vtxSignMask_t g_vtxSignMask;
 namespace {
 
-// The scope's 5/6 vertical aspect (see projectMapPoint / scopeAspectY in egui.c):
+// The scope's 5/6 vertical aspect (see projectScopePoint / scopeAspectY in egscope.c):
 // the projection pre-divides the vertical offset so the GL x1.2 present restores a
 // square top-down scope. Rounds to whole 320-space pixels the same way scopeRound
 // does (half away from zero).
@@ -80,8 +79,8 @@ enum GeometryOriginalConstant : int {
     kRangeMax = 0x7FFF,
     kQ15ProductShift = 15,
     kQ15RoundBitShift = 14,
-    kProcess3dgParentCell = 3,
-    kProcess3dgLeafCell = 9,
+    kGridParentCell = 3,
+    kGridLeafCell = 9,
     kTileOverrideValueOld = 0x1234,
     kTileOverrideValueNew = 0x4567,
     kTileOverrideShapeOld = 0x22,
@@ -212,12 +211,12 @@ void setLe16(uint8 *p, int value) {
 }
 
 void zeroTileGridBuffers() {
-    for (int i = 0; i < 66; ++i) g_topLodGrid[i] = 0;
-    for (int i = 0; i < 0x100; ++i) buf1_3dg[i] = 0;
+    for (int i = 0; i < 64; ++i) gridResWorld[i] = 0;
+    for (int i = 0; i < 0x100; ++i) gridRes3[i] = 0;
     for (int i = 0; i < 0x200; ++i) {
-        buf2_3dg[i] = 0;
-        buf3_3dg[i] = 0;
-        buf4_3dg[i] = 0;
+        gridRes2[i] = 0;
+        gridRes1[i] = 0;
+        gridRes0[i] = 0;
     }
 }
 
@@ -238,10 +237,10 @@ int main() {
     }
 
     // --- shapeDataOffset aircraft vs dynamic model resolution (egmath) ------
-    buf3d3[0] = 0;
-    buf3d3[kShapeOffsetTableSlot] = kDynamicShapeSlotOffset;
-    reinterpret_cast<int16 *>(flt15_buf1)[0] = 0;
-    reinterpret_cast<int16 *>(flt15_buf1)[1] = kAircraftModelSlotOffset;
+    regionShapeOffsets[0] = 0;
+    regionShapeOffsets[kShapeOffsetTableSlot] = kDynamicShapeSlotOffset;
+    sharedShapeOffsets[0] = 0;
+    sharedShapeOffsets[1] = kAircraftModelSlotOffset;
     require(shapeDataOffset(0) == AIRCRAFT_MODELS_OFFSET,
             "shapeDataOffset maps zero aircraft model slot to aircraft base");
     require(shapeDataOffset(1) == AIRCRAFT_MODELS_OFFSET + kAircraftModelSlotOffset,
@@ -251,92 +250,92 @@ int main() {
     require(shapeDataOffset(kDynamicShapeFlag | kShapeOffsetTableSlot) == kDynamicShapeSlotOffset,
             "shapeDataOffset maps dynamic shape ids through buf3d3");
 
-    // --- process3dg recursive tile-grid traversal (eg3dgrid) ----------------
+    // --- lookupGridCell recursive tile-grid traversal (eg3dgrid) ----------------
     zeroTileGridBuffers();
-    g_topLodGrid[(1 + 2) + ((-1 + 2) << 3)] = kProcess3dgParentCell;
-    buf1_3dg[6 + (7 << 4)] = kProcess3dgParentCell;
-    buf2_3dg[1 + ((2 << 2) + (kProcess3dgParentCell << 4))] = kProcess3dgParentCell;
-    buf3_3dg[3 + ((1 << 2) + (kProcess3dgParentCell << 4))] = kProcess3dgParentCell;
-    buf4_3dg[2 + ((3 << 2) + (kProcess3dgParentCell << 4))] = kProcess3dgLeafCell;
-    require(process3dg(4, 1, -1) == kProcess3dgParentCell,
-            "process3dg LOD 4 applies original +2 top-grid offset");
-    require(process3dg(3, 6, 7) == kProcess3dgParentCell,
-            "process3dg LOD 3 reads first 3DG child grid");
-    require(process3dg(2, 25, 30) == kProcess3dgParentCell,
-            "process3dg LOD 2 recurses through LOD 3 parent cell");
-    require(process3dg(1, 103, 121) == kProcess3dgParentCell,
-            "process3dg LOD 1 recurses through LOD 2 parent cell");
-    require(process3dg(0, 414, 487) == kProcess3dgLeafCell,
-            "process3dg LOD 0 recurses through LOD 1 parent cell");
-    require(process3dg(4, -3, 0) == 0 && process3dg(0, 0x400, 0) == 0,
-            "process3dg rejects original out-of-bounds coordinates");
+    gridResWorld[(1 + 2) + ((-1 + 2) << 3)] = kGridParentCell;
+    gridRes3[6 + (7 << 4)] = kGridParentCell;
+    gridRes2[1 + ((2 << 2) + (kGridParentCell << 4))] = kGridParentCell;
+    gridRes1[3 + ((1 << 2) + (kGridParentCell << 4))] = kGridParentCell;
+    gridRes0[2 + ((3 << 2) + (kGridParentCell << 4))] = kGridLeafCell;
+    require(lookupGridCell(4, 1, -1) == kGridParentCell,
+            "egLookupGridCell LOD 4 applies original +2 top-grid offset");
+    require(lookupGridCell(3, 6, 7) == kGridParentCell,
+            "egLookupGridCell LOD 3 reads first 3DG child grid");
+    require(lookupGridCell(2, 25, 30) == kGridParentCell,
+            "egLookupGridCell LOD 2 recurses through LOD 3 parent cell");
+    require(lookupGridCell(1, 103, 121) == kGridParentCell,
+            "egLookupGridCell LOD 1 recurses through LOD 2 parent cell");
+    require(lookupGridCell(0, 414, 487) == kGridLeafCell,
+            "egLookupGridCell LOD 0 recurses through LOD 1 parent cell");
+    require(lookupGridCell(4, -3, 0) == 0 && lookupGridCell(0, 0x400, 0) == 0,
+            "egLookupGridCell rejects original out-of-bounds coordinates");
 
-    // --- addTileEntry / lookupTileEntry dynamic overrides (eg3dmap) ---------
+    // --- replaceTileObject / findReplacedTileObject dynamic overrides (eg3dmap) ---------
     struct TileSceneObject sceneObject = {};
     struct TileObject tileObject = {};
-    g_tileEntryCount = 0;
-    g_tileEntryIdx = -1;
+    tileItemsUsed = 0;
+    addedTileIdx = -1;
     tileObject.entry = &sceneObject;
     tileObject.lod = 2;
     tileObject.subIndex = 4;
     tileObject.tileX = 6;
     tileObject.tileY = 8;
-    addTileEntry(&tileObject, kTileOverrideValueOld, static_cast<char>(kTileOverrideShapeOld));
-    require(g_tileEntryCount == 1, "addTileEntry appends one dynamic tile override");
-    require((sceneObject.shape & 0x80) != 0, "addTileEntry marks the source scene object as overridden");
-    require(g_dynTileEntries[0].lod == tileObject.lod &&
-                g_dynTileEntries[0].subIndex == tileObject.subIndex &&
-                g_dynTileEntries[0].tileX == tileObject.tileX &&
-                g_dynTileEntries[0].tileY == tileObject.tileY &&
-                g_dynTileEntries[0].value == kTileOverrideValueOld &&
-                g_dynTileEntries[0].shape == kTileOverrideShapeOld,
-            "addTileEntry preserves original packed lod/sub/tile/value/shape bytes");
+    replaceTileObject(&tileObject, kTileOverrideValueOld, static_cast<char>(kTileOverrideShapeOld));
+    require(tileItemsUsed == 1, "replaceTileObject appends one dynamic tile override");
+    require((sceneObject.shape & 0x80) != 0, "replaceTileObject marks the source scene object as overridden");
+    require(addedTileList[0].lod == tileObject.lod &&
+                addedTileList[0].subIndex == tileObject.subIndex &&
+                addedTileList[0].tileX == tileObject.tileX &&
+                addedTileList[0].tileY == tileObject.tileY &&
+                addedTileList[0].value == kTileOverrideValueOld &&
+                addedTileList[0].shape == kTileOverrideShapeOld,
+            "replaceTileObject preserves original packed lod/sub/tile/value/shape bytes");
     tileObject.shapeOff = 0;
     tileObject.flag = 0;
-    addTileEntry(&tileObject, kTileOverrideValueNew, static_cast<char>(kTileOverrideShapeNew));
-    require(lookupTileEntry(2, 4, 6, 8) == kTileOverrideValueNew,
-            "lookupTileEntry returns the newest matching override");
-    require(g_tileEntryIdx == 1, "lookupTileEntry leaves index at the matching override");
-    require(lookupTileEntry(2, 4, 6, 7) == 0,
-            "lookupTileEntry returns zero for missing tile keys");
+    replaceTileObject(&tileObject, kTileOverrideValueNew, static_cast<char>(kTileOverrideShapeNew));
+    require(findReplacedTileObject(2, 4, 6, 8) == kTileOverrideValueNew,
+            "findReplacedTileObject returns the newest matching override");
+    require(addedTileIdx == 1, "findReplacedTileObject leaves index at the matching override");
+    require(findReplacedTileObject(2, 4, 6, 7) == 0,
+            "findReplacedTileObject returns zero for missing tile keys");
 
     struct TileSceneObject lastSceneObject = {};
     tileObject.entry = &lastSceneObject;
-    g_tileEntryCount = DYN_TILE_ENTRY_MAX - 1;
-    addTileEntry(&tileObject, kTileOverrideValueNew, static_cast<char>(kTileOverrideShapeNew));
-    require(g_tileEntryCount == DYN_TILE_ENTRY_MAX && (lastSceneObject.shape & 0x80) != 0,
-            "addTileEntry fills the last slot of the override table");
+    tileItemsUsed = DYN_TILE_ENTRY_MAX - 1;
+    replaceTileObject(&tileObject, kTileOverrideValueNew, static_cast<char>(kTileOverrideShapeNew));
+    require(tileItemsUsed == DYN_TILE_ENTRY_MAX && (lastSceneObject.shape & 0x80) != 0,
+            "replaceTileObject fills the last slot of the override table");
     struct TileSceneObject rejectedSceneObject = {};
-    const int16 threatRefZBefore = g_threatRefZ;
+    const int16 threatRefZBefore = aimPointZ;
     tileObject.entry = &rejectedSceneObject;
-    addTileEntry(&tileObject, kTileOverrideValueOld, static_cast<char>(kTileOverrideShapeOld));
-    require(g_tileEntryCount == DYN_TILE_ENTRY_MAX && rejectedSceneObject.shape == 0 &&
-                g_threatRefZ == threatRefZBefore,
-            "addTileEntry leaves the tile object alone when the table is full");
-    g_tileEntryCount = 0;
+    replaceTileObject(&tileObject, kTileOverrideValueOld, static_cast<char>(kTileOverrideShapeOld));
+    require(tileItemsUsed == DYN_TILE_ENTRY_MAX && rejectedSceneObject.shape == 0 &&
+                aimPointZ == threatRefZBefore,
+            "replaceTileObject leaves the tile object alone when the table is full");
+    tileItemsUsed = 0;
 
-    // --- worldToTileIndex centered 4:3 conversion (eg3dmap) -----------------
-    g_viewCenterX = 100;
-    g_viewCenterY = 50;
-    g_mapOriginX = 120;
-    g_mapOriginY = 90;
-    g_tileWorldSize = 16;
+    // --- screenToTileIndex centered 4:3 conversion (eg3dmap) -----------------
+    viewCenterX = 100;
+    viewCenterY = 50;
+    mapPixelX = 120;
+    mapPixelY = 90;
+    tileSize = 16;
     int16 tileCol = 0;
     int16 tileRow = 0;
-    worldToTileIndex(140, 80, &tileCol, &tileRow);
+    screenToTileIndex(140, 80, &tileCol, &tileRow);
     require(tileCol == ((140 - 100 + 120) / 16) &&
                 tileRow == (((80 - 50) * 4 / 3 + 90) / 16),
-            "worldToTileIndex preserves original centered 4:3 tile conversion");
+            "screenToTileIndex preserves original centered 4:3 tile conversion");
 
     // --- computeTileBounds clamps (eg3dmap) ---------------------------------
-    g_clipMaxX = 319;
-    g_clipMaxY = 199;
-    g_tileGridDim = 20;
-    g_viewCenterX = 200;
-    g_viewCenterY = 160;
-    g_mapOriginX = 0;
-    g_mapOriginY = 0;
-    g_tileWorldSize = 16;
+    clipMaxX = 319;
+    clipMaxY = 199;
+    tilesPerSide = 20;
+    viewCenterX = 200;
+    viewCenterY = 160;
+    mapPixelX = 0;
+    mapPixelY = 0;
+    tileSize = 16;
     int16 minTileX = -1;
     int16 maxTileX = -1;
     int16 minTileY = -1;
@@ -344,80 +343,80 @@ int main() {
     computeTileBounds(&minTileX, &maxTileX, &minTileY, &maxTileY);
     require(minTileX == 0 && minTileY == 0,
             "computeTileBounds clamps negative minimum tile bounds to zero");
-    require(maxTileX == ((g_clipMaxX - g_viewCenterX + g_mapOriginX) / g_tileWorldSize) &&
-                maxTileY == (((g_clipMaxY - g_viewCenterY) * 4 / 3 + g_mapOriginY) / g_tileWorldSize),
+    require(maxTileX == ((clipMaxX - viewCenterX + mapPixelX) / tileSize) &&
+                maxTileY == (((clipMaxY - viewCenterY) * 4 / 3 + mapPixelY) / tileSize),
             "computeTileBounds computes unclamped maximum tile bounds with original formula");
-    g_viewCenterX = -100;
-    g_viewCenterY = -100;
+    viewCenterX = -100;
+    viewCenterY = -100;
     computeTileBounds(&minTileX, &maxTileX, &minTileY, &maxTileY);
-    require(maxTileX == g_tileGridDim - 1 && maxTileY == g_tileGridDim - 1,
+    require(maxTileX == tilesPerSide - 1 && maxTileY == tilesPerSide - 1,
             "computeTileBounds clamps maximum tile bounds to grid dimension");
 
     // --- setViewPosition camera-position store (eg3dcam) --------------------
     setViewPosition(123, -456, 789);
-    require(g_viewPosX == 123 && g_viewPosY == -456 && g_viewPosZ == 789,
+    require(viewPosX == 123 && viewPosY == -456 && viewPosZ == 789,
             "setViewPosition stores original camera position globals");
 
-    // --- readAxisInput disabled-input path (egmath) -------------------------
+    // --- readButton disabled-input path (egmath) -------------------------
     struct GameComm axisComm = {};
-    commData = &axisComm;
-    g_inputDisabled = 1;
-    g_axisInputAccum[0] = kReadAxisDisabledAccum;
-    require(readAxisInput(0) == 0,
-            "readAxisInput preserves original disabled-input zero return");
-    g_inputDisabled = 0;
+    commonInfo = &axisComm;
+    inputDisabled = 1;
+    buttonKeys[0] = kReadAxisDisabledAccum;
+    require(readButton(0) == 0,
+            "readButton preserves original disabled-input zero return");
+    inputDisabled = 0;
 
     // --- findNearestTileObject target-model selection (eg3dmap) -------------
     {
         struct TileSceneObject targetScene = {};
         zeroTileGridBuffers();
-        std::memset(matrix3dt, 0, sizeof(matrix3dt));
-        std::memset(matrix3dt_2, 0, sizeof(matrix3dt_2));
-        std::memset(buf3d3, 0, sizeof(uint16) * kShapeOffsetTableEntries);
-        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
-        std::memset(g_world3dData, 0, kWorld3dClearBytes);
-        g_tileEntryCount = 0;
-        g_tileEntryIdx = -1;
+        std::memset(tileObjectCounts, 0, sizeof(tileObjectCounts));
+        std::memset(terrainTileStarts, 0, sizeof(terrainTileStarts));
+        std::memset(regionShapeOffsets, 0, sizeof(uint16) * kShapeOffsetTableEntries);
+        std::memset(unitSideTable, 0, sizeof(unitSideTable));
+        std::memset(world3dData, 0, kWorld3dClearBytes);
+        tileItemsUsed = 0;
+        addedTileIdx = -1;
         targetScene.shape = kNearestTileShape;
-        matrix3dt[1][0] = 1;
-        matrix3dt[2][0] = 1;
-        matrix3dt_2[1][0] = &targetScene;
-        matrix3dt_2[2][0] = &targetScene;
-        g_unitSideTable[kNearestTileShape] = kNearestTileTargetCategory;
-        g_render3DTiles = 0;
+        tileObjectCounts[1][0] = 1;
+        tileObjectCounts[2][0] = 1;
+        terrainTileStarts[1][0] = &targetScene;
+        terrainTileStarts[2][0] = &targetScene;
+        unitSideTable[kNearestTileShape] = kNearestTileTargetCategory;
+        render3DTiles = 0;
         require(findNearestTileObject(0, 0) == nullptr,
                 "findNearestTileObject skips original empty target models when tile rendering is disabled");
 
-        g_world3dData[kNearestTileModelOffset + 2] = 1;
-        require(findNearestTileObject(0, 0) == &nearestTile &&
-                    nearestTile.id == kNearestTileShape,
+        world3dData[kNearestTileModelOffset + 2] = 1;
+        require(findNearestTileObject(0, 0) == &hitTileObject &&
+                    hitTileObject.id == kNearestTileShape,
                 "findNearestTileObject accepts original target models with a nonzero third header byte");
 
-        g_world3dData[kNearestTileModelOffset + 2] = 0;
-        g_render3DTiles = 1;
-        require(findNearestTileObject(0, 0) == &nearestTile &&
-                    nearestTile.id == kNearestTileShape,
+        world3dData[kNearestTileModelOffset + 2] = 0;
+        render3DTiles = 1;
+        require(findNearestTileObject(0, 0) == &hitTileObject &&
+                    hitTileObject.id == kNearestTileShape,
                 "findNearestTileObject keeps empty target models when original 3D tile rendering is enabled");
 
-        g_tileEntryCount = 0;
-        g_tileEntryIdx = -1;
+        tileItemsUsed = 0;
+        addedTileIdx = -1;
         targetScene.shape = 0x80 | kNearestTileShape;
-        matrix3dt[2][0] = 0;
+        tileObjectCounts[2][0] = 0;
         for (int sample = 0; sample < 9; ++sample) {
-            g_dynTileEntries[g_tileEntryCount].lod = 1;
-            g_dynTileEntries[g_tileEntryCount].subIndex = 0;
-            g_dynTileEntries[g_tileEntryCount].tileX =
-                static_cast<uint8>(1 + g_neighborSampling.gridX[sample]);
-            g_dynTileEntries[g_tileEntryCount].tileY =
-                static_cast<uint8>(1 + g_neighborSampling.gridY[sample]);
-            g_dynTileEntries[g_tileEntryCount].value = kNearestTileDynamicValue;
-            g_dynTileEntries[g_tileEntryCount].shape = kNearestTileDynamicShape;
-            ++g_tileEntryCount;
+            addedTileList[tileItemsUsed].lod = 1;
+            addedTileList[tileItemsUsed].subIndex = 0;
+            addedTileList[tileItemsUsed].tileX =
+                static_cast<uint8>(1 + neighborX[sample]);
+            addedTileList[tileItemsUsed].tileY =
+                static_cast<uint8>(1 + neighborY[sample]);
+            addedTileList[tileItemsUsed].value = kNearestTileDynamicValue;
+            addedTileList[tileItemsUsed].shape = kNearestTileDynamicShape;
+            ++tileItemsUsed;
         }
-        buf3d3[kNearestTileDynamicShape] = kNearestTileModelOffset;
-        require(findNearestTileObject(0x1000, 0x1000) == &nearestTile &&
-                    nearestTile.id == kNearestTileDynamicShape &&
-                    g_tileEntryIdx >= 0,
+        regionShapeOffsets[kNearestTileDynamicShape] = kNearestTileModelOffset;
+        require(findNearestTileObject(0x1000, 0x1000) == &hitTileObject &&
+                    hitTileObject.id == kNearestTileDynamicShape &&
+                    addedTileIdx >= 0,
                 "findNearestTileObject applies the newest original dynamic tile override before choosing model data");
     }
 
@@ -425,19 +424,19 @@ int main() {
     require(aspectScaleY(kAspectInputY) == kAspectScaledY,
             "aspectScaleY preserves the original 3/4 vertical scale");
 
-    // --- buildVertexSignMask edge-normal sign bits (eg3dmap) ----------------
+    // --- findPlanesFacingUp edge-normal sign bits (eg3dmap) ----------------
     {
         uint8 edgeStream[20] = {};
         edgeStream[0] = kVertexSignMaskCount;
         setLe16(edgeStream + 5, kVertexNegativeNormal);
         setLe16(edgeStream + 13, kVertexPositiveNormal);
-        g_modelStreamPtr = reinterpret_cast<char *>(edgeStream);
-        buildVertexSignMask(0, 0);
-        require(g_modelEdgeCount == kVertexSignMaskCount &&
-                    g_modelWideVtxFlag == 0 &&
-                    g_vtxSignMask.Lo == kVertexSignMaskAfterNegativeFirstEdge &&
-                    g_vtxSignMask.Hi == -1,
-                "buildVertexSignMask flips the original low sign-mask bit for negative edge normals");
+        modelStreamPtr = reinterpret_cast<char *>(edgeStream);
+        findPlanesFacingUp();
+        require(modelPlaneCount == kVertexSignMaskCount &&
+                    modelWidePlaneMasks == 0 &&
+                    visiblePlanesLo == kVertexSignMaskAfterNegativeFirstEdge &&
+                    visiblePlanesHi == -1,
+                "findPlanesFacingUp flips the original low sign-mask bit for negative edge normals");
     }
 
     // --- projectModelVertices inline + packed vertex expansion (eg3dmap) ----
@@ -448,13 +447,13 @@ int main() {
         setLe16(vertexStream + 5, kProjectVertexY0);
         setLe16(vertexStream + 11, kProjectVertexX1);
         setLe16(vertexStream + 13, kProjectVertexY1);
-        g_modelStreamPtr = reinterpret_cast<char *>(vertexStream);
-        g_modelWideVtxFlag = 0;
-        g_tileZoomShift = kProjectTileZoomShift;
-        g_viewCenterX = kMapModelCenterX;
-        g_viewCenterY = kMapModelCenterY;
+        modelStreamPtr = reinterpret_cast<char *>(vertexStream);
+        modelWidePlaneMasks = 0;
+        tacmapZoomShiftBits = kProjectTileZoomShift;
+        viewCenterX = kMapModelCenterX;
+        viewCenterY = kMapModelCenterY;
         projectModelVertices(kProjectScreenX, kProjectScreenY);
-        require(g_modelVtxCount == kProjectVertexCount &&
+        require(modelVtxCount == kProjectVertexCount &&
                     vtxScratch.vproj.in[0].num == 1 &&
                     vtxScratch.vproj.in[0].div == 1 &&
                     vtxScratch.vproj.x.v[0] == ((kProjectVertexX0 >> kProjectTileZoomShift) + kProjectScreenX + kMapModelCenterX) &&
@@ -465,284 +464,282 @@ int main() {
         uint8 packedVertexStream[8] = {};
         packedVertexStream[0] = kPackedVertexOpcode;
         packedVertexStream[3] = kPackedVertexRef;
-        buf3d3_1[kPackedVertexRef] = kPackedVertexXIndex;
-        buf3d3_2[kPackedVertexRef] = kPackedVertexYIndex;
-        g_replayLog.vertexX[kPackedVertexXIndex] = kPackedVertexX;
-        reinterpret_cast<int16 *>(g_modelVertY)[kPackedVertexYIndex] = kPackedVertexY;
-        g_modelStreamPtr = reinterpret_cast<char *>(packedVertexStream);
-        g_modelWideVtxFlag = 0;
+        objectPointXSlots[kPackedVertexRef] = kPackedVertexXIndex;
+        objectPointYSlots[kPackedVertexRef] = kPackedVertexYIndex;
+        pointVertPoolOfX[kPackedVertexXIndex] = kPackedVertexX;
+        pointVertPoolOfY[kPackedVertexYIndex] = kPackedVertexY;
+        modelStreamPtr = reinterpret_cast<char *>(packedVertexStream);
+        modelWidePlaneMasks = 0;
         projectModelVertices(kProjectScreenX, kProjectScreenY);
-        require(g_modelVtxCount == kPackedVertexCount &&
+        require(modelVtxCount == kPackedVertexCount &&
                     vtxScratch.vproj.x.v[0] == ((kPackedVertexX >> kProjectTileZoomShift) + kProjectScreenX + kMapModelCenterX) &&
                     vtxScratch.vproj.y.v[0] == (-aspectScaleY((kPackedVertexY >> kProjectTileZoomShift) + kProjectScreenY) + kMapModelCenterY),
                 "projectModelVertices expands original packed vertex references through the optional coordinate tables");
     }
 
-    // --- missileTargetCompat weapon/category table lookup (egtacmap) --------
-    g_mapTargets[5].nameIndex = 0x80 | 2;
-    g_unitSideTable[2] = kCompatTargetCategory;
-    require(missileTargetCompat(kCompatWeaponType, 5) ==
+    // --- weaponEffectOnTarget weapon/category table lookup (egtacmap) --------
+    targetObjectTable[5].objectIdx = 0x80 | 2;
+    unitSideTable[2] = kCompatTargetCategory;
+    require(weaponEffectOnTarget(kCompatWeaponType, 5) ==
                 static_cast<int>(static_cast<int8>(
-                    g_targetCompatTable[kCompatWeaponType * 13 + kCompatTargetCategory])),
+                    targetCompatTable[kCompatWeaponType][kCompatTargetCategory])),
             "missileTargetCompat masks target name and indexes original weapon/category table");
 
     // --- mapXToScreen / mapYToScreen zoom mapping (egtacmap) ----------------
-    g_mapCenterX = 0x2000;
-    g_mapCenterY = 0x3000;
-    g_mapZoomLevel = 8;
+    mapCenterX = 0x2000;
+    mapCenterY = 0x3000;
+    mapZoomLevel = 8;
     require(mapXToScreen(0x2400) == (((0x2400 - 0x2000) >> 2) + 60),
             "mapXToScreen uses original center and zoom formula");
     require(mapYToScreen(0x3400) == ((((0x3400 - 0x3000) >> 2) * 3 >> 1 >> 1) + 140),
             "mapYToScreen uses original 3/4 vertical aspect formula");
 
-    // --- projectMapPoint radar-scope projection + clip (egui) ---------------
-    g_playerMapX = 0x2000;
-    g_playerMapY = 0x3000;
-    g_ourHead = 0;
-    g_radarScopeRange = 1;
-    projectMapPoint(0x2100, 0x2F00);
+    // --- projectScopePoint radar-scope projection + clip (egui) ---------------
+    jetCoarsePosX = 0x2000;
+    jetCoarsePosY = 0x3000;
+    ourHeading = 0;
+    radarScopeRange = 1;
+    projectScopePoint(0x2100, 0x2F00);
     {
-        // projectMapPoint carries the fraction the original's >>shift dropped: it
-        // scales the world delta in float, rotates by g_ourHead with the shared
+        // projectScopePoint carries the fraction the original's >>shift dropped: it
+        // scales the world delta in float, rotates by ourHeading with the shared
         // sine table, applies the 5/6 vertical aspect, then rounds. Reproduce that
         // to track the intended projection rather than the old pure-integer form.
-        const int shift = kRadarBaseShift - static_cast<char>(g_radarScopeRange);
+        const int shift = kRadarBaseShift - static_cast<char>(radarScopeRange);
         const float inv = 1.0f / static_cast<float>(1 << shift);
-        const float c = static_cast<float>(cosine(g_ourHead)) / 32768.0f;
-        const float s = static_cast<float>(sine(g_ourHead)) / 32768.0f;
+        const float c = static_cast<float>(cosine(ourHeading)) / 32768.0f;
+        const float s = static_cast<float>(sine(ourHeading)) / 32768.0f;
         const float fsx = static_cast<float>(0x2100 - 0x2000) * inv;
         const float fsy = static_cast<float>(0x3000 - 0x2F00) * inv;
         const int expX = scopeRoundExpect(static_cast<float>(kRadarProjectionCenterX) + (c * fsx - s * fsy));
         const int expY = scopeRoundExpect(static_cast<float>(kRadarProjectionCenterY) - (c * fsy + s * fsx) * kScopeAspectY);
         require(vtxScratch.vproj.x.lo == expX &&
                     vtxScratch.vproj.y.lo == expY &&
-                    g_projDepth == 0,
+                    screenProjectedDist == 0,
                 "projectMapPoint projects to the float radar-center mapping (5/6 aspect) for visible points");
     }
-    projectMapPoint(0x4000, 0x3000);
-    require(g_projDepth == -1 && vtxScratch.vproj.x.lo > kRadarClipRight,
+    projectScopePoint(0x4000, 0x3000);
+    require(screenProjectedDist == -1 && vtxScratch.vproj.x.lo > kRadarClipRight,
             "projectMapPoint marks points outside the original radar clip as hidden");
-    projectMapPoint(0x2000, 0x1000);
-    require(g_projDepth == -1 && vtxScratch.vproj.y.lo < kRadarClipTop,
+    projectScopePoint(0x2000, 0x1000);
+    require(screenProjectedDist == -1 && vtxScratch.vproj.y.lo < kRadarClipTop,
             "projectMapPoint applies the original vertical radar clip bounds");
 
     // --- objectToScreen scope-clip acceptance (egtacmap) --------------------
-    g_hudVisible = 1;
-    g_scopeClipLeft = 10;
-    g_scopeClipRight = 200;
-    g_scopeClipTop = 20;
-    g_scopeClipBottom = 180;
+    cockpitVisible = 1;
+    scopeClipBoundXMin = 10;
+    scopeClipBoundXMax = 200;
+    scopeClipBoundYMin = 20;
+    scopeLimitBoundYMax = 180;
     int16 sx = 0;
     int16 sy = 0;
     require(objectToScreen(0x2000, 0x3000, &sx, &sy) == 1 && sx == 60 && sy == 140,
             "objectToScreen accepts points inside scope clip");
     require(objectToScreen(0, 0, &sx, &sy) == 0,
             "objectToScreen rejects points outside scope clip");
-    g_hudVisible = 0;
+    cockpitVisible = 0;
     require(objectToScreen(0x2000, 0x3000, &sx, &sy) == 0,
             "objectToScreen rejects when HUD is hidden");
 
-    // --- hudMessage / setTimedMessage HUD text + timers (egtacmap) ----------
-    g_frameRateScaling = 4; // timer = frameRateScaling * 3
-    hudMessage("status");
-    require(std::strcmp(tempString, "status") == 0 &&
-                g_hudMsgTimer == kTimedMessageFrames,
+    // --- showTopMessage / showBottomMessage HUD text + timers (egtacmap) ----------
+    framesPerSecond = 4; // timer = frameRateScaling * 3
+    showTopMessage("status");
+    require(std::strcmp(viewMessageText, "status") == 0 &&
+                topMessageTimer == kTimedMessageFrames,
             "hudMessage copies HUD text and sets the original three-second timer");
     char timedMessage[] = "director";
-    setTimedMessage(timedMessage);
-    require(std::strcmp(string_3C04A, "director") == 0 &&
-                g_dirMsgTimer == kTimedMessageFrames,
+    showBottomMessage(timedMessage);
+    require(std::strcmp(hudMsgShown, "director") == 0 &&
+                bottomMessageTimer == kTimedMessageFrames,
             "setTimedMessage copies director text and sets the original three-second timer");
 
     const std::string longText(200, 'x');
     msgSet("Range ");
     msgAddInt(-12);
-    require(std::strcmp(strBuf, "Range -12") == 0, "message helpers build text and numbers");
+    require(std::strcmp(stringBuffer, "Range -12") == 0, "message helpers build text and numbers");
     msgAdd(longText.c_str());
-    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgAdd cuts off text that does not fit");
+    require(std::strlen(stringBuffer) == sizeof(stringBuffer) - 1, "msgAdd cuts off text that does not fit");
     msgAddInt(7);
-    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgAddInt leaves a full buffer alone");
+    require(std::strlen(stringBuffer) == sizeof(stringBuffer) - 1, "msgAddInt leaves a full buffer alone");
     msgSet(longText.c_str());
-    require(std::strlen(strBuf) == sizeof(strBuf) - 1, "msgSet cuts off text that does not fit");
-    hudMessage(longText.c_str());
-    require(std::strlen(tempString) == sizeof(tempString) - 1, "hudMessage cuts off text that does not fit");
+    require(std::strlen(stringBuffer) == sizeof(stringBuffer) - 1, "msgSet cuts off text that does not fit");
+    showTopMessage(longText.c_str());
+    require(std::strlen(viewMessageText) == sizeof(viewMessageText) - 1, "hudMessage cuts off text that does not fit");
 
     // --- rotateVectorComponent X,Z,Y column access (egtgt2) -----------------
     for (int i = 0; i < 9; ++i) {
-        g_camRotMatrix[i] = 0;
+        camOrientMatrix[i] = 0;
     }
-    g_camRotMatrix[0] = 0x4000;
-    g_camRotMatrix[3] = -0x2000;
-    g_camRotMatrix[6] = 0x3000;
+    camOrientMatrix[0] = 0x4000;
+    camOrientMatrix[3] = -0x2000;
+    camOrientMatrix[6] = 0x3000;
     const long expectedRot =
-        expectedFixedMulQ14(g_camRotMatrix[0], 3000) +
-        expectedFixedMulQ14(g_camRotMatrix[3], 1000) +
-        expectedFixedMulQ14(g_camRotMatrix[6], -2000);
+        expectedFixedMulQ14(camOrientMatrix[0], 3000) +
+        expectedFixedMulQ14(camOrientMatrix[3], 1000) +
+        expectedFixedMulQ14(camOrientMatrix[6], -2000);
     require(rotateVectorComponent(0, 3000, -2000, 1000) == expectedRot,
             "rotateVectorComponent preserves X,Z,Y column access");
 
     // --- projectWorldToHud perspective projection + clipping (egtgt2) -------
     // Permutation view matrix maps relX->camX, relY->camY, relZ->camDepth.
     for (int i = 0; i < 9; ++i) {
-        g_camRotMatrix[i] = 0;
+        camOrientMatrix[i] = 0;
     }
-    g_camRotMatrix[0] = kRangeMax;
-    g_camRotMatrix[5] = kRangeMax;
-    g_camRotMatrix[7] = kRangeMax;
-    g_playerMapX = kHudProjWorldX;
-    g_playerMapY = kHudProjWorldY;
-    g_playerViewAlt = kHudProjViewZ;
-    g_viewMode = VIEW_COCKPIT;
-    g_halfScaleRender = 0;
-    g_pageFront[8] = 199;
+    camOrientMatrix[0] = kRangeMax;
+    camOrientMatrix[5] = kRangeMax;
+    camOrientMatrix[7] = kRangeMax;
+    jetCoarsePosX = kHudProjWorldX;
+    jetCoarsePosY = kHudProjWorldY;
+    scaledAltitude = kHudProjViewZ;
+    curViewNo = VIEW_COCKPIT;
+    halfScaleRender = 0;
+    pageFront->clipBottom = 199;
     projectWorldToHud(kHudProjWorldX, kHudProjWorldY, 0);
     require(vtxScratch.vproj.x.lo == kHudProjCenterX &&
                 vtxScratch.vproj.y.lo == kHudProjFullHeightCenterY &&
-                g_projDepth == kHudProjStoredDepth,
+                screenProjectedDist == kHudProjStoredDepth,
             "projectWorldToHud projects centered points through the original full-height HUD center");
-    g_viewMode = (ViewMode)kHudCrashCamFlag;
-    g_playerWorldX = g_camEyeX + kHudCamEyeDelta;
-    g_playerWorldY = g_camEyeY;
-    g_camEyeZ = g_playerViewAlt;
+    curViewNo = (ViewMode)kHudCrashCamFlag;
+    playerJetFinePosX = camWorldX + kHudCamEyeDelta;
+    playerJetFinePosY = camWorldY;
+    camWorldZ = scaledAltitude;
     projectWorldToHud(kHudProjWorldX, kHudProjWorldY, 0);
     require(vtxScratch.vproj.x.lo != -1,
             "projectWorldToHud preserves original crash-camera relative-eye adjustment path");
-    g_viewMode = VIEW_COCKPIT;
+    curViewNo = VIEW_COCKPIT;
     projectWorldToHud(kHudProjWorldX, kHudProjWorldY, kHudProjNearPositiveZ);
     require(vtxScratch.vproj.x.lo == -1,
             "projectWorldToHud rejects points behind the original camera depth plane");
-    g_halfScaleRender = 1;
+    halfScaleRender = 1;
     projectWorldToHud(kHudProjPostClipXWorld, kHudProjWorldY, 0);
     require(vtxScratch.vproj.x.lo != -1,
             "projectWorldToHud preserves original half-scale projection path");
-    g_halfScaleRender = 0;
+    halfScaleRender = 0;
     projectWorldToHud(kHudProjOffscreenWorldX, kHudProjWorldY, 0);
     require(vtxScratch.vproj.x.lo == -1,
             "projectWorldToHud rejects points outside the original depth-vs-X frustum");
     projectWorldToHud(kHudProjPostClipXWorld, kHudProjWorldY, 0);
-    require(vtxScratch.vproj.x.lo == -1 &&
-                g_offscreenProjX != -1,
+    require(vtxScratch.vproj.x.lo == -1,
             "projectWorldToHud preserves original post-projection X clipping");
     projectWorldToHud(kHudProjWorldX, kHudProjPostClipYWorld, 0);
-    require(vtxScratch.vproj.x.lo == -1 &&
-                g_offscreenProjX == kHudProjCenterX,
+    require(vtxScratch.vproj.x.lo == -1,
             "projectWorldToHud preserves original post-projection Y clipping");
-    g_pageFront[8] = kHudProjNarrowPageBottom;
+    pageFront->clipBottom = kHudProjNarrowPageBottom;
     projectWorldToHud(kHudProjWorldX, kHudProjWorldY, 0);
     require(vtxScratch.vproj.y.lo == kHudProjNarrowPageBottom,
             "projectWorldToHud uses the original narrow-HUD vertical center");
-    g_pageFront[8] = 199;
+    pageFront->clipBottom = 199;
 
-    // --- computeTargetBearing / map / sim range (egtgt2) --------------------
-    g_playerMapX = 5000;
-    g_playerMapY = 7000;
-    const int range = computeTargetBearing(4700, 7600, 1);
+    // --- computePlayerRange / map / sim range (egtgt2) --------------------
+    jetCoarsePosX = 5000;
+    jetCoarsePosY = 7000;
+    const int range = computePlayerRange(4700, 7600, 1);
     require(range == expectedRangeApprox(300, -600),
             "computeTargetBearing stores original range approximation");
-    require(g_targetRange == range, "computeTargetBearing writes g_targetRange");
-    require(static_cast<uint16>(g_targetBearing) == static_cast<uint16>(expectedBearing(-300, -600)),
+    require(targetRange == range, "computeTargetBearing writes g_targetRange");
+    require(static_cast<uint16>(targetDir) == static_cast<uint16>(expectedBearing(-300, -600)),
             "computeTargetBearing writes original bearing when requested");
-    g_targetBearing = 1234;
-    computeTargetBearing(4700, 7600, 0);
-    require(g_targetBearing == 1234, "computeTargetBearing leaves bearing unchanged when not requested");
+    targetDir = 1234;
+    computePlayerRange(4700, 7600, 0);
+    require(targetDir == 1234, "computeTargetBearing leaves bearing unchanged when not requested");
 
-    g_mapTargets[kMapRangeTargetIdx].mapX = 4700;
-    g_mapTargets[kMapRangeTargetIdx].mapY = 7600;
+    targetObjectTable[kMapRangeTargetIdx].mapX = 4700;
+    targetObjectTable[kMapRangeTargetIdx].mapY = 7600;
     require(computeMapTargetRange(kMapRangeTargetIdx) == expectedRangeApprox(300, -600) &&
-                static_cast<uint16>(g_targetBearing) == static_cast<uint16>(expectedBearing(-300, -600)),
+                static_cast<uint16>(targetDir) == static_cast<uint16>(expectedBearing(-300, -600)),
             "computeMapTargetRange reads map target coordinates and requests original bearing update");
-    g_targetBearing = 4321;
-    g_simObjects[kSimRangeObjIdx].posX = 4700;
-    g_simObjects[kSimRangeObjIdx].posY = 7600;
-    require(computeSimObjectRange(kSimRangeObjIdx) == expectedRangeApprox(300, -600) &&
-                g_targetBearing == 4321,
+    targetDir = 4321;
+    mapPlaneList[kSimRangeObjIdx].mapX = 4700;
+    mapPlaneList[kSimRangeObjIdx].mapY = 7600;
+    require(computeAircraftRange(kSimRangeObjIdx) == expectedRangeApprox(300, -600) &&
+                targetDir == 4321,
             "computeSimObjectRange reads sim-object coordinates without updating bearing");
 
-    // --- computeLoftAngle unsigned divide (egtgt2) --------------------------
-    g_ourPitch = 0x1000;
-    g_playerViewAlt = 0x2000;
-    require(computeLoftAngle() ==
-                static_cast<int>((static_cast<unsigned long>((0x4000 - std::abs(g_ourPitch)) << 12) /
-                                  static_cast<unsigned int>(g_playerViewAlt + 0x1000)) -
+    // --- computeBombFallPitch unsigned divide (egtgt2) --------------------------
+    ourPitch = 0x1000;
+    scaledAltitude = 0x2000;
+    require(computeBombFallPitch() ==
+                static_cast<int>((static_cast<unsigned long>((0x4000 - std::abs(ourPitch)) << 12) /
+                                  static_cast<unsigned int>(scaledAltitude + 0x1000)) -
                                  0x4000),
-            "computeLoftAngle matches original unsigned divide formula");
+            "computeBombFallPitch matches original unsigned divide formula");
 
-    // --- isTargetOverWater / getTargetSymbol category remap (egtgt2) --------
-    g_waterTargetId[0] = kWaterTargetSymbol;
-    g_landTargetId[0] = kLandTargetSymbol;
-    g_mapTargets[kMapRangeTargetIdx].flags = kTargetIdentifiedFlag;
-    g_mapTargets[kMapRangeTargetIdx].nameIndex = 2;
-    g_unitSideTable[2] = kWaterTargetCategory;
+    // --- isTargetOverWater / getTargetShape category remap (egtgt2) --------
+    waterWreckShape[0] = kWaterTargetSymbol;
+    groundWreckageObjectShape[0] = kLandTargetSymbol;
+    targetObjectTable[kMapRangeTargetIdx].flags = kTargetIdentifiedFlag;
+    targetObjectTable[kMapRangeTargetIdx].objectIdx = 2;
+    unitSideTable[2] = kWaterTargetCategory;
     require(isTargetOverWater(kMapRangeTargetIdx) == 1 &&
-                getTargetSymbol(kMapRangeTargetIdx) == kWaterTargetSymbol + 0x100,
+                getTargetShape(kMapRangeTargetIdx) == kWaterTargetSymbol + 0x100,
             "isTargetOverWater and getTargetSymbol preserve original water-category symbol remap");
-    g_unitSideTable[2] = kLandTargetCategory;
+    unitSideTable[2] = kLandTargetCategory;
     require(isTargetOverWater(kMapRangeTargetIdx) == 0 &&
-                getTargetSymbol(kMapRangeTargetIdx) == kLandTargetSymbol + 0x100,
+                getTargetShape(kMapRangeTargetIdx) == kLandTargetSymbol + 0x100,
             "getTargetSymbol uses the original land symbol for identified non-water targets");
-    g_mapTargets[kMapRangeTargetIdx].flags = 0;
-    g_mapTargets[kMapRangeTargetIdx].nameIndex = kExplicitTargetSymbol;
-    require(getTargetSymbol(kMapRangeTargetIdx) == kExplicitTargetSymbol,
+    targetObjectTable[kMapRangeTargetIdx].flags = 0;
+    targetObjectTable[kMapRangeTargetIdx].objectIdx = kExplicitTargetSymbol;
+    require(getTargetShape(kMapRangeTargetIdx) == kExplicitTargetSymbol,
             "getTargetSymbol returns the explicit target name index when the identified flag is clear");
 
-    // --- findWaypointEntry dynamic-waypoint creation + reuse (egtgt2) -------
+    // --- findOrPlaceTarget dynamic-waypoint creation + reuse (egtgt2) -------
     {
         struct TileSceneObject waypointScene = {};
         zeroTileGridBuffers();
-        std::memset(matrix3dt, 0, sizeof(matrix3dt));
-        std::memset(matrix3dt_2, 0, sizeof(matrix3dt_2));
-        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
-        std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
-        std::memset(g_world3dData, 0, kWorld3dClearBytes);
-        std::memset(buf3d3, 0, sizeof(uint16) * kShapeOffsetTableEntries);
-        g_tileEntryCount = 0;
-        g_tileEntryIdx = -1;
-        g_world3dData[0] = 1;
+        std::memset(tileObjectCounts, 0, sizeof(tileObjectCounts));
+        std::memset(terrainTileStarts, 0, sizeof(terrainTileStarts));
+        std::memset(unitSideTable, 0, sizeof(unitSideTable));
+        std::memset(targetObjectTable, 0, sizeof(targetObjectTable));
+        std::memset(world3dData, 0, kWorld3dClearBytes);
+        std::memset(regionShapeOffsets, 0, sizeof(uint16) * kShapeOffsetTableEntries);
+        tileItemsUsed = 0;
+        addedTileIdx = -1;
+        world3dData[0] = 1;
         waypointScene.shape = kWaypointLookupShape;
-        matrix3dt[1][0] = 1;
-        matrix3dt[2][0] = 1;
-        matrix3dt_2[1][0] = &waypointScene;
-        matrix3dt_2[2][0] = &waypointScene;
-        g_unitSideTable[kWaypointLookupShape] = kWaterTargetCategory;
-        g_render3DTiles = 1;
-        g_mapTargetCount = 2;
-        g_smokeSourceIdx = 0;
-        const int createdIdx = findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY);
+        tileObjectCounts[1][0] = 1;
+        tileObjectCounts[2][0] = 1;
+        terrainTileStarts[1][0] = &waypointScene;
+        terrainTileStarts[2][0] = &waypointScene;
+        unitSideTable[kWaypointLookupShape] = kWaterTargetCategory;
+        render3DTiles = 1;
+        mapObjTotal = 2;
+        smokeSourceIdx = 0;
+        const int createdIdx = findOrPlaceTarget(kWaypointLookupMapX, kWaypointLookupMapY);
         require(createdIdx == 0 &&
-                    g_mapTargets[0].nameIndex ==
-                        nearestTile.id + kWaypointDynamicNameBase &&
-                    g_smokeSourceIdx == kWaypointSmokeSourceReset,
+                    targetObjectTable[0].objectIdx ==
+                        hitTileObject.id + kWaypointDynamicNameBase &&
+                    smokeSourceIdx == kWaypointSmokeSourceReset,
                 "findWaypointEntry creates the original dynamic waypoint in slot zero when no plane matches");
-        g_mapTargets[kWaypointExistingIndex].mapX = g_mapTargets[0].mapX;
-        g_mapTargets[kWaypointExistingIndex].mapY = g_mapTargets[0].mapY;
-        require(findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY) == kWaypointExistingIndex,
+        targetObjectTable[kWaypointExistingIndex].mapX = targetObjectTable[0].mapX;
+        targetObjectTable[kWaypointExistingIndex].mapY = targetObjectTable[0].mapY;
+        require(findOrPlaceTarget(kWaypointLookupMapX, kWaypointLookupMapY) == kWaypointExistingIndex,
                 "findWaypointEntry returns the original existing waypoint index when map coordinates match");
-        std::memset(matrix3dt, 0, sizeof(matrix3dt));
-        std::memset(g_unitSideTable, 0, sizeof(g_unitSideTable));
-        require(findWaypointEntry(kWaypointLookupMapX, kWaypointLookupMapY) == -1,
+        std::memset(tileObjectCounts, 0, sizeof(tileObjectCounts));
+        std::memset(unitSideTable, 0, sizeof(unitSideTable));
+        require(findOrPlaceTarget(kWaypointLookupMapX, kWaypointLookupMapY) == -1,
                 "findWaypointEntry returns the original no-waypoint sentinel when no nearest tile object exists");
     }
 
     // --- setupViewport clip/center/overlay math (eg3dvp) --------------------
-    // gfx_setBlitOffset/gfx_setOvlVal2 store into private gfx state (not readable
+    // gfx_setBlitOffset stores into private gfx state (not readable
     // here), so only the clip/center/overlay globals are asserted.
-    int16 rect[] = {0, 0, 0, 0, 0, 0, 0, 10, 109, 20, 219};
-    g_halfScaleRender = 0;
-    g_hudVisible = 0;
-    setupViewport(rect);
-    require(g_viewCenterX == 99 && g_viewCenterY == 49,
+    struct PageDesc rect = {0, 0, 0, 0, 0, 0, 0, 10, 109, 20, 219};
+    halfScaleRender = 0;
+    cockpitVisible = 0;
+    setupViewport(&rect);
+    require(viewCenterX == 99 && viewCenterY == 49,
             "setupViewport centers non-top viewport from rectangle size");
-    require(g_clipMaxX == 199 && g_clipMaxY == 99,
+    require(clipMaxX == 199 && clipMaxY == 99,
             "setupViewport updates clip bounds");
-    require(g_overlayCenterX == g_overlayBaseX && g_overlayCenterY == g_overlayBaseY,
+    require(curPaddingX == cullPaddingTableX && curPaddingY == cullPaddingTableY,
             "setupViewport starts overlay center pointers at base tables");
-    rect[7] = 0;
-    rect[8] = 199;
-    g_halfScaleRender = 1;
-    g_hudVisible = 1;
-    setupViewport(rect);
-    require(g_viewCenterY == 100, "setupViewport uses full-screen top viewport center");
-    require(g_overlayCenterX == g_overlayBaseX + 8 && g_overlayCenterY == g_overlayBaseY + 24,
+    rect.clipTop = 0;
+    rect.clipBottom = 199;
+    halfScaleRender = 1;
+    cockpitVisible = 1;
+    setupViewport(&rect);
+    require(viewCenterY == 100, "setupViewport uses full-screen top viewport center");
+    require(curPaddingX == cullPaddingTableX + 8 && curPaddingY == cullPaddingTableY + 24,
             "setupViewport applies half-scale and HUD overlay pointer offsets");
 
     std::cout << "geometry_behavior_tests passed\n";

@@ -102,8 +102,8 @@ Bytes build3dg(const Json &grid);
 /* ---- checks.cpp: what the game accepts in edited world data ---- */
 
 /* Each returns a list of problems. Most are things the game refuses to load
- * (parseWorld(), parseTerrain() and parseGrid()). The rest are worlds that load but
- * leave mission generation (runGenerator()) searching forever or without a mission. */
+ * (loadWorldFile(), stLoad3DT() and stLoad3DG()). The rest are worlds that load but
+ * leave mission generation (generateMission()) searching forever or without a mission. */
 using Problems = std::vector<std::string>;
 Problems checkWld(const Json &world);
 Problems check3dt(const Json &tiles);

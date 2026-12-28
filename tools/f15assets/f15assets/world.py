@@ -21,8 +21,8 @@ def parse_wld(data: bytes) -> Dict[str, Any]:
     if len(data) < 2 + 2 + 2 + 2:
         raise ValueError(".WLD data too short")
 
-    # parseWorld() reads these two bytes into wldReadBuf1. worldImportToEgame()
-    # later maps byte 0 to g_landTargetId[0] and byte 1 to g_waterTargetId[0].
+    # loadWorldFile() reads these two bytes into mapFormatNumber. loadMissionWorld()
+    # later copies byte 0 to groundWreckageObjectShape[0] and byte 1 to waterWreckShape[0].
     terrain_target_ids = data[:2]
     offset += 2
 
@@ -76,8 +76,8 @@ def parse_wld(data: bytes) -> Dict[str, Any]:
             "flags": read_s16_le(data, offset + 24),
             "maxSpeed": read_s16_le(data, offset + 26),
             "fuel": read_u16_le(data, offset + 28),
-            # These bytes are not padding. worldImportToEgame() copies the
-            # 36-byte FlightUnit record directly into SimObject, where offsets
+            # These bytes are not padding. The 36-byte FlightUnit record is
+            # read directly into SimObject, where offsets
             # +0x1e/+0x20/+0x22 are weaponType, terrainColor, and damage.
             "weaponType": read_s16_le(data, offset + 30),
             "terrainColor": read_s16_le(data, offset + 32),
@@ -86,15 +86,14 @@ def parse_wld(data: bytes) -> Dict[str, Any]:
         flight_units.append(fields)
         offset += 36
 
-    # wld_buf7 is copied to g_shapeTargetCategory and used by missile target
-    # compatibility through g_targetCompatTable.
+    # wld_buf7 is read into g_shapeTargetCategory and used by missile target
+    # compatibility through targetCompatTable.
     if offset + 100 > len(data):
         raise ValueError("truncated wld_buf7")
     wld_buf7 = data[offset : offset + 100]
     offset += 100
 
-    # wld_buf8 is copied to g_tileKillTally in EGAME and then to END's
-    # worldUnitFlags. Keep the cautious name until all bit meanings are proven.
+    # wld_buf8 is read into worldUnitFlags, which START, EGAME and END share. Keep the cautious name until all bit meanings are proven.
     if offset + 100 > len(data):
         raise ValueError("truncated wld_buf8")
     wld_buf8 = data[offset : offset + 100]

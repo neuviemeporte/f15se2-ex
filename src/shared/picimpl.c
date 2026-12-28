@@ -39,7 +39,6 @@ static uint8 dictChar[2048];
 static uint8 lzwOutBuf[4096]; /* must cover the stackTop<4096 traversal guard */
 static uint16 lzwOutPos;
 static uint16 lzwOutLen;
-static int16 lzwFirstCode; /* flag: first code after init/reset */
 
 static void read512FromFile(void) {
     fileReadRaw(picFileHandle, picFileReadBuf, 512);
@@ -84,8 +83,7 @@ static void resetDictionary(void) {
     picNextCode = 256;
     picCodeWidth = 9;
     picMaxCodeAtWidth = 511;
-    /* NOTE: lzwFirstCode is NOT set here - only set on initial decode start.
-       After a mid-stream reset, the next code still adds a dict entry
+    /* After a mid-stream reset, the next code still adds a dict entry
        using picPrevCode as parent. */
 }
 
@@ -288,7 +286,7 @@ static void picDecodeToSurface(SDL_IOStream *handle, SDL_Surface *dst) {
 }
 
 /* Defensive scratch target for a decode whose segment has no registered sprite
- * buffer. Live loads (loadPic / loadPicFromFile) always pass an allocated handle
+ * buffer. Live loads (loadPic) always pass an allocated handle
  * that resolves to a real surface, so this only guards an unregistered-segment
  * decode from writing through a null pointer. */
 static SDL_Surface *picScratchSurface(void) {
@@ -308,13 +306,6 @@ void showPicFile(SDL_IOStream *handle, int page) {
 void decodePic(SDL_IOStream *handle, int segment) {
     /* A real sprite buffer (gfx_allocSpriteBuf) is backed by a surface; decode
      * into it. Anything else (no buffer registered) falls back to scratch. */
-    SDL_Surface *dst = gfx_getSpriteSurface(segment);
-    picDecodeToSurface(handle, dst ? dst : picScratchSurface());
-}
-
-void decodePicRaw(SDL_IOStream *handle, int segment) {
-    /* Identical to decodePic in the original (both decode the PIC row-by-row
-     * into the segment, fully overwriting it); resolve the same real surface. */
     SDL_Surface *dst = gfx_getSpriteSurface(segment);
     picDecodeToSurface(handle, dst ? dst : picScratchSurface());
 }

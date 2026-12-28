@@ -5,21 +5,6 @@
 #include "struct.h"
 #include "sassert.h"
 
-/* Flight record status field bitmasks */
-#define STATUS_TYPE_MASK 0x3F     /* lower 6 bits: event type */
-#define STATUS_PRIMARY_HIT 0x80   /* primary target was hit */
-#define STATUS_SECONDARY_HIT 0x40 /* secondary target was hit */
-
-/* Flight record event types (status & STATUS_TYPE_MASK) */
-#define EVENT_AIR_KILL 1
-#define EVENT_GROUND_KILL 2
-#define EVENT_SAM_KILL 3
-#define EVENT_BOMB_HIT 5
-#define EVENT_EJECTED 8
-#define EVENT_TIMESTAMP 9
-#define EVENT_WAYPOINT 10
-#define EVENT_AIR_KILL2 12
-
 /* Map coordinate conversion divisors */
 #define MAP_SCALE_X 0x92 /* horizontal: (coord << 7) / 0x92 */
 #define MAP_SCALE_Y 0xC3 /* vertical:   (coord << 7) / 0xC3 */
@@ -31,16 +16,24 @@
 #define POPUP_WIDTH 48
 #define POPUP_HEIGHT 40
 
-/* Normal debrief exit code */
-#define EXIT_DEBRIEF 0x23
+/* The pictures for the popup in dbicons.spr, six in a row. The places in between are empty. */
+#define POPUP_PIC_RADAR_DESTROYED 0
+#define POPUP_PIC_PLANE_SHOT_DOWN 1
+#define POPUP_PIC_EXPLOSION 2
+#define POPUP_PIC_HIT_BY_MISSILE 3
+#define POPUP_PIC_LANDING 7
+#define POPUP_PIC_TAKEOFF 8
+#define POPUP_PIC_REARMING 10
+#define POPUP_PIC_CAPTURED 11
+#define POPUP_PIC_EJECTED 13
+#define POPUP_PIC_CRASHED 14
+#define POPUP_PIC_SHIP_DESTROYED 15
 
-/* Font/color index for title text */
-#define FONT_TITLE 13
+/* Color of the titles in the panel */
+#define COLOR_PANEL_TITLE 13
 
-/* Landing type values (commData->landingType) */
-#define LANDING_CRASHED 1
-#define LANDING_EJECTED 2
-#define LANDING_SAFE 3
+/* Color of a menu item that isn't selected. The selected one is COLOR_LIGHTBLUE */
+#define COLOR_MENU_NORMAL 6
 
 /* pathExtent sentinel: the full flight path */
 #define ALL_RECORDS 9999
@@ -51,10 +44,17 @@
 typedef uint16 MenuItemFlags;
 
 #define MENUITEM_TYPE_MASK 0x0007    // 0b0000000000000111
+#define MENUITEM_TYPE_EXIT 0x0007    // "Exit Debriefing"; the other item has type 0
 #define MENUITEM_SELECTABLE 0x0008   // 0b0000000000001000
 #define MENUITEM_ENABLED 0x0100      // 0b0000000100000000
 #define MENUITEM_HAS_SPRITE 0x0800   // 0b0000100000000000
 #define MENUITEM_SPRITE_BLINK 0x1000 // 0b0001000000000000
+
+/* Values of MenuItem.state */
+#define MENUSTATE_NORMAL 0
+#define MENUSTATE_HIGHLIGHTED 1
+#define MENUSTATE_INITIAL 2 /* initMenu() starts on this item, and highlights it */
+#define MENUSTATE_KEEP 3    /* initMenu() doesn't reset it; nothing sets this */
 
 typedef struct MenuItem {
     int16 hitX1; /* 0x00 */
@@ -69,72 +69,23 @@ typedef struct MenuItem {
     int16 colorTableIdx; /* 0x10 */
     int16 colorPair;     /* 0x12 */
 
+    /* Nothing reads the label fields. The first looks like a rectangle (x1, y1, x2, y2) and a color. */
     int16 labelData1[5];               /* 0x14-0x1D */
-    int16 *pagePtr;                    /* 0x1E */
+    struct PageDesc *pagePtr;          /* 0x1E */
     int16 labelData2[4];               /* 0x20-0x27 */
     struct SpriteParams *spriteNormal; /* 0x28 */
     struct SpriteParams *spriteBlink;  /* 0x2A */
 
     int16 groupId;       /* 0x2c: items sharing a groupId blink together */
-    int16 state;         /* 0x2e */
+    int16 state;         /* 0x2e: MENUSTATE_* */
     MenuItemFlags flags; /* 0x30 */
 } MenuItem;
 
-/* FlightRecord: 6 bytes per record */
-typedef struct {
-    char mapX;
-    char mapY;
-    uint8 status;
-    char unitId;
-    char unk4;
-    char unk5;
-} FlightRecord;
-
-/* TargetBlock: the 36-byte (0x24) world target record that worldExportToEnd()
- * fills from EGAME's g_targetSlots (worldxfer.c). The original keeps these five
- * fields in one contiguous block at DS:0x4800; the struct guarantees that layout
- * instead of relying on the linker placing five separate communal globals
- * adjacently (which it does not). */
-#pragma pack(1)
-typedef struct {
-    int16 target1Type[2];     /* 0x00 */
-    int16 waypointData;       /* 0x04 — index into worldObjects[] */
-    int16 pad06;              /* 0x06 — never referenced in the original */
-    int16 target1MiscBits[5]; /* 0x08 */
-    int16 target2Type[4];     /* 0x12 */
-    int16 target2MiscBits[5]; /* 0x1a */
-} TargetBlock;
-#pragma pack()
-STATIC_ASSERT(sizeof(TargetBlock) == 36);
-
-/* WeaponDataBlock: a 4006-byte data block loaded from disk and read by byte
- * offset through the macro views in endata.h (planeArray, samWeaponTable,
- * nightMission, ...). Split into 200-byte chunks only to stay under MSC 5.1's
- * aggregate-initializer limit; treat it as an opaque block. */
-#pragma pack(1)
-struct WeaponDataBlock {
-    uint8 c0[200];
-    uint8 c200[200];
-    uint8 c400[200];
-    uint8 c600[200];
-    uint8 c800[200];
-    uint8 c1000[200];
-    uint8 c1200[200];
-    uint8 c1400[200];
-    uint8 c1600[200];
-    uint8 c1800[200];
-    uint8 c2000[200];
-    uint8 c2200[200];
-    uint8 c2400[200];
-    uint8 c2600[200];
-    uint8 c2800[200];
-    uint8 c3000[200];
-    uint8 c3200[200];
-    uint8 c3400[200];
-    uint8 c3600[200];
-    uint8 c3800[200];
-    uint8 c4000[6];
+/* How far a key press moves the cursor, and the area it stays in */
+struct CursorBounds {
+    int16 stepX, stepY;
+    int16 minX, maxX;
+    int16 minY, maxY;
 };
-#pragma pack()
 
 #endif /* F15_SE2_ENDTYPES */

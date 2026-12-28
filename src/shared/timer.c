@@ -24,7 +24,7 @@
  * instead of firing a burst of catch-up ticks. */
 #define MAX_CATCHUP_NS (SDL_NS_PER_SECOND / 4)
 
-/* Optional per-tick game callback. egame registers egAdvanceFrameTick here (the
+/* Optional per-tick game callback. egame registers advanceTimerTick here (the
  * frame-sync + DAC colour-cycle tick); NULL for start/end, which need no extra
  * per-tick work. */
 static void(FAR *gameTickHook)(void) = 0;

@@ -1,148 +1,43 @@
 #ifndef F15_SE2_STDATA
 #define F15_SE2_STDATA
-/* Public data globals defined in stdata.c. */
+/* The globals that more than one file of start uses. Uninitialised ones are in stdata.c, others in one of those files,
+ * or with egame, which start has these in common with. */
 #include "inttype.h"
 #include "struct.h"
 #include "comm.h"
+#include "shared/globals.h"
 #include <dos.h>
 #include <stdio.h>
 
-extern int16 *bufPtr;
-extern struct PageDesc page1Desc;
-extern int16 *page1NumPtr;
-/* The clean-briefing save-under backing image the arm-cursor save-under restores
- * from. */
-struct R2DImage;
-extern struct R2DImage *g_stBacking;
-extern const char *missTheaNames[];
-extern const char *missTheaDesc[];
-extern const char *missDiffLevels[];
-extern const char *missDiffDesc[];
-extern const char *scenarioCodePtr[];
-extern const char *missScenarioNames[];
-extern const char *missScenarioDesc[];
-extern const char *missTypeNames[];
-extern const char *missTypeDesc[];
-extern const char *missHistorical1Names[];
-extern const char *missHistorical1Desc[];
-extern const char *missHistorical2Names[];
-extern const char *missHistorical2Desc[];
-extern const char *missionStr;
-extern const int16 armSrcX[];
-extern const int16 armSrcY[];
-extern const int16 armBlitX[];
-extern const int16 armBlitY[];
-extern const int16 armBlitW[];
-extern const int16 armBlitH[];
-extern int16 enableHighlight;
-extern char *plh3d3Ptr;
+extern struct PageDesc *bufPtr;
 extern int16 missionPick;
-extern const int16 armSpriteIndex[];
-extern uint8 joyRepeatFlag;
-extern struct SpriteParams spriteParams;
 extern uint8 timerCounter;
 extern uint8 timerCounter3;
-extern uint8 pilotSelectFlag;
-extern struct PageDesc screenDesc;
-extern int16 *screenBuf;
-extern int16 *pageNumPtr;
-extern const char *ranks[];
-extern const uint8 medalSpriteX[];
-extern const uint8 medalSpriteY[];
-extern const uint8 medalWidth[];
-extern const int16 blinkColors[];
-extern int16 blinkColorIdx;
-extern const int16 pilotNameInputColors[];
 extern uint8 joyAxes[];
 extern int16 lineX1;
 extern int16 lineX2;
 extern int16 lineY1;
 extern int16 lineY2;
 extern uint8 cbreakHit;
-extern const int dirDeltaX[];
-extern const int dirDeltaY[];
-extern const int gridLevelSize[];
-extern int16 terrainSignature;
-extern uint16 terrainBuf1[];
-extern struct TerrainCountTable terrainTileCounts[];
-extern int16 gridSignature;
-extern int16 terrainDirtyFlag;
-extern int16 missionMidX;
-extern int16 missionMidY;
-extern unsigned int missionTargetX;
-extern unsigned int missionTargetY;
-extern int16 missionTarget2X;
-extern int16 missionTarget2Y;
-extern int16 missionBase2X;
-extern int16 missionBase2Y;
-extern const struct Plane planes[];
-extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT];
-extern int difficultySaved;
-extern int16 nightMissionFlag;
-extern const struct WeaponLoadout weaponLoadouts[];
-extern const struct MissionTableEntry missionTable[];
-extern char *regnPlhPtr;
-extern const char *plhFiles[];
-extern const char *worldFiles[];
-extern const int16 targetCoordsX6[];
-extern const int16 targetCoordsY6[];
-extern const int16 targetCoordsX2Alt[];
-extern const int16 targetCoordsY2Alt[];
-extern const uint8 missionPickType[];
-extern const int16 *targetCoordsXPtrs[];
-extern const int16 *targetCoordsYPtrs[];
-extern const int16 targetCoordsCount[];
-extern int armPosition;
-extern int spriteBlitX;
-extern int spriteBlitY;
-extern int spriteBlitW;
-extern int spriteBlitH;
-extern int16 flag4Saved;
-extern int16 theaterSaved;
-/* Grid-reference string buffer: "<colLetter><rowLetter><colDigit><rowDigit>\0".
-   The data named these 4 bytes separately but they form one contiguous
-   buffer (mystrcpy writes the whole string into it). */
-extern char bufCoordStr[];
-extern char todayMissStrBuf[];
-extern int16 escortMissionFlag;
-typedef struct SDL_IOStream SDL_IOStream;
-extern SDL_IOStream *fileHandle;
-extern struct Game far *gameData;
-extern int16 groundUnitCount;
-extern uint8 gridBuf5[];
-extern uint8 gridBuf4[];
-extern uint8 gridBuf3[];
-extern struct NearestTerrain *nearestTerrainResult;
-extern uint8 gridBuf2[];
-extern struct TerrainTile terrainTileBlock[];
-extern uint8 wldReadBuf1[];
-extern uint8 gridBuf1[];
-extern char scenarioFoundArr[];
-extern struct WorldObject worldObjects[];
-extern char terrainGrid[256];
-extern struct Target targets[];
-extern int16 playerStartLoc;
-extern struct FlightUnit flightUnits[];
-extern uint32 baseXPrecise;
-extern struct NearestTerrain nearestTerrain;
+extern uint16 stTileObjectCounts[5][32];
+extern int16 difficulty;
+extern char *regionFileName;
+extern char stStringBuffer[];
+/* The clean briefing, which is put back where the arm was */
+struct R2DImage;
+extern struct R2DImage *g_stBacking;
+extern uint8 stGridResWorld[];
+extern char objTargetKind[];
+extern uint16 menuSpritesSeg;
+extern int16 stNightMode;
 extern int16 exitCode;
-extern char objectTypeTable[];
-extern uint32 baseYPrecise;
-extern int readItemSize;
-extern uint8 wldReadBuf8[];
-extern uint8 intRegs[];
-extern uint8 wldReadBuf7[];
-extern int16 missionDistAccum;
-extern int selectedPilotIdx;
-extern int flightUnitCount;
-extern uint8 joyReady[];
-extern char *wldOffsets[];
-extern char wldReadBuf11[];
-extern struct TerrainPtrTable terrainTilePtrs[];
-extern struct TerrainTile *tileDataPtr;
-extern uint16 worldObjectCount;
-extern struct GameComm far *commData;
-extern struct Pilot hallfameBuf[];
-extern uint16 menuSprites;
+
+/* What stgen.c uses of the tables */
+extern struct Waypoint waypoints[4];
+extern struct AircraftType aircraftTypes[];
+extern const struct UnitTypeRemap unitTypeRemapTable[UNIT_REMAP_COUNT];
+extern struct PlayerWeapon playerWeapons[];
+extern const struct MissionTableEntry missionTable[];
+extern const char *theaterFiles[];
 
 #endif /* F15_SE2_STDATA */

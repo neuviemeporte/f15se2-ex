@@ -4,7 +4,7 @@
  * The renderer's private surface: GfxState, the SDL backbuffer/sprite-surface
  * accessors, and the internal layout structs. Consumed by the renderer
  * implementation (gfx_impl.c) and the software-renderer code in eg3d*.c /
- * egsphere.c. Everything the rest of the game calls lives in the public gfx.h.
+ * egskygnd.c. Everything the rest of the game calls lives in the public gfx.h.
  */
 
 #ifndef GFX_IMPL_H

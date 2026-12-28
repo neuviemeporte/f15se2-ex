@@ -12,19 +12,13 @@ int FAR CDECL misc_checkKeyBuf(void);
 
 /* Pop the next key event, return scancode<<8 | ascii. */
 int FAR CDECL misc_getKey(void);
-int FAR CDECL misc_slot5c(void);
 
-/* Return the joystick axis value for the requested axis. */
-int FAR CDECL misc_readJoystick(int16 axis);
+/* Nonzero while the joystick button is held. */
+int FAR CDECL misc_readJoyButton(int16 button);
 
 /* Flush the event queue / reset modifier state. */
 void FAR CDECL misc_clearKeyFlags(void);
 
-int FAR CDECL misc_slot5f(void);
-int FAR CDECL misc_slot60(void);
-int FAR CDECL misc_slot61(void);
-int FAR CDECL misc_slot62(void);
-int FAR CDECL misc_slot63(void);
 /* Init the driver. sampleDataSeg = segment holding the digitized
  * voice/sample blob (stored for later sample playback); variantSel selects how
  * many sample variants are valid (1/2/3, derived from the digitized-sound caps). */

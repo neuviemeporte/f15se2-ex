@@ -30,7 +30,7 @@ SOURCE_FILTER = str(ROOT / "src")
 # removing a gap from here means either adding a behavior test or changing the
 # translated source so the line no longer exists.
 ALLOWED_MISSING_LINES: dict[str, set[int]] = {
-    # process3dg() currently has no reachable -1 result through the translated
+    # lookupGridCell() currently has no reachable -1 result through the translated
     # terrain loader, so this retry edge cannot be induced by valid test data.
     "src/eg3dproj.c": {102},
 
@@ -39,16 +39,16 @@ ALLOWED_MISSING_LINES: dict[str, set[int]] = {
     # int16 and truncate before the overflow-halving branch can be reached.
     "src/eg3drast.c": {628, 724, 1431, 1432},
 
-    # updateThreatTargeting() clears projectile ttl before the later
+    # updateProjectiles() clears projectile ttl before the later
     # player-projectile ground-impact message condition tests ttl > threshold.
     "src/egcombat.c": {379, 380},
 
-    # setupInstrumentLayoutFar() assigns g_halfScaleRender = 0 immediately before
+    # setupHudLayoutFar() assigns halfScaleRender = 0 immediately before
     # checking whether it equals 1; the full-detail setup block is preserved for
     # fidelity but unreachable.
     "src/eghudr.c": set(range(105, 151)),
 
-    # keyDispatch() assigns g_currentWeaponType = 1 immediately before this
+    # handleControls() assigns curCombatMode = 1 immediately before this
     # defensive check, so the condition cannot be true.
     "src/egkeys.c": {149},
 
@@ -60,8 +60,8 @@ ALLOWED_MISSING_LINES: dict[str, set[int]] = {
     # near-pointer fallback.  These are not old DOS behavior assertions.
     "src/gfx_impl.c": {41, 49, 57, 63, 133},
 
-    # restart_40a8 is a label-only line.  escortMissionFlag is int16; assigning
-    # 0xffff makes it -1, so both later escortMissionFlag == 0 / != -1 branches
+    # restart_40a8 is a label-only line.  stEscortAircraftSlot is int16; assigning
+    # 0xffff makes it -1, so both later stEscortAircraftSlot == 0 / != -1 branches
     # are unreachable without changing source behavior.
     "src/stgen.c": {154, 184, 254, 255},
 }

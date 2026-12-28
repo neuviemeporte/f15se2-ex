@@ -64,7 +64,7 @@ SDL_IOStream *openFile(const char *filename, int mode) {
     return SDL_IOFromFile(resolveCasePath(filename).c_str(), "rb");
 }
 
-void fileClose(SDL_IOStream *io) {
+void closeFile(SDL_IOStream *io) {
     if (io) SDL_CloseIO(io);
 }
 
@@ -153,20 +153,6 @@ bool writeSaveFile(const char *filename, const void *data, size_t size) {
         SDL_RemovePath(tmpPath.c_str());
     }
     return ok;
-}
-
-/* Print a '$'-terminated DOS string (INT 21h/09h) to the log. */
-void dos_printstring(const char *str) {
-    size_t len = 0;
-    while (str[len] && str[len] != '$') len++;
-    LogInfo(("%.*s", (int)len, str));
-}
-
-/* Print error and exit */
-void errorAndExit(const char *msg) {
-    dos_printstring(msg);
-    SDL_Quit();
-    exit(1);
 }
 
 /* CRC-32 of a whole file, or false if it can't be read. */

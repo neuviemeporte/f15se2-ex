@@ -19,23 +19,22 @@
 #include <string>
 #include <vector>
 
-extern int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType,
+extern int16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType,
                                      int16 *outBearing, int16 *outRange);
 extern int16 computeThreatScore(void);
-extern void updateThreatAlert(void);
-extern int samCanAcquireTarget(int slot, int targetX, int targetY, int targetAlt, int mode);
-extern int16 markTargetReached(int16 targetIdx);
-extern void appendMapEvent(int16 eventType, int16 eventArg);
-extern void scheduleTimedEvent(ViewMode viewMode, int16 delay);
-extern void scheduleEventCheck(int16 eventObjIdx, uint16 priority);
-extern void placeString(int16 waypointIdx);
+extern void raiseAlert(void);
+extern int projectileCanTrack(int slot, int targetX, int targetY, int targetAlt, int mode);
+extern int16 markObjectiveDone(int16 targetIdx);
+extern void logMissionEvent(int16 eventType, int16 eventArg);
+extern void setDirectorView(ViewMode viewMode, int16 delay);
+extern void directorViewObject(int16 viewObj, uint16 priority);
+extern void buildTargetLabel(int16 waypointIdx);
 extern void finalizeMission(int outcome);
 extern void buildRangeString(int16 rangeRaw);
-extern void applyGravityFall(void);
-extern void tickMessageTimers(void);
-extern void resetSimObjectLocks(void);
+extern void updateWreckFall(void);
+extern void tickDecoyTimers(void);
 extern void recalcTimeScale(void);
-extern void exitSlowMotion(void);
+extern void exitTimeAccel(void);
 extern void setupLodDistances(void);
 extern int rangeApprox(int deltaX, int deltaY);
 extern void resetMissionRuntimeState(void);
@@ -53,52 +52,46 @@ void require(bool condition, const char *message) {
 // per mission; the merged process does not, so each case starts from a clean
 // slate.)
 void resetGameplayState() {
-    std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
-    std::memset(g_projectiles, 0, sizeof(struct Projectile) * 12);
-    std::memset(g_targetSlots, 0, sizeof(struct TargetSlot) * 2);
-    std::memset(mapEvents, 0, sizeof(struct MapEvent) * 4);
-    std::memset(&g_replayLog, 0, sizeof(g_replayLog));
-    strBuf[0] = '\0';
-    g_playerMapX = g_playerMapY = 0;
-    g_playerViewAlt = 0;
-    g_ourHead = 0;
-    g_frameRateScaling = 60;
-    g_difficulty = 0;
-    g_difficultyTier = 0;
-    g_threatSiteCount = 0;
-    g_firstBaseIndex = 0;
-    g_playerPlaneFlags = 0;
+    std::memset(targetObjectTable, 0, sizeof(targetObjectTable));
+    std::memset(projectiles, 0, sizeof(struct Projectile) * 12);
+    std::memset(targetData, 0, sizeof(struct Target) * 2);
+    std::memset(decoys, 0, sizeof(struct Decoy) * 4);
+    std::memset(missionTrackRecords, 0, sizeof(missionTrackRecords));
+    stringBuffer[0] = '\0';
+    jetCoarsePosX = jetCoarsePosY = 0;
+    scaledAltitude = 0;
+    ourHeading = 0;
+    framesPerSecond = 60;
+    difficulty = 0;
+    difficultyTier = 0;
+    threatObjCount = 0;
+    firstBaseIndex = 0;
+    ownAircraftFlags = 0;
     waypointIndex = 0;
-    g_acqRange = 0;
-    g_acqAimY = 0;
-    g_eventLogCount = 0;
-    g_directorMode = 0;
-    g_directorEventDeadline = -1;
-    g_viewMode = VIEW_COCKPIT;
-    g_viewTargetObj = 0;
+    acqRange = 0;
+    seekerTargetBearing = 0;
+    eventCount = 0;
+    directorMode = 0;
+    directorEventDeadline = -1;
+    curViewNo = VIEW_COCKPIT;
+    viewTargetRef = 0;
     frameTick = 0;
-    g_ejectState = 0;
-    g_missionEndedFlag[0] = 0;
-    g_bombDamageMask = 0;
-    g_gunHits = 0;
-    g_finalThreatScore = 0;
-    g_resupplyCount = 0;
-    g_missionTick = 0;
-    g_threatActiveTimer = 0;
-    g_threatTimerInit = 0;
-    g_threatDisplayTtl = 0;
-    g_threatRefX = g_threatRefY = g_threatRefZ = g_threatRefHead = 0;
-    g_wreckAlt = 0;
-    g_wreckFallVel = 0;
-    g_slowMotionMode = 0;
-    g_frameSyncWait = 0;
-    g_bulletTrackCount = 0;
-    g_detailLevel = 0;
-    g_lodDistBase = 0x800;
-    g_lodDistScale = 0x1000;
-    g_lodDistNear = 0;
-    g_lodDistFar = 0;
-    g_trackedEnemyIdx = 0;
+    ejected = 0;
+    missionDoneSignal[0] = 0;
+    playerDamageMask = 0;
+    gunDamageTally = 0;
+    enemyThreatRating = 0;
+    resupplyCount = 0;
+    missionFrameTick = 0;
+    alertTimer = 0;
+    alertStateFrames = 0;
+    escortsAlertTimerFloor = 0;
+    aimPointX = aimPointY = aimPointZ = 0;
+    shotDownPlaneHeight = 0;
+    debrisClimbRate = 0;
+    timeAccelMode = 0;
+    bulletEntryCount = 0;
+    graphicsDetails = 0;
 }
 
 // Per-mission globals that a new sortie must find at their initialisers.
@@ -111,69 +104,67 @@ struct MissionGlobal {
 
 #define MISSION_GLOBAL(var) {#var, &var, sizeof(var), {}}
 std::vector<MissionGlobal> g_missionGlobals = {
-    MISSION_GLOBAL(g_projectiles),
-    MISSION_GLOBAL(bulletTracks),
-    MISSION_GLOBAL(mapEvents),
-    MISSION_GLOBAL(g_particles),
-    MISSION_GLOBAL(g_dynTileEntries),
-    MISSION_GLOBAL(g_tileEntryCount),
-    MISSION_GLOBAL(g_render3DTiles),
-    MISSION_GLOBAL(g_smokeParticleSlot),
-    MISSION_GLOBAL(g_hitEffectTimer),
-    MISSION_GLOBAL(g_wreckX),
-    MISSION_GLOBAL(g_wreckY),
-    MISSION_GLOBAL(g_wreckAlt),
-    MISSION_GLOBAL(g_wreckFallVel),
-    MISSION_GLOBAL(g_lastMissileSlot),
-    MISSION_GLOBAL(g_savedSamTtl),
-    MISSION_GLOBAL(g_loftTargetIdx),
-    MISSION_GLOBAL(g_missionTick),
-    MISSION_GLOBAL(g_lastSpawnTick),
-    MISSION_GLOBAL(g_activeThreatCount),
-    MISSION_GLOBAL(g_enemyAircraftCount),
-    MISSION_GLOBAL(g_enemyAlertFlag),
-    MISSION_GLOBAL(g_threatDisplayTtl),
-    MISSION_GLOBAL(g_threatToneLevel),
-    MISSION_GLOBAL(g_threatLabelTarget),
-    MISSION_GLOBAL(g_threatRadarFlag),
-    MISSION_GLOBAL(g_scopeArcRange),
-    MISSION_GLOBAL(g_scopeArcStart),
-    MISSION_GLOBAL(g_scopeArcEnd),
-    MISSION_GLOBAL(g_scopeArcColor),
-    MISSION_GLOBAL(g_ourHead),
-    MISSION_GLOBAL(g_ourPitch),
-    MISSION_GLOBAL(g_ourRoll),
-    MISSION_GLOBAL(g_altitude),
-    MISSION_GLOBAL(g_playerViewAlt),
-    MISSION_GLOBAL(g_groundAltitude),
-    MISSION_GLOBAL(g_knots),
-    MISSION_GLOBAL(g_savedPosVisible),
-    MISSION_GLOBAL(g_gearDownArmed),
-    MISSION_GLOBAL(g_gunFiredFlag),
-    MISSION_GLOBAL(g_autoCrashDive),
-    MISSION_GLOBAL(g_deckLandingAngle),
-    MISSION_GLOBAL(g_damageTakenFlag),
-    MISSION_GLOBAL(g_destroyedCueDeadline),
-    MISSION_GLOBAL(g_joyCalibTimer),
-    MISSION_GLOBAL(g_frameRateAccum),
-    MISSION_GLOBAL(g_airTargetLock),
-    MISSION_GLOBAL(g_groundTargetLock),
-    MISSION_GLOBAL(g_aamLockActive),
-    MISSION_GLOBAL(g_aamLockCooldown),
-    MISSION_GLOBAL(g_aamSeekerX),
-    MISSION_GLOBAL(g_aamSeekerY),
-    MISSION_GLOBAL(g_lockedTargetKilled),
-    MISSION_GLOBAL(g_targetVisibleNow),
-    MISSION_GLOBAL(g_prevKillMarker),
-    MISSION_GLOBAL(g_nightMode),
-    MISSION_GLOBAL(g_hudVisible),
-    MISSION_GLOBAL(g_lastViewKey),
-    MISSION_GLOBAL(g_externalCamDist),
-    MISSION_GLOBAL(g_viewTargetObj),
-    MISSION_GLOBAL(g_viewSnapshotRing),
-    MISSION_GLOBAL(g_activePanelMode),
-    MISSION_GLOBAL(g_weaponMarkerSel),
-    {"g_pageFront[8]", &g_pageFront[8], sizeof(g_pageFront[8]), {}},
+    MISSION_GLOBAL(projectiles),
+    MISSION_GLOBAL(tracerTrailList),
+    MISSION_GLOBAL(decoys),
+    MISSION_GLOBAL(particles),
+    MISSION_GLOBAL(addedTileList),
+    MISSION_GLOBAL(tileItemsUsed),
+    MISSION_GLOBAL(render3DTiles),
+    MISSION_GLOBAL(smokeParticleSlot),
+    MISSION_GLOBAL(detonationAnimTimer),
+    MISSION_GLOBAL(shotDownPlaneX),
+    MISSION_GLOBAL(shotDownPlaneY),
+    MISSION_GLOBAL(shotDownPlaneHeight),
+    MISSION_GLOBAL(debrisClimbRate),
+    MISSION_GLOBAL(firedMissileSlot),
+    MISSION_GLOBAL(lastProjectileHitTimeLeft),
+    MISSION_GLOBAL(bombTargetIdx),
+    MISSION_GLOBAL(missionFrameTick),
+    MISSION_GLOBAL(lastSpawnTick),
+    MISSION_GLOBAL(pursuerCount),
+    MISSION_GLOBAL(pursuersNear),
+    MISSION_GLOBAL(escortsAlertTimerFloor),
+    MISSION_GLOBAL(radarPingColor),
+    MISSION_GLOBAL(arcLabelTarget),
+    MISSION_GLOBAL(siteIsRadar),
+    MISSION_GLOBAL(scopePingDist),
+    MISSION_GLOBAL(scopeArcStartEdge),
+    MISSION_GLOBAL(scopeArcEndsAt),
+    MISSION_GLOBAL(arcLineColor),
+    MISSION_GLOBAL(ourHeading),
+    MISSION_GLOBAL(ourPitch),
+    MISSION_GLOBAL(ourRoll),
+    MISSION_GLOBAL(altitude),
+    MISSION_GLOBAL(scaledAltitude),
+    MISSION_GLOBAL(surfaceGroundHeight),
+    MISSION_GLOBAL(currentSpeedKnots),
+    MISSION_GLOBAL(viewInSolidFlag),
+    MISSION_GLOBAL(gearAutoRaiseArmed),
+    MISSION_GLOBAL(shotFiredFlag),
+    MISSION_GLOBAL(arrestingWireSnagged),
+    MISSION_GLOBAL(deckCounter),
+    MISSION_GLOBAL(playerHitReceivedFlag),
+    MISSION_GLOBAL(destroyedCueDeadline),
+    MISSION_GLOBAL(frameRateAccum),
+    MISSION_GLOBAL(airTargetLock),
+    MISSION_GLOBAL(groundTargetLock),
+    MISSION_GLOBAL(lockHeldFlag),
+    MISSION_GLOBAL(autoLockPauseFrames),
+    MISSION_GLOBAL(missileSeekerCirclePosX),
+    MISSION_GLOBAL(missileSeekerCirclePosY),
+    MISSION_GLOBAL(trackedTargetIsKilled),
+    MISSION_GLOBAL(targetPanelShown),
+    MISSION_GLOBAL(targetPanelWasShown),
+    MISSION_GLOBAL(nightMode),
+    MISSION_GLOBAL(cockpitVisible),
+    MISSION_GLOBAL(prevCameraViewKind),
+    MISSION_GLOBAL(externalCamDist),
+    MISSION_GLOBAL(viewTargetRef),
+    MISSION_GLOBAL(oldSnapshotsRing),
+    MISSION_GLOBAL(rightPanelState),
+    MISSION_GLOBAL(weaponMarkerSel),
+    {"g_pageFront->clipBottom", &pageFront->clipBottom, sizeof(pageFront->clipBottom), {}},
 };
 #undef MISSION_GLOBAL
 
@@ -204,7 +195,7 @@ int main() {
 
     // --- Tracking-camera fine-coordinate conversion ------------------------
     // These values are from a blackbox frame that formerly flipped vertically:
-    // target Y is world-space, while g_playerWorldY is renderer-inverted. Mixing them
+    // target Y is world-space, while playerJetFinePosY is renderer-inverted. Mixing them
     // also overflowed computeBearing's int16 input and produced a near-180 pitch.
     int16 cameraHeading = 0;
     int16 cameraPitch = 0;
@@ -223,12 +214,12 @@ int main() {
 
     // An object at the player while the tracked target is far away: the unclamped
     // scale is 0x10000. The bearing is far off the view, so nothing is drawn.
-    g_playerWorldX = g_playerWorldY = 0;
-    g_playerViewAlt = 0;
-    g_trkRange = 0x800;
-    g_trkBearing = g_trkPitch = 0;
+    playerJetFinePosX = playerJetFinePosY = 0;
+    scaledAltitude = 0;
+    trkRange = 0x800;
+    trackBearing = trackCamPitch = 0;
     drawTargetView(0, 10, 0, 0, 0, 0, 0, 0, 0);
-    require(g_trkScale == 0x100, "drawTargetView clamps a close object's scale to the maximum");
+    require(trackZoom == 0x100, "drawTargetView clamps a close object's scale to the maximum");
     require(rangeApprox32(-0x20000, -0x10000) == 0x28000,
             "rangeApprox32 preserves full-width negative deltas");
     require(rangeApprox32(-0x10000, -0x20000) == 0x28000,
@@ -237,8 +228,8 @@ int main() {
     // A crashed sortie can leave landingTimer armed because normal airborne
     // flight sets it to one. The original loaded a fresh EGAME executable for
     // the next sortie; the merged native process must reproduce those globals.
-    struct GameComm *previousCommData = commData;
-    struct Game *previousGameData = gameData;
+    struct GameComm *previousCommData = commonInfo;
+    struct Game *previousGameData = gameVars;
     struct GameComm handoffComm = {};
     struct Game handoffGame = {};
     std::strcpy(handoffGame.pilotName, "Selected pilot");
@@ -251,395 +242,386 @@ int main() {
     handoffComm.trainingFlag = 1;
     handoffComm.weaponType[0] = 7;
     handoffComm.weaponCount[0] = 4;
-    commData = &handoffComm;
-    gameData = &handoffGame;
+    commonInfo = &handoffComm;
+    gameVars = &handoffGame;
     const struct GameComm expectedComm = handoffComm;
     const struct Game expectedGame = handoffGame;
 
-    g_initPhase = 2;
-    g_missionEndedFlag[0] = g_missionEndedFlag[1] = 1;
-    g_eventLogCount = 9;
-    g_ejectState = 1;
+    gameStartup = 2;
+    missionDoneSignal[0] = missionDoneSignal[1] = 1;
+    eventCount = 9;
+    ejected = 1;
     g_ejectPending = 1;
-    g_slowMotionMode = 2;
-    g_playerPlaneFlags = 0x1000;
-    g_autopilotEngaged = 1;
-    g_autopilotAltitude = 1200;
-    g_inLandingCorridor = 0;
-    g_landingDoneFlag = 0;
-    g_landingTimer = 1;
-    g_autoLandingActive = 1;
-    g_resupplyCount = 4;
-    g_hudMsgTimer = 30;
-    g_dirMsgTimer = 30;
-    std::strcpy(tempString, "Weapons replenished");
-    g_viewMode = VIEW_EXT_FOLLOW;
-    g_directorMode = 2;
-    g_directorEventDeadline = 3000;
-    g_tacmapIndicators[7] = g_tacmapIndicators[12] =
-        g_tacmapIndicators[17] = g_tacmapIndicators[22] = 10;
+    timeAccelMode = 2;
+    ownAircraftFlags = 0x1000;
+    demoMode = 1;
+    autopilotAltitude = 1200;
+    inLandingCorridor = 0;
+    landingDoneFlag = 0;
+    landingTimer = 1;
+    autoLandingActive = 1;
+    resupplyCount = 4;
+    topMessageTimer = 30;
+    bottomMessageTimer = 30;
+    std::strcpy(viewMessageText, "Weapons replenished");
+    curViewNo = VIEW_EXT_FOLLOW;
+    directorMode = 2;
+    directorEventDeadline = 3000;
+    panelIndicators[LAMP_RADAR_MISSILE].color = panelIndicators[LAMP_HEAT_MISSILE].color =
+        panelIndicators[LAMP_BRAKES].color = panelIndicators[LAMP_GEAR].color = 10;
 
     dirtyMissionGlobals();
     resetMissionRuntimeState();
     requireMissionGlobalsInitial();
 
-    require(g_initPhase == 0,
+    require(gameStartup == 0,
             "mission reset re-arms EGAME initialization");
-    require(g_landingTimer == 0 && g_landingDoneFlag == 1 &&
-                g_inLandingCorridor == 1 && g_autoLandingActive == 0,
+    require(landingTimer == 0 && landingDoneFlag == 1 &&
+                inLandingCorridor == 1 && autoLandingActive == 0,
             "mission reset disarms the previous sortie's landing sequence");
-    require(g_resupplyCount == 1 && g_hudMsgTimer == 0 &&
-                g_dirMsgTimer == 0 && tempString[0] == '\0',
+    require(resupplyCount == 1 && topMessageTimer == 0 &&
+                bottomMessageTimer == 0 && viewMessageText[0] == '\0',
             "mission reset clears stale resupply counters and HUD messages");
-    require(g_ejectState == 0 && g_ejectPending == 0 && g_eventLogCount == 0,
+    require(ejected == 0 && g_ejectPending == 0 && eventCount == 0,
             "mission reset clears previous outcome state");
-    require(g_slowMotionMode == 1 && g_playerPlaneFlags == 0 &&
-                g_autopilotEngaged == 0 && g_autopilotAltitude == 0,
+    require(timeAccelMode == 1 && ownAircraftFlags == 0 &&
+                demoMode == 0 && autopilotAltitude == 0,
             "mission reset clears acceleration, training, and autopilot state");
-    require(g_missionEndedFlag[0] == 0 && g_missionEndedFlag[1] == 0 &&
-                g_viewMode == VIEW_COCKPIT && g_directorMode == 0 &&
-                g_directorEventDeadline == -1,
+    require(missionDoneSignal[0] == 0 && missionDoneSignal[1] == 0 &&
+                curViewNo == VIEW_COCKPIT && directorMode == 0 &&
+                directorEventDeadline == -1,
             "mission reset starts the next sortie in the cockpit");
-    require(g_tacmapIndicators[7] == 3 && g_tacmapIndicators[12] == 3 &&
-                g_tacmapIndicators[17] == 3 && g_tacmapIndicators[22] == 3,
+    require(panelIndicators[LAMP_RADAR_MISSILE].color == 3 && panelIndicators[LAMP_HEAT_MISSILE].color == 3 &&
+                panelIndicators[LAMP_BRAKES].color == 3 && panelIndicators[LAMP_GEAR].color == 3,
             "mission reset restores cockpit indicator base colors");
     require(std::memcmp(&handoffComm, &expectedComm, sizeof(handoffComm)) == 0 &&
                 std::memcmp(&handoffGame, &expectedGame, sizeof(handoffGame)) == 0,
             "mission reset preserves selected pilot and mission metadata");
-    commData = previousCommData;
-    gameData = previousGameData;
+    commonInfo = previousCommData;
+    gameVars = previousGameData;
 
     // --- Threat range/bearing/score (egthreat) ------------------------------
     // Score is altitude-weighted; range is rangeApprox in km units (>>6);
     // bearing uses inverted map Y. Golden values pin the scoring formula.
     resetGameplayState();
-    g_playerMapX = 0x2000;
-    g_playerMapY = 0x3000;
-    g_playerViewAlt = 0x1000;
-    g_difficulty = 1;
+    jetCoarsePosX = 0x2000;
+    jetCoarsePosY = 0x3000;
+    scaledAltitude = 0x1000;
+    difficulty = 1;
     int16 bearing = 0;
     int16 range = 0;
     const int threatType = 4; // SA-10: lethality 320, dangerTier 7
-    const int score = computeThreatRangeBearing(0x1C00, 0x3400, 123, threatType, &bearing, &range);
+    const int score = computeDetectionRange(0x1C00, 0x3400, 123, threatType, &bearing, &range);
     require(range == (rangeApprox(0x0400, -0x0400) >> 6),
-            "computeThreatRangeBearing stores rangeApprox distance in km units");
+            "computeDetectionRange stores rangeApprox distance in km units");
     require((uint16)bearing == (uint16)computeBearing(0x0400, 0x0400),
-            "computeThreatRangeBearing stores bearing with inverted map Y");
+            "computeDetectionRange stores bearing with inverted map Y");
     require(score == 240,
-            "computeThreatRangeBearing preserves altitude-weighted threat score");
-    require(computeThreatRangeBearing(0, 0, 0, 0, &bearing, &range) == 0,
-            "computeThreatRangeBearing ignores empty threat type");
-    require(computeThreatRangeBearing(0, 0, 0, -1, &bearing, &range) == 0,
-            "computeThreatRangeBearing ignores sentinel threat type");
+            "computeDetectionRange preserves altitude-weighted threat score");
+    require(computeDetectionRange(0, 0, 0, 0, &bearing, &range) == 0,
+            "computeDetectionRange ignores empty threat type");
+    require(computeDetectionRange(0, 0, 0, -1, &bearing, &range) == 0,
+            "computeDetectionRange ignores sentinel threat type");
 
     resetGameplayState();
-    g_difficulty = 2;
-    g_threatSiteCount = 4;
-    g_mapTargets[0].active = 2; // SA-5
-    g_mapTargets[1].active = 0; // empty slot, skipped
-    g_mapTargets[2].active = 4; // SA-10
-    g_mapTargets[3].active = 7; // SA-13
+    difficulty = 2;
+    threatObjCount = 4;
+    targetObjectTable[0].threatType = 2; // SA-5
+    targetObjectTable[1].threatType = 0; // empty slot, skipped
+    targetObjectTable[2].threatType = 4; // SA-10
+    targetObjectTable[3].threatType = 7; // SA-13
     require(computeThreatScore() == 2,
             "computeThreatScore sums only active slots with original divisors");
 
-    // --- updateThreatAlert reference copy + alert clamp (egthreat) -----------
+    // --- raiseAlert reference copy + alert clamp (egthreat) -----------
     resetGameplayState();
-    g_threatTimerInit = 42;
-    g_playerMapX = 0x1234;
-    g_playerMapY = 0x2345;
-    g_playerViewAlt = 0x3456;
-    g_ourHead = 0x6789;
-    g_firstBaseIndex = 1;
-    g_mapTargets[0].active = 1;
-    g_mapTargets[0].alertLevel = 300; // above the 255 cap
-    updateThreatAlert();
-    require(g_threatActiveTimer == 42, "updateThreatAlert arms the active timer");
-    require(g_threatRefX == 0x1234 && g_threatRefY == 0x2345,
-            "updateThreatAlert takes the player position when no map event is live");
-    require(g_threatRefZ == 0x3456 && g_threatRefHead == 0x6789,
-            "updateThreatAlert copies player altitude and heading");
-    require(g_mapTargets[0].alertLevel == 255,
-            "updateThreatAlert clamps active alert levels to the max");
-    mapEvents[0].ttl = 1;
-    mapEvents[0].mapX = 0x1111;
-    mapEvents[0].mapY = 0x2222;
-    updateThreatAlert();
-    require(g_threatRefX == 0x1111 && g_threatRefY == 0x2222,
-            "updateThreatAlert takes the map-event position when one is live");
+    alertStateFrames = 42;
+    jetCoarsePosX = 0x1234;
+    jetCoarsePosY = 0x2345;
+    scaledAltitude = 0x3456;
+    firstBaseIndex = 1;
+    targetObjectTable[0].threatType = 1;
+    targetObjectTable[0].alertLevel = 300; // above the 255 cap
+    raiseAlert();
+    require(alertTimer == 42, "raiseAlert arms the active timer");
+    require(aimPointX == 0x1234 && aimPointY == 0x2345,
+            "raiseAlert takes the player position when no decoy is live");
+    require(aimPointZ == 0x3456,
+            "raiseAlert copies player altitude");
+    require(targetObjectTable[0].alertLevel == 255,
+            "raiseAlert clamps active alert levels to the max");
+    decoys[0].ttl = 1;
+    decoys[0].mapX = 0x1111;
+    decoys[0].mapY = 0x2222;
+    raiseAlert();
+    require(aimPointX == 0x1111 && aimPointY == 0x2222,
+            "raiseAlert takes the decoy position when one is live");
 
-    // --- samCanAcquireTarget (egcombat) -------------------------------------
+    // --- projectileCanTrack (egcombat) -------------------------------------
     resetGameplayState();
-    g_projectiles[0].mapX = 1000;
-    g_projectiles[0].mapY = 1000;
-    g_projectiles[0].speed = 200;
-    g_projectiles[0].heading = 0x4000;
-    g_frameRateScaling = 40;
-    require(samCanAcquireTarget(0, 1100, 1000, 0, 0) == 1,
-            "samCanAcquireTarget succeeds when projectile reaches target this frame");
-    require(g_acqRange == rangeApprox(100, 0),
-            "samCanAcquireTarget stores acquisition range");
-
-    resetGameplayState();
-    g_projectiles[0].mapX = 1000;
-    g_projectiles[0].mapY = 1000;
-    g_projectiles[0].speed = 10;
-    g_projectiles[0].heading = 0;
-    g_projectiles[0].ttl = 1000;
-    g_frameRateScaling = 20;
-    require(samCanAcquireTarget(0, 1100, 3000, 0, 1) == 0,
-            "samCanAcquireTarget rejects targets outside the turn cone");
-    require(g_projectiles[0].ttl == (g_frameRateScaling << 4),
-            "samCanAcquireTarget clamps far off-boresight SAM ttl for active slots");
+    projectiles[0].mapX = 1000;
+    projectiles[0].mapY = 1000;
+    projectiles[0].speed = 200;
+    projectiles[0].heading = 0x4000;
+    framesPerSecond = 40;
+    require(projectileCanTrack(0, 1100, 1000, 0, 0) == 1,
+            "projectileCanTrack succeeds when projectile reaches target this frame");
+    require(acqRange == rangeApprox(100, 0),
+            "projectileCanTrack stores acquisition range");
 
     resetGameplayState();
-    g_projectiles[0].mapX = 1000;
-    g_projectiles[0].mapY = 1000;
-    g_projectiles[0].speed = 10;
-    g_projectiles[0].heading = 0;
-    g_ourHead = 0x8000;
-    g_frameRateScaling = 20;
-    require(samCanAcquireTarget(0, 3000, 1000, 0, 0) == 0,
-            "samCanAcquireTarget mode 0 requires the forward-heading cone");
+    projectiles[0].mapX = 1000;
+    projectiles[0].mapY = 1000;
+    projectiles[0].speed = 10;
+    projectiles[0].heading = 0;
+    projectiles[0].ttl = 1000;
+    framesPerSecond = 20;
+    require(projectileCanTrack(0, 1100, 3000, 0, 1) == 0,
+            "projectileCanTrack rejects targets outside the turn cone");
+    require(projectiles[0].ttl == (framesPerSecond << 4),
+            "projectileCanTrack clamps far off-boresight SAM ttl for active slots");
 
     resetGameplayState();
-    g_projectiles[0].mapX = 1000;
-    g_projectiles[0].mapY = 1000;
-    g_projectiles[0].speed = 1;
-    g_projectiles[0].heading = static_cast<int16>(0x8000);
-    g_ourHead = 0;
-    g_frameRateScaling = 20;
-    require(samCanAcquireTarget(0, 1000, 3000, 0, 0) == 1,
-            "samCanAcquireTarget mode 0 preserves original int16 abs(-32768) heading seam");
+    projectiles[0].mapX = 1000;
+    projectiles[0].mapY = 1000;
+    projectiles[0].speed = 10;
+    projectiles[0].heading = 0;
+    ourHeading = 0x8000;
+    framesPerSecond = 20;
+    require(projectileCanTrack(0, 3000, 1000, 0, 0) == 0,
+            "projectileCanTrack mode 0 requires the forward-heading cone");
 
     resetGameplayState();
-    g_projectiles[0].mapX = 1000;
-    g_projectiles[0].mapY = 1000;
-    g_projectiles[0].speed = 1;
-    g_projectiles[0].heading = static_cast<int16>(0x8000);
-    g_ourHead = 0;
-    g_frameRateScaling = 20;
-    require(samCanAcquireTarget(0, 1000, -1000, 0, 1) == 1,
-            "samCanAcquireTarget preserves original int16 abs(-32768) acquisition seam");
-
-    // --- markTargetReached (egcombat) ---------------------------------------
-    resetGameplayState();
-    g_targetSlots[0].state = 2;
-    require(markTargetReached(0) == 1, "markTargetReached accepts primary target first hit");
-    require((g_playerPlaneFlags & 0x4000) != 0, "markTargetReached sets primary target flag");
-    require(waypointIndex == 2, "markTargetReached advances primary waypoint");
-    require(std::strcmp(strBuf, "Primary target") == 0, "markTargetReached writes primary message");
-    require(markTargetReached(0) == 0, "markTargetReached rejects repeated primary hit");
-    g_targetSlots[1].state = 2;
-    require(markTargetReached(1) == 1, "markTargetReached accepts secondary target hit");
-    require((g_playerPlaneFlags & 0x2000) != 0, "markTargetReached sets secondary target flag");
-    require(waypointIndex == 3, "markTargetReached moves to exit waypoint after both hits");
-    require(std::strcmp(strBuf, "Second. target") == 0, "markTargetReached writes secondary message");
+    projectiles[0].mapX = 1000;
+    projectiles[0].mapY = 1000;
+    projectiles[0].speed = 1;
+    projectiles[0].heading = static_cast<int16>(0x8000);
+    ourHeading = 0;
+    framesPerSecond = 20;
+    require(projectileCanTrack(0, 1000, 3000, 0, 0) == 1,
+            "projectileCanTrack mode 0 preserves original int16 abs(-32768) heading seam");
 
     resetGameplayState();
-    g_targetSlots[0].state = 4; // terminal lock state -> emits replay event
-    require(markTargetReached(0) == 1 && g_eventLogCount == 1 &&
-                g_replayLog.events[0].type == 0x8b,
-            "markTargetReached appends the primary replay event for terminal states");
-    resetGameplayState();
-    g_targetSlots[1].state = 3;
-    require(markTargetReached(1) == 1 && g_eventLogCount == 1 &&
-                g_replayLog.events[0].type == 0x4b,
-            "markTargetReached appends the secondary replay event for terminal states");
+    projectiles[0].mapX = 1000;
+    projectiles[0].mapY = 1000;
+    projectiles[0].speed = 1;
+    projectiles[0].heading = static_cast<int16>(0x8000);
+    ourHeading = 0;
+    framesPerSecond = 20;
+    require(projectileCanTrack(0, 1000, -1000, 0, 1) == 1,
+            "projectileCanTrack preserves original int16 abs(-32768) acquisition seam");
 
-    // --- appendMapEvent replay log (egframe) --------------------------------
+    // --- markObjectiveDone (egcombat) ---------------------------------------
     resetGameplayState();
-    g_missionTick = 1234;
-    g_playerMapX = 0x1234;
-    g_playerMapY = 0x5678;
-    appendMapEvent(6, 42);
-    require(g_eventLogCount == 1, "appendMapEvent increments the replay-log count");
-    require(g_replayLog.events[0].coord == g_missionTick &&
-                g_replayLog.events[0].screenX == (uint8)((unsigned)g_playerMapX >> 7) &&
-                g_replayLog.events[0].screenY == (uint8)((unsigned)g_playerMapY >> 7) &&
-                g_replayLog.events[0].type == 6 && g_replayLog.events[0].arg == 42,
-            "appendMapEvent stores tick, map screen coords, type, and arg");
-    require(g_replayLog.events[1].type == 0, "appendMapEvent writes a terminator event");
-    g_eventLogCount = 255;
-    g_replayLog.events[255].type = 77;
-    appendMapEvent(1, 2);
-    require(g_eventLogCount == 255 && g_replayLog.events[255].type == 77,
-            "appendMapEvent ignores events once the log is full");
+    targetData[0].missionType = 2;
+    require(markObjectiveDone(0) == 1, "markObjectiveDone accepts primary target first hit");
+    require((ownAircraftFlags & 0x4000) != 0, "markObjectiveDone sets primary target flag");
+    require(waypointIndex == 2, "markObjectiveDone advances primary waypoint");
+    require(std::strcmp(stringBuffer, "Primary target") == 0, "markObjectiveDone writes primary message");
+    require(markObjectiveDone(0) == 0, "markObjectiveDone rejects repeated primary hit");
+    targetData[1].missionType = 2;
+    require(markObjectiveDone(1) == 1, "markObjectiveDone accepts secondary target hit");
+    require((ownAircraftFlags & 0x2000) != 0, "markObjectiveDone sets secondary target flag");
+    require(waypointIndex == 3, "markObjectiveDone moves to exit waypoint after both hits");
+    require(std::strcmp(stringBuffer, "Second. target") == 0, "markObjectiveDone writes secondary message");
 
-    // --- director event scheduling (egframe) --------------------------------
     resetGameplayState();
-    g_frameRateScaling = 20;
+    targetData[0].missionType = 4; // terminal lock state -> emits replay event
+    require(markObjectiveDone(0) == 1 && eventCount == 1 &&
+                missionTrackRecords[0].type == 0x8b,
+            "markObjectiveDone appends the primary replay event for terminal states");
+    resetGameplayState();
+    targetData[1].missionType = 3;
+    require(markObjectiveDone(1) == 1 && eventCount == 1 &&
+                missionTrackRecords[0].type == 0x4b,
+            "markObjectiveDone appends the secondary replay event for terminal states");
+
+    // --- logMissionEvent replay log (egframe) --------------------------------
+    resetGameplayState();
+    missionFrameTick = 1234;
+    jetCoarsePosX = 0x1234;
+    jetCoarsePosY = 0x5678;
+    logMissionEvent(6, 42);
+    require(eventCount == 1, "logMissionEvent increments the replay-log count");
+    require(missionTrackRecords[0].tick == missionFrameTick &&
+                missionTrackRecords[0].mapCellX == (uint8)((unsigned)jetCoarsePosX >> 7) &&
+                missionTrackRecords[0].mapCellY == (uint8)((unsigned)jetCoarsePosY >> 7) &&
+                missionTrackRecords[0].type == 6 && missionTrackRecords[0].arg == 42,
+            "logMissionEvent stores tick, map screen coords, type, and arg");
+    require(missionTrackRecords[1].type == 0, "logMissionEvent writes a terminator event");
+    eventCount = 255;
+    missionTrackRecords[255].type = 77;
+    logMissionEvent(1, 2);
+    require(eventCount == 255 && missionTrackRecords[255].type == 77,
+            "logMissionEvent ignores events once the log is full");
+
+    // --- director view selection (egframe) -----------------------------------
+    resetGameplayState();
+    framesPerSecond = 20;
     frameTick = 100;
-    scheduleTimedEvent((ViewMode)0x77, 4);
-    require(g_viewMode == VIEW_COCKPIT && g_directorEventDeadline == -1,
-            "scheduleTimedEvent ignores requests when director mode is off");
-    g_directorMode = 2;
-    scheduleTimedEvent((ViewMode)0x77, 4);
-    require(g_viewMode == (ViewMode)0x77 && g_directorEventDeadline == 180,
-            "scheduleTimedEvent stores key and frame-rate-scaled deadline");
-    g_directorEventDeadline = -1;
-    scheduleEventCheck((ViewMode)0x55, 3);
-    require(g_viewTargetObj == 0 && g_directorEventDeadline == -1,
-            "scheduleEventCheck rejects priorities above director mode");
-    scheduleEventCheck((ViewMode)0x55, 2);
-    require(g_viewTargetObj == 0x55 && g_viewMode == (ViewMode)0x89 &&
-                g_directorEventDeadline == frameTick + 4 * g_frameRateScaling,
-            "scheduleEventCheck schedules a mode-2 director event");
-    g_directorMode = 1;
-    g_directorEventDeadline = -1;
-    scheduleEventCheck(0x66, 1);
-    require(g_viewTargetObj == 0x66 &&
-                g_directorEventDeadline == frameTick + 3 * g_frameRateScaling,
-            "scheduleEventCheck schedules a mode-1 director event with shorter delay");
-    const int pendingDeadline = g_directorEventDeadline;
-    scheduleEventCheck(0x77, 1);
-    require(g_viewTargetObj == 0x66 && g_directorEventDeadline == pendingDeadline,
-            "scheduleEventCheck ignores requests while a director event is pending");
+    setDirectorView((ViewMode)0x77, 4);
+    require(curViewNo == VIEW_COCKPIT && directorEventDeadline == -1,
+            "setDirectorView ignores requests when director mode is off");
+    directorMode = 2;
+    setDirectorView((ViewMode)0x77, 4);
+    require(curViewNo == (ViewMode)0x77 && directorEventDeadline == 180,
+            "setDirectorView stores the view mode and frame-rate-scaled deadline");
+    directorEventDeadline = -1;
+    directorViewObject((ViewMode)0x55, 3);
+    require(viewTargetRef == 0 && directorEventDeadline == -1,
+            "directorViewObject rejects priorities above director mode");
+    directorViewObject((ViewMode)0x55, 2);
+    require(viewTargetRef == 0x55 && curViewNo == (ViewMode)0x89 &&
+                directorEventDeadline == frameTick + 4 * framesPerSecond,
+            "directorViewObject shows the object in director mode 2");
+    directorMode = 1;
+    directorEventDeadline = -1;
+    directorViewObject(0x66, 1);
+    require(viewTargetRef == 0x66 &&
+                directorEventDeadline == frameTick + 3 * framesPerSecond,
+            "directorViewObject shows the object for a shorter time in director mode 1");
+    const int pendingDeadline = directorEventDeadline;
+    directorViewObject(0x77, 1);
+    require(viewTargetRef == 0x66 && directorEventDeadline == pendingDeadline,
+            "directorViewObject ignores requests while a director view is showing");
 
-    // --- placeString target-name compose + truncation (egframe) -------------
+    // --- buildTargetLabel target-name compose + truncation (egframe) -------------
     resetGameplayState();
-    g_targetNameTable[2] = const_cast<char *>("Long Primary Radar Site");
-    g_targetNameTable[3] = const_cast<char *>("Coastal Airbase");
-    g_mapTargets[1].nameIndex = 2;
-    g_mapTargets[1].placeIndex = 3;
-    placeString(1);
-    require(std::strcmp(strBuf, "Long Primary Radar Site .") == 0,
-            "placeString joins the target names and cuts long strings to 25 characters");
+    placeNames[2] = const_cast<char *>("Long Primary Radar Site");
+    placeNames[3] = const_cast<char *>("Coastal Airbase");
+    targetObjectTable[1].objectIdx = 2;
+    targetObjectTable[1].placeIdx = 3;
+    buildTargetLabel(1);
+    require(std::strcmp(stringBuffer, "Long Primary Radar Site .") == 0,
+            "egBuildTargetLabel joins the target names and cuts long strings to 25 characters");
 
     // --- finalizeMission debrief handoff (egframe) --------------------------
     // Regression guard for the fixed byte-offset poke bug: worldX/worldY (which
-    // enbrief.c reads for the debrief map grid) must survive, not get clobbered.
+    // endbrui.c reads for the debrief map grid) must survive, not get clobbered.
     struct GameComm comm = {};
     struct Game game = {};
-    commData = &comm;
-    gameData = &game;
+    commonInfo = &comm;
+    gameVars = &game;
     resetGameplayState();
     comm = {};
-    g_playerMapX = 0x1234;
-    g_playerMapY = 0x5678;
-    g_bombDamageMask = 0x1357;
-    g_gunHits = 0x2468;
-    g_finalThreatScore = 77;
-    g_resupplyCount = 5;
+    jetCoarsePosX = 0x1234;
+    jetCoarsePosY = 0x5678;
+    playerDamageMask = 0x1357;
+    gunDamageTally = 0x2468;
+    enemyThreatRating = 77;
+    resupplyCount = 5;
     finalizeMission(0);
-    require(g_missionEndedFlag[0] == 1 && comm.bailoutSurvived == 0 && comm.landingType == 3,
+    require(missionDoneSignal[0] == 1 && comm.missionOutcome == 0 && comm.landingType == 3,
             "finalizeMission records a safe-landing outcome");
-    require(comm.worldX == (uint16)g_playerMapX && comm.worldY == (uint16)g_playerMapY,
+    require(comm.mapX == (uint16)jetCoarsePosX && comm.mapY == (uint16)jetCoarsePosY,
             "finalizeMission preserves the player end position for the debrief grid");
-    require(comm.weaponCount[0] == g_finalThreatScore && comm.weaponCount[1] == g_resupplyCount,
+    require(comm.weaponCount[0] == enemyThreatRating && comm.weaponCount[1] == resupplyCount,
             "finalizeMission stores threat/resupply counters in weaponCount slots");
-    require(comm.gunHits == g_gunHits, "finalizeMission stores the gun-hit count");
-    require(g_eventLogCount == 1 && g_replayLog.events[0].type == 8,
+    require(comm.gunHits == gunDamageTally, "finalizeMission stores the gun-hit count");
+    require(eventCount == 1 && missionTrackRecords[0].type == 8,
             "finalizeMission appends the mission-end replay event");
 
     resetGameplayState();
     comm = {};
     finalizeMission(2);
-    require(comm.landingType == 1 && comm.bailoutSurvived == 2,
+    require(comm.landingType == 1 && comm.missionOutcome == 2,
             "finalizeMission records a crash for a nonzero non-eject result");
 
     resetGameplayState();
     comm = {};
-    g_ejectState = 1;
+    ejected = 1;
     finalizeMission(0);
-    require(comm.landingType == 2 && comm.bailoutSurvived == 0,
+    require(comm.landingType == 2 && comm.missionOutcome == 0,
             "finalizeMission records an ejected landing type when eject is active");
     resetGameplayState();
     comm = {};
-    g_ejectState = 1;
+    ejected = 1;
     finalizeMission(1);
-    require(g_missionEndedFlag[0] == 0 && comm.landingType == 0 && g_eventLogCount == 0,
+    require(missionDoneSignal[0] == 0 && comm.landingType == 0 && eventCount == 0,
             "finalizeMission ignores nonzero outcomes after ejection started");
 
     // --- buildRangeString km fraction (egtarget) ----------------------------
     resetGameplayState();
     buildRangeString((12 << 6) + 40); // (40*2)/13 == 6
-    require(std::strcmp(strBuf, "Range 12.6 km") == 0,
+    require(std::strcmp(stringBuffer, "Range 12.6 km") == 0,
             "buildRangeString preserves the integer km fraction conversion");
 
-    // --- applyGravityFall wreck physics (egframe) ---------------------------
+    // --- updateWreckFall wreck physics (egframe) ---------------------------
     resetGameplayState();
-    g_wreckAlt = 1000;
-    g_wreckFallVel = 0;
-    applyGravityFall();
-    require(g_wreckAlt == 988 && g_wreckFallVel == -12,
-            "applyGravityFall accelerates the wreck downward while above ground");
-    applyGravityFall();
-    applyGravityFall();
-    require(g_wreckFallVel == -24,
-            "applyGravityFall clamps to terminal fall velocity");
-    g_wreckAlt = 0;
-    const int16 fellVel = g_wreckFallVel;
-    applyGravityFall();
-    require(g_wreckAlt == 0 && g_wreckFallVel == fellVel,
-            "applyGravityFall ignores wrecks already at ground level");
+    shotDownPlaneHeight = 1000;
+    debrisClimbRate = 0;
+    updateWreckFall();
+    require(shotDownPlaneHeight == 988 && debrisClimbRate == -12,
+            "updateWreckFall accelerates the wreck downward while above ground");
+    updateWreckFall();
+    updateWreckFall();
+    require(debrisClimbRate == -24,
+            "updateWreckFall clamps to terminal fall velocity");
+    shotDownPlaneHeight = 0;
+    const int16 fellVel = debrisClimbRate;
+    updateWreckFall();
+    require(shotDownPlaneHeight == 0 && debrisClimbRate == fellVel,
+            "updateWreckFall ignores wrecks already at ground level");
 
-    // --- tickMessageTimers ttl countdown (egframe) --------------------------
+    // --- tickDecoyTimers ttl countdown (egframe) ----------------------------
     resetGameplayState();
-    mapEvents[0].ttl = 2;
-    mapEvents[0].type = 5;
-    mapEvents[1].ttl = 1;
-    mapEvents[1].type = 9;
-    tickMessageTimers();
-    require(mapEvents[0].ttl == 1 && mapEvents[0].type == 5,
-            "tickMessageTimers decrements live events");
-    require(mapEvents[1].ttl == 0 && mapEvents[1].type == 0,
-            "tickMessageTimers clears the event type at zero ttl");
+    decoys[0].ttl = 2;
+    decoys[0].type = 5;
+    decoys[1].ttl = 1;
+    decoys[1].type = 9;
+    tickDecoyTimers();
+    require(decoys[0].ttl == 1 && decoys[0].type == 5,
+            "tickDecoyTimers decrements live decoys");
+    require(decoys[1].ttl == 0 && decoys[1].type == 0,
+            "tickDecoyTimers clears the decoy type at zero ttl");
 
-    // --- resetSimObjectLocks (egframe) --------------------------------------
+    // --- recalcTimeScale / exitTimeAccel timing (egkeys) -------------------
     resetGameplayState();
-    g_trackedEnemyIdx = 5;
-    resetSimObjectLocks();
-    require(g_trackedEnemyIdx == -1, "resetSimObjectLocks clears the tracked-enemy sentinel");
-
-    // --- recalcTimeScale / exitSlowMotion timing (egkeys) -------------------
-    resetGameplayState();
-    g_frameRateScaling = 60;
-    g_slowMotionMode = 0;
+    framesPerSecond = 60;
+    timeAccelMode = 0;
     recalcTimeScale();
-    require(g_frameSyncWait == 3 && g_frameRateScaling == 15 && g_bulletTrackCount == 16,
-            "recalcTimeScale clamps frame-rate scaling and derives frame-sync wait");
-    require(g_threatTimerInit == 250 * 15 && g_threatDisplayTtl == 200 * 15,
+    require(framesPerSecond == 15 && bulletEntryCount == 16,
+            "recalcTimeScale clamps frame-rate scaling");
+    require(alertStateFrames == 250 * 15 && escortsAlertTimerFloor == 200 * 15,
             "recalcTimeScale scales the threat timers by frame-rate scaling");
 
     resetGameplayState();
-    g_slowMotionMode = 2;
-    g_frameRateScaling = 8;
-    exitSlowMotion();
-    require(g_slowMotionMode == 1 && g_frameRateScaling == 8,
-            "exitSlowMotion leaves ACCEL mode without touching frame-rate scaling "
+    timeAccelMode = 2;
+    framesPerSecond = 8;
+    exitTimeAccel();
+    require(timeAccelMode == 1 && framesPerSecond == 8,
+            "exitTimeAccel leaves ACCEL mode without touching frame-rate scaling "
             "(render/sim decouple: ACCEL scales the wall-clock step rate instead)");
-    exitSlowMotion();
-    require(g_slowMotionMode == 1 && g_frameRateScaling == 8,
-            "exitSlowMotion is a no-op when not in mode 2");
+    exitTimeAccel();
+    require(timeAccelMode == 1 && framesPerSecond == 8,
+            "exitTimeAccel is a no-op when not in mode 2");
 
     // --- training toggle shared-state handoff (egkeys) ----------------------
     resetGameplayState();
     comm = {};
-    commData = &comm;
-    keyDispatch(SCAN_ALT_T);
-    require((g_playerPlaneFlags & 0x1000) != 0 && comm.trainingFlag == 1,
+    commonInfo = &comm;
+    handleControls(SCAN_ALT_T);
+    require((ownAircraftFlags & 0x1000) != 0 && comm.trainingFlag == 1,
             "ALT+T sets the player training flag and shared debrief flag");
-    keyDispatch(SCAN_ALT_T);
-    require((g_playerPlaneFlags & 0x1000) == 0 && comm.trainingFlag == 0,
-            "ALT+T clears the player training flag and shared debrief flag");
+    handleControls(SCAN_ALT_T);
+    require((ownAircraftFlags & 0x1000) == 0 && comm.trainingFlag == 1,
+            "ALT+T clears the player training flag but the mission stays unscored");
 
     // --- setupLodDistances thresholds (egkeys) ------------------------------
     resetGameplayState();
-    g_detailLevel = 1;
-    g_lodDistBase = 0x800;
-    g_lodDistScale = 0x1000;
+    graphicsDetails = 1;
     setupLodDistances();
-    require(g_lodDistNear == 0x1800 && g_lodDistFar == 0x2000,
-            "setupLodDistances derives near/far distances from the scale/base");
-    require(((int16 *)(colorLut + 0x10))[0] == 0x40 && ((int16 *)(colorLut + 0x10))[5] == 0x800,
+    require(lodDistances[6] == 0xC00 && lodDistances[7] == 0x1000,
+            "setupLodDistances derives the last two distances from the ones before");
+    require(lodDistances[0] == 0x40 && lodDistances[5] == 0x800,
             "setupLodDistances writes the per-LOD distance table");
-    require(*(int16 *)(colorLut + 0x20) == 0x1A0A,
+    require(cullDistances[0] == 0x1A0A,
             "setupLodDistances writes the object-cull distance");
     // Detail level >= 4 ("extended"): no distance culling, everything keeps
     // its finest model.
-    g_detailLevel = 4;
+    graphicsDetails = 4;
     setupLodDistances();
-    require(((int16 *)(colorLut + 0x10))[0] == 0x7fff && *(int16 *)(colorLut + 0x20) == 0x7fff,
+    require(lodDistances[0] == 0x7fff && lodDistances[7] == 0x7fff && cullDistances[0] == 0x7fff,
             "setupLodDistances lifts all cull distances at the extended detail level");
 
     std::cout << "gameplay_behavior_tests passed\n";

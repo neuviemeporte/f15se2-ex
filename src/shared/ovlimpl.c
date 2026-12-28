@@ -1,6 +1,5 @@
 /*
- * ovlimpl.c - Overlay slot implementations for misc/audio overlays (NO_ASM build).
- * These replace the 5-byte far-jump entries that get patched by setupOverlaySlots.
+ * ovlimpl.c - the keyboard functions of slot.h. The joystick button is in joystick.c, the sound in asound/asound_sdl.c.
  */
 
 #include "inttype.h"
@@ -10,13 +9,11 @@
 #include <dos.h>
 #include <SDL3/SDL.h>
 
-/* --- SDL keyboard input ----------------------------------------------------
- * The original MISC.EXE slots read the BIOS keyboard (INT 16h) directly. The
- * single SDL event pump and the BIOS-style key ring now live in input.c; these
- * are the thin menu-side wrappers over it, selecting INPUT_MODE_MENU (arrows
- * navigate, printable keys come through as localized text, and the gamepad
- * drives menu navigation). The rest of the game is unchanged: it masks with
- * `& 0xff` for text and compares the full word against KEYCODE_UPARROW etc. */
+/* The SDL event pump and the BIOS-style key ring are in input.c; these are the
+ * thin menu-side wrappers over it, selecting INPUT_MODE_MENU (arrows navigate,
+ * printable keys come through as localized text, and the gamepad drives menu
+ * navigation). Callers mask with `& 0xff` for text and compare the full word
+ * against KEYCODE_UPARROW etc. */
 
 /* 0 if a key is waiting, 0xFFFF if empty. */
 int far cdecl misc_checkKeyBuf(void) {
@@ -29,18 +26,13 @@ int far cdecl misc_checkKeyBuf(void) {
     return waiting ? 0 : 0xFFFF;
 }
 
-/* Original: GetKey. Blocking read: scan code in AH, ASCII in AL. */
+/* Blocking read: scan code in the high byte, ASCII in the low one. */
 int far cdecl misc_getKey(void) {
     input_setMode(INPUT_MODE_MENU);
     return input_readKey();
 }
 
-/* misc_readJoystick lives in joystick.c (SDL gamepad/joystick buttons). */
-
 void far cdecl misc_clearKeyFlags(void) {
     input_setMode(INPUT_MODE_MENU);
     input_ringReset();
 }
-
-/* Audio overlay slots (audio_setup/shutdown/playIntro) live in
- * asound/asound_sdl.c alongside the rest of the SDL audio backend. */

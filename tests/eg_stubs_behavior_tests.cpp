@@ -2,12 +2,7 @@
 // joystick path: readCalibratedJoystick must report a centred stick when no
 // controller is connected, so the game (and menu cursor) don't drift.
 //
-// The sibling calibration / save-restore / audio entry points are genuine no-ops
-// under SDL (initJoystickCalibration/restoreJoystickData/copyJoystickData return
-// 0; seedJoystickBaseline/computeJoystickAxis/readJoystickHardware are `{}`; the
-// audio_* calls degrade to 0 with no device). Asserting a no-op returns its
-// sentinel verifies nothing, so those checks were removed rather than kept as
-// coverage padding.
+// The audio_* calls degrade to 0 with no device, which is not worth a check.
 #include "egcode.h"
 #include "egdata.h"
 #include "headless.h"

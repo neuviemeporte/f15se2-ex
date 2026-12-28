@@ -359,7 +359,7 @@ int FAR CDECL audio_noiseTick(void) { return 0; }
 /* ---- digitized sample blob ----------------------------------------------- */
 
 /* Load F15DGTL.BIN (the digitized voice/effect blob) and return its size, which
- * the game stores in f15DgtlResult and passes to audio_setup as the sample-
+ * the game stores in voiceDataSize and passes to audio_setup as the sample-
  * variant selector (and uses to gate voice cues). 0 on failure -> cues disabled. */
 int loadF15DgtlBin(void) {
     SDL_IOStream *io = openFile("F15DGTL.BIN", 0);

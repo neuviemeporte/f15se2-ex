@@ -14,7 +14,7 @@
 #include "input.h"
 #include "r3dmesh.h"
 #include "stgen.h"
-#include "stparse.h"
+#include "st3dload.h"
 #include "struct.h"
 
 #include <cstddef>
@@ -31,15 +31,9 @@ bool load3D3(char *fileName);
 bool load3DT(char *fileName);
 bool load3DG();
 bool setGamePath(const char *path);
-const char *parseWorld(const char *filename);
-const char *parseGrid();
-const char *parseTerrain(char *filename);
-
-// START globals; stdata.h can't be included together with egdata.h.
-extern char *regnPlhPtr;
-extern int readItemSize;
-extern int flightUnitCount;
-extern char *wldOffsets[];
+const char *loadWorldFile(const char *filename);
+const char *stLoad3DG();
+const char *stLoad3DT(char *filename);
 
 namespace {
 
@@ -74,7 +68,7 @@ void writeFile(const char *name, const Bytes &data) {
     require(out.good(), std::string("write ") + name);
 }
 
-// printError() waits for a key, so have one ready.
+// showLoadError() waits for a key, so have one ready.
 bool withKey(const std::function<bool()> &load) {
     input_ringReset();
     SDL_Event event = {};
@@ -179,7 +173,7 @@ Bytes worldFile(int items, int flights) {
     fill(data, (size_t)items * WORLDOBJECT_SIZE);
     word(data, flights);
     fill(data, (size_t)flights * FLIGHTUNIT_SIZE);
-    fill(data, 3 * BUF7SIZE + BUF10SIZE);
+    fill(data, 3 * OBJECT_KIND_COUNT + MAP_CELL_COUNT);
     return data;
 }
 
@@ -197,7 +191,7 @@ void refuseEverywhere(const char *name, const Bytes &data, const std::vector<siz
 
 void testGrid() {
     const auto egame = [] { return withKey([] { return load3DG(); }); };
-    const auto start = [] { return parseGrid() == nullptr; };
+    const auto start = [] { return stLoad3DG() == nullptr; };
     refuseAllTruncations("ts.3dg", gridFile(), start);
     for (int size : {0, 1, 2, 17, 18, 273, 274, 1809}) {
         Bytes data = gridFile();
@@ -221,8 +215,8 @@ void testGrid() {
 }
 
 void testTiles() {
-    const auto egame = [] { return withKey([] { return load3DT(regnStr); }); };
-    const auto start = [] { return parseTerrain(regnPlhPtr) == nullptr; };
+    const auto egame = [] { return withKey([] { return load3DT(regionFileName); }); };
+    const auto start = [] { return stLoad3DT(regionFileName) == nullptr; };
     for (const auto &load : {std::function<bool()>(egame), std::function<bool()>(start)}) {
         refuseAllTruncations("ts.3dt", tileFile(3), load);
         refuseWord("ts.3dt", tileFile(3), 0, 0x9999, "a bad signature", load);
@@ -235,7 +229,7 @@ void testTiles() {
 }
 
 void testObjects() {
-    const auto load = [] { return withKey([] { return load3D3(regnStr); }); };
+    const auto load = [] { return withKey([] { return load3D3(regionFileName); }); };
     const char *name = "ts.3d3";
     const Bytes small = objectFile(2, 5, 3, 2, 2, 2);
     writeFile("photo.3d3", photoFile());
@@ -261,14 +255,14 @@ void testObjects() {
 }
 
 void testPhotoTargets() {
-    const auto load = [] { return withKey([] { return load3D3(regnStr); }); };
+    const auto load = [] { return withKey([] { return load3D3(regionFileName); }); };
     writeFile("ts.3d3", objectFile(2, 5, 0, 0, 0, 0));
-    g_targetSlots[0].flags = 1 << 8;
-    g_targetSlots[1].flags = 1 << 8;
+    targetData[0].missionCode = 1 << 8;
+    targetData[1].missionCode = 1 << 8;
 
     // Shorter than its header the file still opens, so every length is an error.
     refuseAllTruncations("photo.3d3", photoFile(), load);
-    require(buf3d3[2] == 5 && buf3d3[3] == 10, "both target models go behind the region's");
+    require(regionShapeOffsets[2] == 5 && regionShapeOffsets[3] == 10, "both target models go behind the region's");
     refuseWord("photo.3d3", photoFile(), 0, 0x9999, "a bad signature", load);
     refuseWord("photo.3d3", photoFile(), 2, 32, "a 32nd shape", load);
     refuseWord("photo.3d3", photoFile(), 2, 1, "a target that is not in the file", load);
@@ -276,10 +270,10 @@ void testPhotoTargets() {
 
     writeFile("ts.3d3", objectFile(2, AIRCRAFT_MODELS_OFFSET - 2 * MODEL, 0, 0, 0, 0));
     require(load(), "the target models may end where the aircraft models start");
-    g_aircraftModels[0] = 0x55;
+    aircraftModels[0] = 0x55;
     writeFile("ts.3d3", objectFile(2, AIRCRAFT_MODELS_OFFSET - 2 * MODEL + 1, 0, 0, 0, 0));
     require(!load(), "target models that do not fit are refused");
-    require(g_aircraftModels[0] == 0x55, "the aircraft models are left alone");
+    require(aircraftModels[0] == 0x55, "the aircraft models are left alone");
 
     // A target over 0x800 bytes: the first byte is as important as the last.
     const int large = 0x900;
@@ -296,19 +290,19 @@ void testPhotoTargets() {
     writeFile("ts.3d3", objectFile(2, 5, 0, 0, 0, 0));
     writeFile("photo.3d3", photo);
     require(load(), "a large target loads");
-    require(g_world3dData[MODEL] == 3 && g_world3dData[MODEL + large - 1] == 0x77, "a large target loads whole");
-    require(g_world3dData[MODEL + large] == 3 && buf3d3[3] == MODEL + large, "the next target follows it");
+    require(world3dData[MODEL] == 3 && world3dData[MODEL + large - 1] == 0x77, "a large target loads whole");
+    require(world3dData[MODEL + large] == 3 && regionShapeOffsets[3] == MODEL + large, "the next target follows it");
     photo[model] = 8;
     writeFile("photo.3d3", photo);
     require(!load(), "a target with a bad render mode is refused");
     writeFile("photo.3d3", photoFile());
 
-    g_targetSlots[0].flags = 0;
-    g_targetSlots[1].flags = 0;
+    targetData[0].missionCode = 0;
+    targetData[1].missionCode = 0;
 }
 
 void testAircraft() {
-    const auto load = [] { return withKey([] { return load15Flt3d3(); }); };
+    const auto load = [] { return withKey([] { return loadAircraftModels(); }); };
     const int room = WORLD3D_DATA_SIZE - AIRCRAFT_MODELS_OFFSET;
     Bytes data = objectFile(AIRCRAFT_MODEL_COUNT, MODEL, 0, 0, 0, 0);
     data.pop_back(); // this file has no vertex tables to read
@@ -399,7 +393,7 @@ void testModels() {
 }
 
 void testWorld() {
-    const auto load = [] { return parseWorld("ts.wld") == nullptr; };
+    const auto load = [] { return loadWorldFile("ts.wld") == nullptr; };
     const Bytes small = worldFile(5, 1);
     refuseAllTruncations("ts.wld", small, load);
     refuseWord("ts.wld", small, 2, MAX_WORLD_OBJECTS + 1, "a 76th object", load);
@@ -414,25 +408,25 @@ void testWorld() {
     refuseByte("ts.wld", small, 0, MAX_REGION_SHAPES, "a missing wreck shape on land", load);
     refuseByte("ts.wld", small, 1, 0xff, "a missing wreck shape at sea", load);
     const size_t object = WORLD_HEADER + 4 * WORLDOBJECT_SIZE; // the last one
-    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, unitRef), WORLD_NAME_COUNT,
+    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, placeIdx), PLACE_NAME_COUNT,
                "a missing name", load);
-    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, unitType), UNIT_REMAP_COUNT,
+    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, threatType), UNIT_REMAP_COUNT,
                "a missing site type", load);
-    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, unitType), 0xffff,
+    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, threatType), 0xffff,
                "a negative site type", load);
-    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, unitType), 16,
+    refuseWord("ts.wld", small, object + offsetof(struct WorldObject, threatType), 16,
                "a site type that is replaced by a missing one", load);
     refuseWord("ts.wld", small, object + offsetof(struct WorldObject, objectIdx), MAX_REGION_SHAPES,
                "a missing shape", load);
     const size_t flight = flights + 2;
-    refuseWord("ts.wld", small, flight + offsetof(struct FlightUnit, planeType), PLANE_TYPE_COUNT,
+    refuseWord("ts.wld", small, flight + offsetof(struct Aircraft, spec), PLANE_TYPE_COUNT,
                "a missing aircraft type", load);
-    refuseWord("ts.wld", small, flight + offsetof(struct FlightUnit, planeType), 0xffff,
+    refuseWord("ts.wld", small, flight + offsetof(struct Aircraft, spec), 0xffff,
                "a negative aircraft type", load);
-    refuseWord("ts.wld", small, flight + offsetof(struct FlightUnit, waypointIdx), 5, "a missing base", load);
-    refuseWord("ts.wld", small, flight + offsetof(struct FlightUnit, waypointIdx), 0xffff,
+    refuseWord("ts.wld", small, flight + offsetof(struct Aircraft, destIdx), 5, "a missing base", load);
+    refuseWord("ts.wld", small, flight + offsetof(struct Aircraft, destIdx), 0xffff,
                "a negative base", load);
-    refuseByte("ts.wld", small, flight + FLIGHTUNIT_SIZE, TARGET_CATEGORY_COUNT, "a missing target category",
+    refuseByte("ts.wld", small, flight + FLIGHTUNIT_SIZE, TARGETKIND_COUNT, "a missing target category",
                load);
 
     // The names fill whatever is left of the file, up to the size of the buffer.
@@ -440,9 +434,9 @@ void testWorld() {
     const size_t names = full.size();
     for (int i = 0; i < 2 * WORLD_BUFSZ; i++) full.push_back(i % (MAX_WORLD_NAME + 1) == MAX_WORLD_NAME ? 0 : 'x');
     writeFile("ts.wld", full);
-    require(load() && readItemSize == MAX_WORLD_OBJECTS && flightUnitCount == MAX_FLIGHT_UNITS,
+    require(load() && mapObjTotal == MAX_WORLD_OBJECTS && mapPlanesNumber == MAX_FLIGHT_UNITS,
             "ts.wld loads with every table full");
-    require(std::strlen(wldOffsets[24]) == WORLD_BUFSZ - 1 - 24 * (MAX_WORLD_NAME + 1) && *wldOffsets[25] == 0,
+    require(std::strlen(placeNames[24]) == WORLD_BUFSZ - 1 - 24 * (MAX_WORLD_NAME + 1) && *placeNames[25] == 0,
             "names that do not fit are cut off and terminated");
     full[names + MAX_WORLD_NAME] = 'x';
     writeFile("ts.wld", full);
@@ -451,9 +445,9 @@ void testWorld() {
     Bytes named = small;
     for (char c : std::string("one\0two", 7)) named.push_back((uint8)c);
     writeFile("ts.wld", named);
-    require(load() && std::strcmp(wldOffsets[1], "two") == 0, "names are found");
-    for (int i = 2; i < WORLD_NAME_COUNT; i++) {
-        require(*wldOffsets[i] == 0, "a short name table leaves nothing of the previous theater's names");
+    require(load() && std::strcmp(placeNames[1], "two") == 0, "names are found");
+    for (int i = 2; i < PLACE_NAME_COUNT; i++) {
+        require(*placeNames[i] == 0, "a short name table leaves nothing of the previous theater's names");
     }
 }
 
@@ -467,28 +461,28 @@ void testRegion() {
     writeFile("ts.3dt", tileFile(3));
     writeFile("ts.3d3", objectFile(2, MODEL, 0, 0, 0, 0));
     writeFile("photo.3d3", photoFile());
-    g_landTargetId[0] = g_waterTargetId[0] = 1;
-    g_mapTargetCount = 2;
-    g_mapTargets[1].nameIndex = 1;
-    g_mapPlaneCount = 1;
-    g_simObjects[0].weaponType = 0;
+    groundWreckageObjectShape[0] = waterWreckShape[0] = 1;
+    mapObjTotal = 2;
+    targetObjectTable[1].objectIdx = 1;
+    mapPlanesNumber = 1;
+    mapPlaneList[0].weaponType = 0;
     require(load(), "a region that fits together loads");
 
     refuseWord("ts.3dt", tileFile(3), 14 + 2 * 8 + 6, 2, "a missing shape", load);
-    g_landTargetId[0] = 2;
+    groundWreckageObjectShape[0] = 2;
     refuse("a missing wreck shape on land");
-    g_landTargetId[0] = 1;
-    g_waterTargetId[0] = 2;
+    groundWreckageObjectShape[0] = 1;
+    waterWreckShape[0] = 2;
     refuse("a missing wreck shape at sea");
-    g_waterTargetId[0] = 1;
-    g_mapTargets[1].nameIndex = 2;
+    waterWreckShape[0] = 1;
+    targetObjectTable[1].objectIdx = 2;
     refuse("a missing target shape");
-    g_mapTargets[1].nameIndex = 1;
-    for (int weapon : {-1, (int)(sizeof(sams) / sizeof(sams[0]))}) {
-        g_simObjects[0].weaponType = (int16)weapon;
+    targetObjectTable[1].objectIdx = 1;
+    for (int weapon : {-1, (int)(sizeof(weaponSpecs) / sizeof(weaponSpecs[0]))}) {
+        mapPlaneList[0].weaponType = (int16)weapon;
         refuse("a missing aircraft weapon");
     }
-    g_simObjects[0].weaponType = 0;
+    mapPlaneList[0].weaponType = 0;
     require(load(), "the region loads again");
 }
 
@@ -496,8 +490,8 @@ void testRegion() {
 
 int main() {
     test_headless_init();
-    gameData = &game;
-    commData = &comm;
+    gameVars = &game;
+    commonInfo = &comm;
     gfx_videoInit();
     gfx_initState();
     gfx_setMode13();
@@ -506,8 +500,7 @@ int main() {
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     require(setGamePath(dir.string().c_str()), "use the temporary directory");
-    std::strcpy(regnStr, "ts.xxx");
-    std::strcpy(regnPlhPtr, "ts.xxx");
+    std::strcpy(regionFileName, "ts.xxx");
 
     testGrid();
     testTiles();

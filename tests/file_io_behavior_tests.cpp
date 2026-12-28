@@ -11,7 +11,6 @@
 
 /* file_io helpers not surfaced through common.h. */
 extern int fileReadRaw(SDL_IOStream *io, void *dst, int count);
-extern void errorAndExit(const char *msg);
 
 namespace {
 
@@ -29,7 +28,6 @@ enum FileIoOriginalConstant : int {
     kNullTransferItemSize = 0,
     kNullTransferItemCount = 5,
     kSingleByte = 1,
-    kErrorExitStatus = 1,
     kScratchBufferBytes = 8,
 };
 
@@ -68,7 +66,7 @@ int main() {
     require(std::string(buf, kUpperDatBytesRead) == "abcd", "fileRead transfers requested bytes");
     require(fileReadRaw(input, buf, kReadWholeRemainingStream) == kUpperDatRemainingBytes,
             "fileReadRaw negative count reads remaining stream bytes");
-    fileClose(input);
+    closeFile(input);
 
     // writeSaveFile replaces the whole file and leaves no temporary file behind.
     const auto saveDir = testDir / "saves";
@@ -87,28 +85,7 @@ int main() {
             "fileReadRaw reports null stream");
     require(fileRead(buf, kNullTransferItemSize, kNullTransferItemCount, nullptr) == kZeroSizedTransferResult,
             "fileRead handles null/zero-size reads");
-    fileClose(nullptr);
-
-    // errorAndExit prints its '$'-terminated message and exits with the fatal status.
-    // fork/waitpid observe the child's exit code, so this subtest is POSIX-only.
-#if !defined(_WIN32)
-    {
-        const pid_t pid = fork();
-        require(pid >= 0, "test should be able to fork for errorAndExit behavior");
-        if (pid == 0) {
-            char fatalMessage[] = {'F', 'A', 'T', 'A', 'L', '$', 0};
-            errorAndExit(fatalMessage);
-            std::exit(0); /* must not be reached */
-        }
-        int status = 0;
-        require(waitpid(pid, &status, 0) == pid,
-                "test should be able to wait for errorAndExit child process");
-        require(WIFEXITED(status) && WEXITSTATUS(status) == kErrorExitStatus,
-                "errorAndExit preserves the original fatal exit status");
-    }
-#else
-    std::cout << "file_io_behavior_tests: skipping errorAndExit fork check on Windows\n";
-#endif
+    closeFile(nullptr);
 
     std::filesystem::current_path(oldCwd);
     std::filesystem::remove_all(testDir);

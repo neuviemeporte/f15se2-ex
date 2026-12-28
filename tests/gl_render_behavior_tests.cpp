@@ -38,7 +38,7 @@ enum GlRenderConstant : int {
     kOpcodeUnsorted = 0x00,
     kFaceCommand = 0x01,
     kLineCommand = 0x00,
-    // g_curLod sets the depth scale: 4 submits depths unscaled (terrain; far enough
+    // mapDetailLevel sets the depth scale: 4 submits depths unscaled (terrain; far enough
     // for fog and coarse depth resolution), 1 divides by 64 (world objects).
     kLodFar = 4,
     kLodObject = 1,
@@ -130,7 +130,7 @@ class ModelBuilder {
 
         require(g_modelBytesUsed + (int)out.size() <= WORLD3D_DATA_SIZE,
                 "synthetic models fit the model buffer");
-        char *dst = g_world3dData + g_modelBytesUsed;
+        char *dst = world3dData + g_modelBytesUsed;
         std::memcpy(dst, out.data(), out.size());
         g_modelBytesUsed += (int)out.size();
         return dst;
@@ -179,10 +179,10 @@ void fillPage(int color) {
         std::memset((uint8 *)page->pixels + (size_t)y * page->pitch, color, page->w);
 }
 
-int16 g_fullView[11] = {0, 2, kSkyColorIndex, 0, 0, 0, 1, 0, 199, 0, 319};
-int16 g_cockpitView[11] = {0, 2, kSkyColorIndex, 0, 0, 0, 1, 0, 111, 0, 319};
+const struct PageDesc g_fullView = {0, TEXTMODE_VIEW, kSkyColorIndex, 0, 0, 0, 1, 0, 199, 0, 319};
+const struct PageDesc g_cockpitView = {0, TEXTMODE_VIEW, kSkyColorIndex, 0, 0, 0, 1, 0, 111, 0, 319};
 
-void beginMainScene(const int16 *view, int pitch, int roll, int altitude) {
+void beginMainScene(const struct PageDesc *view, int pitch, int roll, int altitude) {
     const R3DScene scene = {view, 0, pitch, roll, 0, 0, altitude, 1};
     r3d_beginScene(&scene);
 }
@@ -212,15 +212,15 @@ void checkFrame(const char *name, int maxDiffPixels = kMaxDiffPixels) {
 }
 
 int litPixels(int detailLevel, R3DMesh mesh) {
-    g_detailLevel = detailLevel;
-    g_curLod = kLodObject;
-    beginMainScene(g_fullView, 0, 0, 0);
+    graphicsDetails = detailLevel;
+    mapDetailLevel = kLodObject;
+    beginMainScene(&g_fullView, 0, 0, 0);
     r3d_endScene();
     std::vector<uint8> empty((size_t)kWindowWidth * kWindowHeight * 3), drawn(empty.size());
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, kWindowWidth, kWindowHeight, GL_RGB, GL_UNSIGNED_BYTE, empty.data());
     r3d_present(gfx_getPageSurface(0), 0);
-    beginMainScene(g_fullView, 0, 0, 0);
+    beginMainScene(&g_fullView, 0, 0, 0);
     submit(mesh, {0, 900, 0});
     r3d_endScene();
     glReadPixels(0, 0, kWindowWidth, kWindowHeight, GL_RGB, GL_UNSIGNED_BYTE, drawn.data());
@@ -262,9 +262,9 @@ void test_filledModel() {
     mast.line({-60, 0, -60}, {-140, 0, 60}, 4);
     const R3DMesh mastMesh = mast.finish();
 
-    g_detailLevel = DETAIL_LOW; // flat sky
-    g_curLod = kLodObject;
-    beginMainScene(g_fullView, 0, 0, 0);
+    graphicsDetails = DETAIL_LOW; // flat sky
+    mapDetailLevel = kLodObject;
+    beginMainScene(&g_fullView, 0, 0, 0);
     submit(boxMesh, {-130, 900, 20}, 0x1800, 0x0a00, 0x0600);
     submit(boxMesh, {60, 1300, 60}, 0x2c00, 0, 0);
     submit(mastMesh, {220, 800, -40});
@@ -297,9 +297,9 @@ void test_coplanarFaces() {
                         {-640 + i * 200, 0, 300}, {-800 + i * 200, 0, 300}}, 1 + i % 7);
     const R3DMesh panelMesh = panels.finish();
 
-    g_detailLevel = DETAIL_LOW;
-    g_curLod = kLodFar;
-    beginMainScene(g_fullView, 0, 0, 0);
+    graphicsDetails = DETAIL_LOW;
+    mapDetailLevel = kLodFar;
+    beginMainScene(&g_fullView, 0, 0, 0);
     submit(plateMesh, {-1300, 4000, -200});
     submit(wallMesh, {1300, 4800, 0}); // face at 4000
     submit(panelMesh, {1300, 4300, 0});
@@ -314,9 +314,9 @@ void test_fogAndHorizon() {
     panel.polygon({{0, 0, -160}, {160, 0, -160}, {160, 0, 160}, {0, 0, 160}}, 3);
     const R3DMesh mesh = panel.finish();
 
-    g_detailLevel = DETAIL_VGA; // gradient sky
-    g_curLod = kLodFar;
-    beginMainScene(g_fullView, 0x0200, 0x0c00, 600);
+    graphicsDetails = DETAIL_VGA; // gradient sky
+    mapDetailLevel = kLodFar;
+    beginMainScene(&g_fullView, 0x0200, 0x0c00, 600);
     for (int i = 0; i < 7; i++)
         submit(mesh, {-700 + i * 400, 1200 + i * 1100, 500}, 0x1400);
     // Endpoints are Q16 camera space (right, up, depth).
@@ -343,9 +343,9 @@ void test_shadow() {
     block.box({-90, -90, 0}, {90, 90, 200}, 1);
     const R3DMesh blockMesh = block.finish();
 
-    g_detailLevel = DETAIL_LOW;
-    g_curLod = kLodObject;
-    beginMainScene(g_fullView, -0x1400, 0, 900);
+    graphicsDetails = DETAIL_LOW;
+    mapDetailLevel = kLodObject;
+    beginMainScene(&g_fullView, -0x1400, 0, 900);
     submit(groundMesh, {0, 1800, 0});
     submit(planeMesh, {60, 1700, 1}, 0x1600, 0, 0x1000, 1);
     submit(planeMesh, {-40, 1750, 380}, 0x1600, 0, 0x1000);
@@ -383,14 +383,14 @@ void test_mfdClipping() {
     const R3DMesh mesh = box.finish();
 
     fillPage(kNearShade + 8);
-    g_detailLevel = DETAIL_LOW;
-    g_curLod = kLodObject;
-    beginMainScene(g_cockpitView, 0, 0, 0);
+    graphicsDetails = DETAIL_LOW;
+    mapDetailLevel = kLodObject;
+    beginMainScene(&g_cockpitView, 0, 0, 0);
     submit(mesh, {0, 700, 0}, 0x1000);
     r3d_endScene();
 
     r2d_submitRect(232, 128, 304, 184, kNearShade + 14);
-    const R3DScene target = {g_targetViewParams, 0, 0, 0, 0, 0, 0, 0};
+    const R3DScene target = {targetViewParams, 0, 0, 0, 0, 0, 0, 0};
     r3d_beginScene(&target);
     submit(mesh, {90, 700, -40}, 0x1000, 0x0800);
     r3d_endScene();
@@ -428,9 +428,9 @@ void test_pageComposite() {
                 (uint8)(d > 130 || d < 25 ? 0 : kNearShade + 4 + (x > 12));
         }
 
-    g_detailLevel = DETAIL_VGA;
-    g_curLod = kLodObject;
-    beginMainScene(g_cockpitView, 0, 0, 400);
+    graphicsDetails = DETAIL_VGA;
+    mapDetailLevel = kLodObject;
+    beginMainScene(&g_cockpitView, 0, 0, 400);
     submit(mesh, {-60, 900, 330}, 0x1000);
     r3d_endScene();
     r2d_submitImage(sprite, 0, 0, 24, 24, 148, 100, 0); // straddles the viewport edge

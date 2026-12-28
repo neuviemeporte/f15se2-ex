@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <iostream>
 
-extern uint16 signedRatio16(int16 numerator, int16 denominator);
+extern uint16 divideQ15(int16 numerator, int16 denominator);
 
 int main() {
     // Sweep every numerator with positive and negative divisors, including
@@ -14,7 +14,7 @@ int main() {
         for (int numerator = -32768; numerator <= 32767; ++numerator) {
             const uint16 expected = static_cast<uint16>(
                 (static_cast<std::int64_t>(numerator) * 32768) / denominator);
-            const uint16 actual = signedRatio16(
+            const uint16 actual = divideQ15(
                 static_cast<int16>(numerator), static_cast<int16>(denominator));
             if (actual != expected) {
                 std::cerr << "signedRatio16(" << numerator << ", "

@@ -52,13 +52,13 @@ rendering is in `src/r3d_gl.c`.
   eye's `XrFovf`. Modelview = eye view × head rotation × S, where S scales the submitted
   `(camX, camY, depth/65536)` to metres and flips Z. The scale is ~1024 camera units per
   foot (`VR_UNITS_PER_METRE`), measured from ground-plane distance against altitude.
-- **Culling follows the head:** `applyHeadRotation` rotates `g_viewRotMatrix` into the head
-  frame right after `setup3DTransform`, so objects are transformed and culled around the
+- **Culling follows the head:** `applyHeadRotation` rotates `viewRotMatrix` into the head
+  frame right after `beginScene`, so objects are transformed and culled around the
   gaze; `renderVrEyes` rotates them back. The object cull is also widened ×4
   (`VR_CULL_WIDEN`).
 - **Sky/ground dome** (`drawVrDome`): the flat horizon sphere's palette ramps laid on a
-  sphere. Sky ring k is at `atan(g_sphereRingTable[k]/256)`; the ground rings depend on
-  altitude (`g_viewPosZ`, captured at scene begin because the tile walk reuses the global).
+  sphere. Sky ring k is at `atan(horizonSkyRadiuses[k]/256)`; the ground rings depend on
+  altitude (`viewPosZ`, captured at scene begin because the tile walk reuses the global).
 - **Cockpit quad:** in flight the window (cockpit, HUD, MFDs, HD art) is a quad 1 m ahead,
   sized so a window pixel subtends the same angle as in the flat projection. The HUD
   therefore lines up with the world as seen from the centre eye.
@@ -84,10 +84,10 @@ rendering is in `src/r3d_gl.c`.
   flat window, and the view recenters on resume.
 - **Focus:** opening the SteamVR dashboard doesn't pause the game, and exiting from the
   dashboard makes the game continue flat instead of quitting.
-- **Aircraft, missiles, smoke and the wreck away from the nose:** `updateTargetLock`
+- **Aircraft, missiles, smoke and the wreck away from the nose:** `updateTargetsAndDrawObjects`
   (`egtarget.c`) gates drawing them on `projectWorldToHud`, which uses the nose-aligned
-  `g_camRotMatrix`. They likely vanish or flicker when looking away from the nose; aircraft,
-  smoke and the wreck test a stale `g_projDepth` there. Needs a headset check.
+  `camOrientMatrix`. They likely vanish or flicker when looking away from the nose; aircraft,
+  smoke and the wreck test a stale `screenProjectedDist` there. Needs a headset check.
 - **HUD** is a flat quad at 1 m, not collimated at infinity.
 - **Desktop window** shows a black windscreen while flying in VR.
 - **No anti-aliasing:** the eye swapchains are single-sampled, and window MSAA is off in VR
@@ -107,7 +107,7 @@ rendering is in `src/r3d_gl.c`.
 3. Runtime opt-in, so a VR build can be used for flat play without starting SteamVR.
 4. Headset controllers: OpenXR actions fed into the existing gamepad input
    (`joystick.c`). The session needs actions attached to get full input focus.
-5. Head-aware draw gate for aircraft, missiles, smoke and the wreck in `updateTargetLock`.
+5. Head-aware draw gate for aircraft, missiles, smoke and the wreck in `updateTargetsAndDrawObjects`.
 6. Mirror one eye to the desktop window; MSAA for the eyes.
 7. Comfort options: fixed look views, director cameras, shake.
 8. 3D cockpit model (Blender add-on, `tools/f15se2_3d3_blender.py`) with the window and MFDs

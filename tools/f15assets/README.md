@@ -158,9 +158,9 @@ Primary and secondary mission targets are not fixed fields in `.WLD`. The start-
 Proven `.WLD` table names:
 
 ```text
-terrain_target_ids.land/water       first two bytes; copied to g_landTargetId/g_waterTargetId
+terrain_target_ids.land/water       first two bytes; copied to groundWreckageObjectShape/waterWreckShape
 shape_target_category_table         copied to g_shapeTargetCategory and used by weapon/target compatibility
-kill_tally_or_unit_flags            copied to g_tileKillTally, then exported to END as worldUnitFlags
+kill_tally_or_unit_flags            read into worldUnitFlags, which START, EGAME and END share
 mission_object_type_table           used by START mission generation against missionTable[].tensionMask
 ```
 

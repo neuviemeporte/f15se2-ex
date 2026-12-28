@@ -128,29 +128,28 @@ MS_C_RUNTIME_PREFIXES = ("_unk_libc",)
 # Explicit known source-name differences.  The left side is the original map
 # name; values are the accepted source names in each rewrite tree.
 SOURCE_ALIASES: dict[str, set[str]] = {
-    "clampValue": {"clampValue", "egClampValue"},
-    "forceRange": {"forceRange", "clampValue", "egClampValue"},
+    "stClampRange": {"stClampRange", "clampValue"},
+    "forceRange": {"forceRange", "stClampRange", "clampValue"},
 }
 
 # Math/fixed-point functions where the goal requires edge-case behavior, not
 # just link/line coverage.  Names are original map names.
 MATH_EDGE_FUNCTIONS = {
-    "fixedMulQ14",
+    "fixedMulQ15Round",
     "cosine",
     "sine",
-    "signedRatio16",
-    "valueToAngle",
-    "complementAngle",
+    "divideQ15",
+    "arcsine",
+    "arccosine",
     "isqrt",
     "clampRange",
     "forceRange",
-    "clampValue",
+    "stClampRange",
     "rangeApprox",
     "computeBearing",
     "sinMul",
     "cosMul",
     "signOf",
-    "hudSine",
     "hudPitchScale",
 }
 

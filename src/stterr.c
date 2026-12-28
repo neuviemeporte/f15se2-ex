@@ -1,83 +1,78 @@
-/* Terrain parsing */
-// offsets based on F-15 SE2 v451.03 start.exe (unpacked) MD5: cf6e997ed4582cf82db6ec37d2b1a6fd
+/* stterr.c - finding the map object nearest to a position */
 #include "struct.h"
 #include "stdata.h"
 #include "stterr.h"
-#include "comm.h"
-#include "log.h"
-#include "const.h"
 
-#include <memory.h>
-#include <dos.h>
-#include <string.h>
-#include <stdio.h>
+#include <stdlib.h>
 
 /* Private helpers for this translation unit. */
-uint32 scaleCoordByLevel(int16, uint32);
-int16 lookupGridCell(int16, int16, int16);
+uint32 stScaleCoordToLod(int16, uint32);
+int16 stLookupGridCell(int16, int16, int16);
 
-struct NearestTerrain *findNearestTerrain(int32 worldX, int32 worldY) {
-    int16 tmp, dx, dist, rowOff, x1, level, dy, i, cellIdx, gridX, offsetY, y1, cell;
-    int16 sy;
-    int16 ty;
+/* The cell itself, which is the last one, and its neighbours */
+extern const int stNeighborX[9] = {-1, 1, 1, -1, 0, 1, 0, -1, 0};
+extern const int stNeighborY[9] = {1, 1, -1, -1, 1, 0, -1, 0, 0};
+/* How far away a neighbour is, by stNeighborX or stNeighborY + 2 */
+extern const int stNeighborOffset[5] = {-0x2000, -0x1000, 0, 0x1000, 0x2000};
+/* How many cells wide and high the map is at each scale */
+extern const int stLodGridDim[5] = {0x400, 0x100, 0x40, 0x10, 4};
+
+struct TileObject *stFindNearestTileObject(int32 worldX, int32 worldY) {
+    int16 offsetY, dist, stepX, stepY, level, cellX, i, cellY, objNum, distY, terrainX, tileNum;
     uint32 fx;
-    nearestTerrain.dist = 0x7fff;
+    int16 offsetX, distX, terrainY;
+    hitTileObject.dist = 0x7fff;
     for (level = 1; level <= 2; level++) {
         for (i = 0; i < 9; i++) {
-            fx = scaleCoordByLevel(level, worldX);
-            gridX = (int16)(fx >> 0xc);
-            x1 = (int16)fx & 0xfff;
-            fx = scaleCoordByLevel(level, worldY);
-            y1 = (int16)(fx >> 0xc);
-            dy = (int16)fx & 0xfff;
-            dx = (int16)dirDeltaX[i];
-            rowOff = (int16)dirDeltaY[i];
-            /* Neighbour cell pixel offset. The original indexed a table about its
-               base by the cell delta (dx/rowOff in {-1,0,1}); in the DOS binary the
-               negative indices aliased the tail of dirDeltaY to form the symmetric
-               table {-0x2000,-0x1000,0,+0x1000,+0x2000}. The native equivalent of
-               that for a one-cell delta is simply delta * 0x1000. */
-            sy = (int16)(dx * 0x1000 - x1 + 0x800);
-            tmp = (int16)(rowOff * 0x1000 - dy + 0x800);
-            y1 += rowOff;
-            cell = lookupGridCell(level, gridX += dx, y1);
-            if (cell != -1) {
-                tileDataPtr = terrainTilePtrs[level].entries[cell];
-                for (cellIdx = 0; terrainTileCounts[level].entries[cell] > cellIdx; cellIdx++) {
-                    if (objectTypeTable[tileDataPtr->idx] != 0) {
-                        ty = (int16)(tileDataPtr->buf3 + sy);
-                        offsetY = tileDataPtr->buf4 + tmp;
-                        dist = (int16)(abs(ty) + abs(offsetY));
+            fx = stScaleCoordToLod(level, worldX);
+            terrainX = (int16)(fx >> 0xc);
+            cellX = (int16)fx & 0xfff;
+            fx = stScaleCoordToLod(level, worldY);
+            terrainY = (int16)(fx >> 0xc);
+            cellY = (int16)fx & 0xfff;
+            stepX = (int16)stNeighborX[i];
+            stepY = (int16)stNeighborY[i];
+            offsetX = (int16)(stNeighborOffset[stepX + 2] - cellX + 0x800);
+            offsetY = (int16)(stNeighborOffset[stepY + 2] - cellY + 0x800);
+            terrainY += stepY;
+            tileNum = stLookupGridCell(level, terrainX += stepX, terrainY);
+            if (tileNum != -1) {
+                nextTileObj = terrainTileStarts[level][tileNum];
+                for (objNum = 0; objNum < stTileObjectCounts[level][tileNum]; objNum++) {
+                    if (objTargetKind[nextTileObj->shape] != 0) {
+                        distX = (int16)(nextTileObj->x + offsetX);
+                        distY = nextTileObj->y + offsetY;
+                        dist = (int16)(abs(distX) + abs(distY));
                         if (level == 1) {
                             dist >>= 2;
                         } else {
-                            ty = (int16)(ty << 2);
-                            offsetY = (int16)(offsetY << 2);
+                            distX = (int16)(distX << 2);
+                            distY = (int16)(distY << 2);
                         }
-                        if (dist < nearestTerrain.dist) {
-                            nearestTerrain.level = (int8)level;
-                            nearestTerrain.cellIdx = (int8)cellIdx;
-                            nearestTerrain.gridX = (int8)gridX;
-                            nearestTerrain.gridY = (int8)y1;
-                            nearestTerrain.tilePtr = tileDataPtr;
-                            nearestTerrain.objectType = nearestTerrain.tilePtr->idx;
-                            nearestTerrain.dist = dist;
-                            nearestTerrain.worldX = ty + worldX;
-                            nearestTerrain.worldY = offsetY + worldY;
+                        if (dist < hitTileObject.dist) {
+                            hitTileObject.lod = (int8)level;
+                            hitTileObject.subIndex = (int8)objNum;
+                            hitTileObject.tileX = (int8)terrainX;
+                            hitTileObject.tileY = (int8)terrainY;
+                            hitTileObject.entry = nextTileObj;
+                            hitTileObject.id = hitTileObject.entry->shape;
+                            hitTileObject.dist = dist;
+                            hitTileObject.x = distX + worldX;
+                            hitTileObject.y = distY + worldY;
                         }
                     }
-                    tileDataPtr++;
+                    nextTileObj++;
                 }
             }
         }
     }
-    if (nearestTerrain.dist != 0x7fff) {
-        return &nearestTerrain;
+    if (hitTileObject.dist != 0x7fff) {
+        return &hitTileObject;
     } else
         return NULL;
 }
 
-uint32 scaleCoordByLevel(int16 level, uint32 coord) {
+uint32 stScaleCoordToLod(int16 level, uint32 coord) {
     switch (level) {
     case 4:
         return coord >> 6;
@@ -92,19 +87,19 @@ uint32 scaleCoordByLevel(int16 level, uint32 coord) {
     }
 }
 
-int16 lookupGridCell(int16 level, int16 col, int16 row) {
-    if (col < 0 || row < 0 || col >= gridLevelSize[level + 3] || row >= gridLevelSize[level + 3])
+int16 stLookupGridCell(int16 level, int16 col, int16 row) {
+    if (col < 0 || row < 0 || col >= stLodGridDim[level] || row >= stLodGridDim[level])
         return -1;
     switch (level) {
     case 4:
-        return gridBuf1[col + (row << 2)];
+        return stGridResWorld[col + (row << 2)];
     case 3:
-        return gridBuf2[col + (row << 4)];
+        return gridRes3[col + (row << 4)];
     case 2:
-        return gridBuf3[(col & 3) + (((row & 3) << 2) + (lookupGridCell(3, col >> 2, row >> 2) << 4))];
+        return gridRes2[(col & 3) + (((row & 3) << 2) + (stLookupGridCell(3, col >> 2, row >> 2) << 4))];
     case 1:
-        return gridBuf4[(col & 3) + (((row & 3) << 2) + (lookupGridCell(2, col >> 2, row >> 2) << 4))];
+        return gridRes1[(col & 3) + (((row & 3) << 2) + (stLookupGridCell(2, col >> 2, row >> 2) << 4))];
     default: // case 0
-        return gridBuf5[(col & 3) + (((row & 3) << 2) + (lookupGridCell(1, col >> 2, row >> 2) << 4))];
+        return gridRes0[(col & 3) + (((row & 3) << 2) + (stLookupGridCell(1, col >> 2, row >> 2) << 4))];
     }
 }

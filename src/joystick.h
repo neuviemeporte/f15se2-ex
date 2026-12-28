@@ -2,7 +2,7 @@
  * joystick.h - SDL3 gamepad / joystick lifecycle (see joystick.c).
  *
  * The game-facing readers (readCalibratedJoystick, pollJoystick,
- * misc_readJoystick) are declared with the rest of the game API in
+ * misc_readJoyButton) are declared with the rest of the game API in
  * egcode.h / stcode.h / slot.h; these three are the native plumbing only.
  */
 #ifndef JOYSTICK_H

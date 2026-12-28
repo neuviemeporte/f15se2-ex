@@ -1,6 +1,6 @@
 #ifndef F15_SE2_EGTYPES
 #define F15_SE2_EGTYPES
-/* egame.exe hardware/comm/overlay constants. */
+/* Types and constants of egame. */
 
 /* DOS calling-convention / pointer-size decorations (far/near/pascal/__cdecl/
  * __far/FAR/…) come from the single source, compat64/dos.h; many egame TUs
@@ -9,22 +9,66 @@
 #include "inttype.h"
 
 #define AIRCRAFT_MODELS_OFFSET 0xADD4
-/* Total size of the g_world3dData region (main + photo models + appended
+/* Total size of the world3dData region (main + photo models + appended
  * aircraft models); see the definition in egfarbuf.c. */
 #define WORLD3D_DATA_SIZE (AIRCRAFT_MODELS_OFFSET + 0x520C)
-#define IRQ_VIDEO 0x10
-#define UNIT_STATE_COUNT 0x64
 
 /* Models in 15FLT.3D3 that the code and the tables in egdata.c name (0..22). */
 #define AIRCRAFT_MODEL_COUNT 23
 
-/* Bits in g_playerPlaneFlags. 0x10 and 0x200 have no name because nothing sets them:
+/* Models in 15FLT.3D3 that the code draws by number. The other ones are in aircraftTypes[] and weaponSpecs[]. */
+#define MODEL_SMOKE_NEW 3 /* white and gray */
+#define MODEL_AIRCRAFT_SHADOW 5
+#define MODEL_F15 6
+#define MODEL_F15_GEAR_DOWN 7 /* must be MODEL_F15 + 1, see updateTargetsAndDrawObjects() */
+#define MODEL_PARACHUTE 14    /* also what "Equip." in weaponSpecs[] looks like */
+#define MODEL_SMOKE_OLD 17    /* only gray */
+#define MODEL_F15_SHADOW 21
+
+/* Where in world3dData the color of the ground is: the last byte of the first model of the region, a flat square with
+ * this color. */
+#define GROUND_COLOR_OFFSET 47
+
+/* The first byte of a model, after its size class and the choices by distance. The low 5 bits are the number of planes,
+ * except for the two types that are only points. */
+#define MODELF_RAISED 0x40 /* not flat on the ground, so it can cover other objects */
+#define MODELTYPE_MASK 0x3f
+#define MODELTYPE_POINT_CLOUD 0x3e /* a number of shared vertices, drawn as points */
+#define MODELTYPE_POINT 0x3f
+/* In the number of vertices of a model: they are indexes of shared vertices instead of coordinates */
+#define MODELF_SHARED_VERTICES 0x80
+
+/* alertLevel of a radar site and lockLevel of an aircraft */
+#define ALERT_FIRE 0xc0 /* fires at the player above this */
+#define ALERT_MAX 0xff
+
+/* Room for the objects of the map tiles, in bytes */
+#define MAX_TILE_DATA 4000
+
+#define THROTTLE_AFTERBURNER 0x90 /* without it, 100 is the highest */
+#define AIRSPEED_PER_KNOT 27      /* units of airspeed */
+
+/* A full load */
+#define FULL_FUEL 10000
+#define FULL_GUN_AMMO 1000
+
+/* The hardest touchdown that isn't a crash, in units of climbRateY */
+#define MAX_SINK_RATE_CARRIER 256
+#define MAX_SINK_RATE_RUNWAY 128
+
+/* What an aircraft is doing, in updateAircraft() */
+#define FLIGHT_NONE 0   /* always replaced by one of the others */
+#define FLIGHT_ATTACK 1 /* going for where the player was last seen, or the decoy */
+#define FLIGHT_RETURN 2 /* landing at its base */
+#define FLIGHT_PATROL 3 /* also keeping formation as an escort */
+
+/* Bits in ownAircraftFlags. 0x10 and 0x200 have no name because nothing sets them:
  * 0x10 halves how fast enemy aircraft radar locks on, 0x200 draws a small white cross
  * in the HUD and is cleared every frame. */
 #define PLAYERF_GEAR_UP 0x01
 #define PLAYERF_BRAKES 0x08
 #define PLAYERF_TRAINING 0x1000       /* no damage, debug keys work */
-#define PLAYERF_SECONDARY_DONE 0x2000 /* must be PLAYERF_PRIMARY_DONE >> 1, see markTargetReached() */
+#define PLAYERF_SECONDARY_DONE 0x2000 /* must be PLAYERF_PRIMARY_DONE >> 1, see markObjectiveDone() */
 #define PLAYERF_PRIMARY_DONE 0x4000
 
 /* Bits in the ViewMode values. */
@@ -47,35 +91,64 @@ enum ViewMode : int16 {
     VIEW_EJECT = 0x8c
 };
 
-/* g_viewTargetObj and scheduleEventCheck() say which object the camera follows. A plain
- * number is a g_projectiles[] slot; one of these bits makes it an index into g_simObjects[]
- * or g_mapTargets. */
+/* viewTargetRef and directorViewObject() say which object the camera follows. A plain
+ * number is a projectiles[] slot; one of these bits makes it an index into mapPlaneList[]
+ * or targetObjectTable. */
 #define VIEWOBJ_AIRCRAFT 0x20
 #define VIEWOBJ_TARGET 0x40
 #define VIEWOBJ_AIRCRAFT_MASK 0x1f
 #define VIEWOBJ_TARGET_MASK 0x3f
 
-/* Values of g_detailLevel. */
+/* airTargetLock and groundTargetLock are an index into mapPlaneList and targetObjectTable, or -1 for none.
+ * TARGETLOCK_NEXT is added to ask for the next target. -1 has that bit too, so without it there is a target. */
+#define TARGETLOCK_NEXT 0x80
+#define TARGETLOCK_MASK 0x7f
+
+/* The panels for fillPanelBox() and drawPanelText() */
+#define MAP_PANEL 1
+#define SCOPE_PANEL 2
+#define TARGET_PANEL 3
+
+/* The panels of the cockpit, up to and including X2 and Y2 */
+#define COCKPIT_TOP 97
+#define COCKPIT_HEIGHT (SCREEN_HEIGHT - COCKPIT_TOP)
+#define VIEW_BOTTOM (COCKPIT_TOP - 1) /* the last row of the view above it */
+#define MAP_PANEL_X1 24
+#define MAP_PANEL_Y1 112
+#define MAP_PANEL_X2 96
+#define MAP_PANEL_Y2 168
+#define MAP_PANEL_WIDTH (MAP_PANEL_X2 - MAP_PANEL_X1 + 1)
+#define MAP_PANEL_HEIGHT (MAP_PANEL_Y2 - MAP_PANEL_Y1 + 1)
+#define SCOPE_PANEL_X1 120
+#define SCOPE_PANEL_Y1 104
+#define SCOPE_PANEL_X2 199
+#define SCOPE_PANEL_Y2 175
+#define TARGET_PANEL_X1 232
+#define TARGET_PANEL_Y1 128
+#define TARGET_PANEL_X2 304
+#define TARGET_PANEL_Y2 184
+
+/* Values of graphicsDetails. */
 #define DETAIL_LOW 0
 #define DETAIL_MEDIUM 1
 #define DETAIL_HIGH 2
 #define DETAIL_VGA 3 /* DETAIL_HIGH plus a shaded sky; Alt-D only offers it in VGA mode */
 
-/* Values of g_mapMode: what the left cockpit display shows. */
+/* Values of leftScreenDisplayState: what the left cockpit display shows. */
 #define MAPMODE_MAP 0
 #define MAPMODE_RADAR 1 /* never set; zooming changes the radar range instead */
 
-/* Values of g_currentWeaponType: what the selected weapon is aimed at. */
+/* Values of curCombatMode: what the selected weapon is aimed at. */
 #define WEAPONTYPE_UNUSED 0 /* never set, though a few places check for it */
 #define WEAPONTYPE_AIR_TO_AIR 1
 #define WEAPONTYPE_AIR_TO_GROUND 2
 
-/* Values of g_activePanelMode: what the right cockpit display shows. */
+/* Values of rightPanelState: what the right cockpit display shows. */
 #define PANEL_TRACKCAM 0x13 /* the only one ever set */
 #define PANEL_WEAPONS 0x15  /* never set; would be redrawn when a weapon is fired */
 #define PANEL_DAMAGE 0x16   /* never set; would be redrawn when the plane is damaged */
 
-/* What countermeasures() releases. Also the index into g_decoyCount[]. */
+/* What releaseDecoy() releases. Also the index into decoyCount[]. */
 #define DECOY_FLARE 1 /* draws off heat-seeking missiles */
 #define DECOY_CHAFF 2 /* draws off radar-guided missiles */
 
@@ -96,5 +169,22 @@ enum ViewMode : int16 {
 #define SOUND_CATAPULT 28
 #define SOUND_GEAR 32
 #define SOUND_EJECT 34
+
+/* Samples for playVoiceCue(). Named after when the game plays them. */
+#define VOICECUE_MISSION_START 0
+#define VOICECUE_TARGET_DESTROYED 2 /* the primary or secondary target */
+#define VOICECUE_SAFE_LANDING 4
+
+/* The lamps for switchIndicatorColor(), an index into panelIndicators[] */
+#define LAMP_RADAR_MISSILE 0
+#define LAMP_HEAT_MISSILE 1
+#define LAMP_BRAKES 2
+#define LAMP_GEAR 3
+
+/* PanelIndicator: a lamp on the panel, the rectangle it covers and the color it has now */
+struct PanelIndicator {
+    int16 x1, y1, x2, y2;
+    int16 color;
+};
 
 #endif /* F15_SE2_EGTYPES */

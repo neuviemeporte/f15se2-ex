@@ -29,7 +29,6 @@ enum ScanCode : uint16 {
     SCAN_ALT_F = 0x2100,
     SCAN_F = 0x2166,
     SCAN_G = 0x2267,
-    SCAN_ALT_J = 0x2400,
     SCAN_ALT_K = 0x2500,
     SCAN_L = 0x266c,
     SCAN_ALT_Z = 0x2c00,
@@ -57,12 +56,12 @@ enum ScanCode : uint16 {
     SCAN_F10 = 0x4400
 };
 
-void keyDispatch(uint16 scanCode);
+void handleControls(uint16 scanCode);
 void makeSound(int soundId, int priority);
-void playVoiceCue(int weaponIdx);
+void playVoiceCue(int cue);
 void updateEngineSound(void);
 void recalcTimeScale(void);
 void setupLodDistances(void);
-void exitSlowMotion();
+void exitTimeAccel();
 
 #endif /* F15_SE2_EGKEYS */

@@ -144,13 +144,13 @@ set(F15SE2_SOURCES
     # Shared file + string helpers
     ${SRC_DIR}/shared/file_io.c
     ${SRC_DIR}/shared/cleanup.c
-    ${SRC_DIR}/shared/drawstr.c
-    ${SRC_DIR}/shared/textfmt.c
-    ${SRC_DIR}/shared/filepic.c
+    ${SRC_DIR}/shared/text.c
+    ${SRC_DIR}/shared/files.c
+    ${SRC_DIR}/shared/pictures.c
+    ${SRC_DIR}/shared/globals.c
 
     # f15 launcher
     ${SRC_DIR}/f15.c
-    ${SRC_DIR}/dosfunc.c
     ${SRC_DIR}/log.c
     ${SRC_DIR}/gfx_impl.c
     ${SRC_DIR}/joystick.c
@@ -158,14 +158,11 @@ set(F15SE2_SOURCES
 
     # start
     ${SRC_DIR}/stmain.c
-    ${SRC_DIR}/stinit.c
     ${SRC_DIR}/stmissn.c
     ${SRC_DIR}/stsprit.c
-    ${SRC_DIR}/strand.c
     ${SRC_DIR}/stpilot.c
-    ${SRC_DIR}/stalloc.c
     ${SRC_DIR}/stterr.c
-    ${SRC_DIR}/stparse.c
+    ${SRC_DIR}/st3dload.c
     ${SRC_DIR}/stgen.c
     ${SRC_DIR}/stdata.c
 )
@@ -173,9 +170,8 @@ set(F15SE2_SOURCES
 # egame (in-flight) module
 set(EGAME_SOURCES
     ${SRC_DIR}/egmain.c
-    ${SRC_DIR}/egsphere.c
+    ${SRC_DIR}/egskygnd.c
     ${SRC_DIR}/egframe.c
-    ${SRC_DIR}/worldxfer.c
     ${SRC_DIR}/eg3dview.c
     ${SRC_DIR}/eg3dproj.c
     ${SRC_DIR}/eg3dgrid.c
@@ -187,16 +183,14 @@ set(EGAME_SOURCES
     ${SRC_DIR}/egthreat.c
     ${SRC_DIR}/egcombat.c
     ${SRC_DIR}/egtacmap.c
-    ${SRC_DIR}/egui.c
+    ${SRC_DIR}/egdraw.c
+    ${SRC_DIR}/egscope.c
     ${SRC_DIR}/egtarget.c
-    ${SRC_DIR}/egtgt2.c
     ${SRC_DIR}/egmath.c
     ${SRC_DIR}/egkeys.c
-    ${SRC_DIR}/egpic.c
     ${SRC_DIR}/egdata.c
     ${SRC_DIR}/egfarbuf.c
     ${SRC_DIR}/eg3dmath.c
-    ${SRC_DIR}/eghudm.c
     ${SRC_DIR}/eghudr.c
     ${SRC_DIR}/eg3drast.c
     ${SRC_DIR}/r3d.c
@@ -206,7 +200,6 @@ set(EGAME_SOURCES
     ${SRC_DIR}/egsys.c
     ${SRC_DIR}/egtick.c
     ${SRC_DIR}/eginput.c
-    ${SRC_DIR}/egstubs.c
 )
 
 # audio backend: the real ASOUND AdLib driver on SDL3, or the silent nsound.c
@@ -224,14 +217,11 @@ endif()
 # end (debrief) module
 set(END_SOURCES
     ${SRC_DIR}/enmain.c
-    ${SRC_DIR}/enmisc.c
+    ${SRC_DIR}/enworld.c
     ${SRC_DIR}/eninput.c
-    ${SRC_DIR}/entext.c
-    ${SRC_DIR}/enrand.c
     ${SRC_DIR}/enaward.c
-    ${SRC_DIR}/enbrief.c
+    ${SRC_DIR}/endbrui.c
     ${SRC_DIR}/endbrf.c
-    ${SRC_DIR}/enfile.c
     ${SRC_DIR}/endata.c
 )
 
@@ -645,24 +635,23 @@ endfunction()
 
 # --- Active: build green and pass under `ctest` ---------------------------------
 add_behavior_test(award_behavior_tests SOURCES
-    ${SRC_DIR}/enaward.c ${SRC_DIR}/endata.c)
-add_behavior_test(end_file_behavior_tests LINK_CORE)
+    ${SRC_DIR}/enaward.c ${SRC_DIR}/endata.c ${SRC_DIR}/shared/pictures.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(end_input_behavior_tests SOURCES
-    ${SRC_DIR}/eninput.c ${SRC_DIR}/endata.c)
+    ${SRC_DIR}/eninput.c ${SRC_DIR}/endata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(sys_behavior_tests SOURCES
-    ${SRC_DIR}/egsys.c ${SRC_DIR}/egdata.c)
+    ${SRC_DIR}/egsys.c ${SRC_DIR}/egdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(sphere_behavior_tests LINK_CORE)
 add_behavior_test(load_behavior_tests SOURCES
     ${SRC_DIR}/eg3dload.c ${SRC_DIR}/egmath.c ${SRC_DIR}/egdata.c
-    ${SRC_DIR}/egfarbuf.c ${SRC_DIR}/r3dmesh.c)
+    ${SRC_DIR}/egfarbuf.c ${SRC_DIR}/r3dmesh.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(shared_timer_behavior_tests LINK_CORE)
 add_behavior_test(shared_runtime_behavior_tests SOURCES
-    ${SRC_DIR}/shared/cleanup.c ${SRC_DIR}/shared/drawstr.c)
+    ${SRC_DIR}/shared/cleanup.c ${SRC_DIR}/shared/text.c)
 add_behavior_test(eg3drast_behavior_tests LINK_CORE)
 add_behavior_test(tick_behavior_tests SOURCES
-    ${SRC_DIR}/egtick.c ${SRC_DIR}/egdata.c)
+    ${SRC_DIR}/egtick.c ${SRC_DIR}/egdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(start_parse_behavior_tests SOURCES
-    ${SRC_DIR}/stparse.c ${SRC_DIR}/stdata.c)
+    ${SRC_DIR}/st3dload.c ${SRC_DIR}/stdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(original_behavior_tests LINK_CORE)
 add_behavior_test(utility_behavior_tests LINK_CORE)
 add_behavior_test(end_runtime_behavior_tests LINK_CORE)
@@ -687,15 +676,16 @@ endif()
 add_behavior_test(view_behavior_tests LINK_CORE)
 add_behavior_test(egsys_internal_behavior_tests LINK_CORE)
 add_behavior_test(start_runtime_behavior_tests SOURCES
-    ${SRC_DIR}/stinit.c ${SRC_DIR}/stalloc.c ${SRC_DIR}/stsprit.c ${SRC_DIR}/stdata.c)
+    ${SRC_DIR}/stsprit.c ${SRC_DIR}/stdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(shared_overlay_behavior_tests LINK_CORE)
 add_behavior_test(shared_misc_behavior_tests)
 add_behavior_test(shared_picimpl_behavior_tests SOURCES ${SRC_DIR}/shared/picimpl.c)
 add_behavior_test(eg_stubs_behavior_tests LINK_CORE)
-add_behavior_test(eg3drast_internal_behavior_tests SOURCES ${SRC_DIR}/egdata.c)
+add_behavior_test(eg3drast_internal_behavior_tests SOURCES ${SRC_DIR}/egdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(start_behavior_tests LINK_CORE)
 add_behavior_test(pilot_save_behavior_tests LINK_CORE)
 add_behavior_test(mission_generator_behavior_tests LINK_CORE)
+add_behavior_test(world_handoff_behavior_tests LINK_CORE)
 add_behavior_test(log_behavior_tests LINK_CORE)
 add_behavior_test(vgapal_behavior_tests SOURCES ${SRC_DIR}/vgapal.c DEFS main=vgapal_program_main)
 add_behavior_test(asset_tools_behavior_tests LINK_CORE)

@@ -15,11 +15,10 @@ typedef struct SDL_IOStream SDL_IOStream;
 extern bool load3DG(void);
 extern bool load3D3(char *fileName);
 extern bool load3DT(char *fileName);
-extern bool load15Flt3d3(void);
+extern bool loadAircraftModels(void);
 
 char aRegn_xxx[] = "regn.xxx";
-struct Game *gameData = nullptr;
-SDL_IOStream *fileHandle = nullptr;
+char *regionFileName = aRegn_xxx;
 
 namespace {
 
@@ -151,31 +150,30 @@ void require(bool condition, const char *message) {
 }
 
 void resetLoadState() {
-    std::strcpy(regnStr, "IRAN.xxx");
-    std::memset(buf3d3, 0, sizeof(uint16) * 100);
-    std::memset(g_world3dData, 0, 0xadd4);
-    std::memset(buf_3dt, 0, MAX_TILE_DATA);
-    std::memset(sizes3dt, 0, sizeof(uint16) * kTileCategoryCount);
-    std::memset(matrix3dt, 0, sizeof(uint16) * kTileCategoryCount * 32);
-    std::memset(matrix3dt_2, 0, sizeof(matrix3dt_2));
-    std::memset(g_targetSlots, 0, sizeof(struct TargetSlot) * 2);
-    std::memset(buf1_3dg, 0, kGrid1Bytes);
-    std::memset(buf2_3dg, 0, kGridBytes);
-    std::memset(buf3_3dg, 0, kGridBytes);
-    std::memset(buf4_3dg, 0, kGridBytes);
-    std::memset(g_topLodGrid, 0, kGridCopyBytes);
+    std::strcpy(regionFileName, "IRAN.xxx");
+    std::memset(regionShapeOffsets, 0, sizeof(uint16) * 100);
+    std::memset(world3dData, 0, 0xadd4);
+    std::memset(terrainObjBuf, 0, MAX_TILE_DATA);
+    std::memset(tileCounts, 0, sizeof(uint16) * kTileCategoryCount);
+    std::memset(tileObjectCounts, 0, sizeof(uint16) * kTileCategoryCount * 32);
+    std::memset(terrainTileStarts, 0, sizeof(terrainTileStarts));
+    std::memset(targetData, 0, sizeof(struct Target) * 2);
+    std::memset(gridRes3, 0, kGrid1Bytes);
+    std::memset(gridRes2, 0, kGridBytes);
+    std::memset(gridRes1, 0, kGridBytes);
+    std::memset(gridRes0, 0, kGridBytes);
+    std::memset(gridResWorld, 0, kGridCopyBytes);
     std::memset(g_drawLog, 0, sizeof(g_drawLog));
     g_game = {};
     g_game.theater = kTheaterIndex;
-    gameData = &g_game;
-    fileHandle = nullptr;
-    sign3dg = 0;
-    sign3d3 = 0;
-    sign3dt = 0;
-    size3d3 = 0;
-    size3d3_2 = 0;
-    size3d3_3 = 0;
-    g_unusedLoadDoneFlag = -1;
+    gameVars = &g_game;
+    diskFilePtr = nullptr;
+    gridFileSignature = 0;
+    modelsSignatureFound = 0;
+    tileFileSignature = 0;
+    regionShapeCount = 0;
+    shapeDataSize = 0;
+    sharedVertexCount = 0;
     g_openCalls = 0;
     g_readCalls = 0;
     g_closeCalls = 0;
@@ -540,7 +538,7 @@ size_t fileRead(void *ptr, size_t size, size_t count, SDL_IOStream *handle) {
     return count;
 }
 
-void fileClose(SDL_IOStream *handle) {
+void closeFile(SDL_IOStream *handle) {
     require(handle == g_fakeHandle, "3D loaders close the opened handle");
     ++g_closeCalls;
 }
@@ -559,7 +557,7 @@ void gfx_waitRetrace(void) { ++g_waitRetraceCalls; }
 void setDrawColor(int) {}
 void fillRectBoth(int, int, int, int) {}
 
-// egmath.c is linked for load15Flt3d3(), but its other functions
+// egmath.c is linked for loadAircraftModels(), but its other functions
 // (drawWorldObject/drawWorldLine/drawTargetView/…) are never reached here and
 // reference symbols from TUs this isolation target doesn't compile. GNU/Clang
 // drop that dead code via --gc-sections; MSVC links whole objects, so the
@@ -569,28 +567,27 @@ struct R3DSubmit;
 struct R3DLine;
 void setViewPosition(int16, int16, int16) {}
 void setViewPositionFrac(int, int, int) {}
-int fixedMulQ14(int, int) { return 0; }
+int fixedMulQ15Round(int, int) { return 0; }
 int16 sine(int16) { return 0; }
 int16 cosine(int16) { return 0; }
 void shiftLongLeftInPlace(int, long *) {}
 void shiftLongRightInPlace(int, long *) {}
 void r3d_worldPointToCameraFar(int, int, int, long *, long *, long *) {}
-int fillSpanRect(const int16 *, int, int, int, int) { return 0; }
-int fillSpanRectImmediate(const int16 *, int, int, int, int) { return 0; }
+int fillSpanRect(const struct PageDesc *, int, int, int, int) { return 0; }
+int fillSpanRectImmediate(const struct PageDesc *, int, int, int, int) { return 0; }
 int getTimeOfDay() { return 0; }
 void drawStringActivePage(const char *, int, int, int) {}
-int misc_readJoystick(int16) { return 0; }
+int misc_readJoyButton(int16) { return 0; }
 void r3d_beginScene(const R3DScene *) {}
 void r3d_submit(const R3DSubmit *) {}
 void r3d_submitLine(const R3DLine *) {}
 void r3d_endScene(void) {}
-struct GameComm *commData = nullptr;
 
 int main() {
     resetLoadState();
     load3DG();
 
-    require(std::strcmp(regnStr, "IRAN.3dG") == 0,
+    require(std::strcmp(regionFileName, "IRAN.3dG") == 0,
             "load3DG rewrites the region filename to the original .3dG extension");
     require(g_openCalls == kExpectedTwoCalls &&
                 std::strcmp(g_lastOpenName, "IRAN.3dG") == 0 &&
@@ -610,17 +607,17 @@ int main() {
                 g_keyCalls == kExpectedOneCall &&
                 g_waitRetraceCalls == kExpectedOneCall,
             "load3DG preserves original retry flip/key and post-open retrace waits");
-    require(sign3dg == SIGNATURE_3DG &&
+    require(gridFileSignature == SIGNATURE_3DG &&
                 g_readCalls == 6 &&
                 g_closeCalls == kExpectedOneCall,
             "load3DG reads the original grid sections and closes the file");
-    require(buf1_3dg[0] == 0x01 &&
-                buf2_3dg[0] == 0x02 &&
-                buf3_3dg[0] == 0x03 &&
-                buf4_3dg[0] == 0x04,
+    require(gridRes3[0] == 0x01 &&
+                gridRes2[0] == 0x02 &&
+                gridRes1[0] == 0x03 &&
+                gridRes0[0] == 0x04,
             "load3DG stores the original grid buffers after the discarded 16-byte header");
-    require(std::memcmp(g_topLodGrid,
-                        g_theaterGrids + kTheaterIndex * kGridCopyBytes,
+    require(std::memcmp(gridResWorld,
+                        theaterGrids[kTheaterIndex],
                         kGridCopyBytes) == 0,
             "load3DG copies the original theater top-LOD grid slice");
 
@@ -635,22 +632,22 @@ int main() {
             "load3DG preserves original bad-signature error, close, and key-wait path");
 
     resetLoadState();
-    load3DT(regnStr);
+    load3DT(regionFileName);
 
-    require(std::strcmp(regnStr, "IRAN.3dT") == 0 &&
+    require(std::strcmp(regionFileName, "IRAN.3dT") == 0 &&
                 std::strcmp(g_lastOpenNameCopy, "IRAN.3dT") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
             "load3DT rewrites and opens the original lowercase tile extension in read mode");
-    require(sign3dt == SIGNATURE_3DT &&
-                sizes3dt[0] == kTileObjectCount &&
-                matrix3dt[0][0] == kTileObjectCount,
+    require(tileFileSignature == SIGNATURE_3DT &&
+                tileCounts[0] == kTileObjectCount &&
+                tileObjectCounts[0][0] == kTileObjectCount,
             "load3DT preserves the original signature, category count, and object-count matrix");
-    require(matrix3dt_2[0][0] == reinterpret_cast<struct TileSceneObject *>(buf_3dt),
+    require(terrainTileStarts[0][0] == reinterpret_cast<struct TileSceneObject *>(terrainObjBuf),
             "load3DT stores the original per-category tile object pointer");
-    require(matrix3dt_2[0][0]->x == kTileObjectX &&
-                matrix3dt_2[0][0]->y == kTileObjectY &&
-                matrix3dt_2[0][0]->z == kTileObjectZ &&
-                matrix3dt_2[0][0]->shape == static_cast<uint8>(kTileObjectShapeWord),
+    require(terrainTileStarts[0][0]->x == kTileObjectX &&
+                terrainTileStarts[0][0]->y == kTileObjectY &&
+                terrainTileStarts[0][0]->z == kTileObjectZ &&
+                terrainTileStarts[0][0]->shape == static_cast<uint8>(kTileObjectShapeWord),
             "load3DT stores tile object coordinates and truncates the original shape word to a byte");
     require(g_readCalls == 11 && g_closeCalls == kExpectedOneCall,
             "load3DT issues the original minimal valid read sequence and closes the file");
@@ -658,7 +655,7 @@ int main() {
     resetLoadState();
     g_forcedOpenFailureFile = LoaderFile::Tile3DT;
     g_forcedOpenFailuresRemaining = kFailedOpenCount;
-    load3DT(regnStr);
+    load3DT(regionFileName);
     require(g_readCalls == 0 &&
                 g_closeCalls == 0 &&
                 g_drawCalls == kExpectedOneCall &&
@@ -667,7 +664,7 @@ int main() {
 
     resetLoadState();
     g_badTileSignature = true;
-    load3DT(regnStr);
+    load3DT(regionFileName);
     require(g_readCalls == kExpectedOneCall &&
                 g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Bad Tile file format.") == 0,
@@ -675,7 +672,7 @@ int main() {
 
     resetLoadState();
     g_tooManyTiles = true;
-    load3DT(regnStr);
+    load3DT(regionFileName);
     require(g_readCalls == kExpectedTwoCalls &&
                 g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Too many tiles.") == 0,
@@ -683,24 +680,24 @@ int main() {
 
     resetLoadState();
     g_tileDataOverflow = true;
-    load3DT(regnStr);
+    load3DT(regionFileName);
     require(g_readCalls == kTileMatrixReadPrefix + kTileOverflowTriggerObject * kTileObjectWordReads &&
                 g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Too much tile data") == 0,
             "load3DT stops before the tile data overflows and closes the file");
 
     resetLoadState();
-    load3D3(regnStr);
+    load3D3(regionFileName);
 
-    require(std::strcmp(regnStr, "IRAN.3D3") == 0 &&
+    require(std::strcmp(regionFileName, "IRAN.3D3") == 0 &&
                 std::strcmp(g_lastOpenNameCopy, "photo.3d3") == 0,
             "load3D3 rewrites the object filename and probes the original photo.3d3 disk-B file");
-    require(sign3d3 == SIGNATURE_3D3 &&
-                size3d3 == kObjectOffsetWordCount &&
-                buf3d3[kObjectOffsetWordCount] == kObjectDataBytes,
+    require(modelsSignatureFound == SIGNATURE_3D3 &&
+                regionShapeCount == kObjectOffsetWordCount &&
+                regionShapeOffsets[kObjectOffsetWordCount] == kObjectDataBytes,
             "load3D3 preserves the original signature, offset count, and appended end offset");
-    require(g_world3dData[0] == kObjectRenderMode &&
-                size3d3_3 == 0,
+    require(world3dData[0] == kObjectRenderMode &&
+                sharedVertexCount == 0,
             "load3D3 reads object bytes and skips optional vertex buffers when the count is zero");
     require(g_openCalls == kExpectedTwoCalls &&
                 g_readCalls == 6 &&
@@ -711,7 +708,7 @@ int main() {
     resetLoadState();
     g_forcedOpenFailureFile = LoaderFile::Photo3D3;
     g_forcedOpenFailuresRemaining = kFailedOpenCount;
-    load3D3(regnStr);
+    load3D3(regionFileName);
     require(g_openCalls == kPhotoOpenCountWithRetry &&
                 g_readCalls == kObjectMinimalReadCount &&
                 g_closeCalls == kExpectedTwoCalls &&
@@ -725,20 +722,20 @@ int main() {
             "load3D3 preserves the original photo.3d3 disk-B retry prompt and retry open");
 
     resetLoadState();
-    g_targetSlots[0].flags = kTargetSlotSubCount << 8;
-    load3D3(regnStr);
+    targetData[0].missionCode = kTargetSlotSubCount << 8;
+    load3D3(regionFileName);
     require(g_openCalls == kPhotoOpenCountWithSubobject &&
                 g_readCalls == kPhotoSubobjectReadCount &&
                 g_closeCalls == kPhotoOpenCountWithSubobject,
             "load3D3 opens photo.3d3 again and reads the original target-subobject stream");
-    require(g_world3dData[kObjectDataBytes] == kPhotoSecondRenderMode &&
-                buf3d3[kObjectOffsetWordCount + 1] == kPhotoFinalStoredBytes,
+    require(world3dData[kObjectDataBytes] == kPhotoSecondRenderMode &&
+                regionShapeOffsets[kObjectOffsetWordCount + 1] == kPhotoFinalStoredBytes,
             "load3D3 preserves the original photo subobject overwrite and appended end-offset behavior");
 
     resetLoadState();
     g_objectDataNearOverflow = true;
-    g_targetSlots[0].flags = kTargetSlotSubCount << 8;
-    load3D3(regnStr);
+    targetData[0].missionCode = kTargetSlotSubCount << 8;
+    load3D3(regionFileName);
     require(g_drawCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "ObjData overflow") == 0,
             "load3D3 stops before photo subobjects overflow the object data");
@@ -746,7 +743,7 @@ int main() {
     resetLoadState();
     g_forcedOpenFailureFile = LoaderFile::Object3D3;
     g_forcedOpenFailuresRemaining = kFailedOpenCount;
-    load3D3(regnStr);
+    load3D3(regionFileName);
     require(g_readCalls == 0 &&
                 g_closeCalls == 0 &&
                 std::strcmp(g_drawLog[0].text, "Open Error on *.3D3") == 0,
@@ -754,7 +751,7 @@ int main() {
 
     resetLoadState();
     g_badObjectSignature = true;
-    load3D3(regnStr);
+    load3D3(regionFileName);
     require(g_readCalls == kExpectedOneCall &&
                 g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Bad Obj file format.") == 0,
@@ -762,7 +759,7 @@ int main() {
 
     resetLoadState();
     g_objectDataTooBig = true;
-    load3D3(regnStr);
+    load3D3(regionFileName);
     require(g_readCalls == 4 &&
                 g_closeCalls == kExpectedOneCall &&
                 std::strcmp(g_drawLog[0].text, "Object data too big.") == 0,
@@ -770,33 +767,33 @@ int main() {
 
     resetLoadState();
     g_objectOptionalBuffers = true;
-    load3D3(regnStr);
-    require(size3d3_3 == kOptionalObjectTriples &&
-                static_cast<uint8>(buf3d3_1[0]) == kOptionalIndex1 &&
-                static_cast<uint8>(buf3d3_2[0]) == kOptionalIndex2 &&
-                static_cast<uint8>(buf3d3_3[0]) == kOptionalIndex3 &&
-                g_replayLog.vertexX[0] == kOptionalVertexX0 &&
-                g_replayLog.vertexX[1] == kOptionalVertexX1 &&
-                reinterpret_cast<int16 *>(g_modelVertY)[0] == kOptionalVertexY0 &&
-                reinterpret_cast<int16 *>(g_modelVertZ)[0] == kOptionalVertexZ0,
+    load3D3(regionFileName);
+    require(sharedVertexCount == kOptionalObjectTriples &&
+                static_cast<uint8>(objectPointXSlots[0]) == kOptionalIndex1 &&
+                static_cast<uint8>(objectPointYSlots[0]) == kOptionalIndex2 &&
+                static_cast<uint8>(objectPointZSlots[0]) == kOptionalIndex3 &&
+                pointVertPoolOfX[0] == kOptionalVertexX0 &&
+                pointVertPoolOfX[1] == kOptionalVertexX1 &&
+                pointVertPoolOfY[0] == kOptionalVertexY0 &&
+                reinterpret_cast<int16 *>(pointVertPoolOfZ)[0] == kOptionalVertexZ0,
             "load3D3 preserves original optional object buffers and vertex-coordinate sections");
 
     resetLoadState();
-    std::memset(g_aircraftModels, 0, kFlt15ModelBytes);
-    load15Flt3d3();
-    require(std::strcmp(a15flt_xxx, "15FLT.3D3") == 0 &&
+    std::memset(aircraftModels, 0, kFlt15ModelBytes);
+    loadAircraftModels();
+    require(std::strcmp(aircraftModelFile, "15FLT.3D3") == 0 &&
                 std::strcmp(g_lastOpenNameCopy, "15FLT.3D3") == 0 &&
                 g_lastOpenMode == kOpenModeRead,
             "load15Flt3d3 rewrites and opens the original aircraft-model filename");
-    require(flt15HeaderWord == kFlt15HeaderWord &&
-                flt15_size == kFlt15OffsetWordCount &&
-                reinterpret_cast<uint16 *>(flt15_buf1)[0] == kFlt15FirstOffset &&
-                reinterpret_cast<uint16 *>(flt15_buf1)[1] == kFlt15SecondOffset,
+    require(fileHeaderWord == kFlt15HeaderWord &&
+                offsetCount == kFlt15OffsetWordCount &&
+                static_cast<uint16>(sharedShapeOffsets[0]) == kFlt15FirstOffset &&
+                static_cast<uint16>(sharedShapeOffsets[1]) == kFlt15SecondOffset,
             "load15Flt3d3 reads the original header and aircraft offset table");
-    require(static_cast<uint8>(g_aircraftModels[0]) == kFlt15ModelSeed &&
-                static_cast<uint8>(g_aircraftModels[kFlt15FirstChunkBytes - 1]) ==
+    require(static_cast<uint8>(aircraftModels[0]) == kFlt15ModelSeed &&
+                static_cast<uint8>(aircraftModels[kFlt15FirstChunkBytes - 1]) ==
                     static_cast<uint8>(kFlt15ModelSeed + kFlt15FirstChunkBytes - 1) &&
-                static_cast<uint8>(g_aircraftModels[kFlt15FirstChunkBytes]) ==
+                static_cast<uint8>(aircraftModels[kFlt15FirstChunkBytes]) ==
                     static_cast<uint8>(kFlt15ModelSeed + 1),
             "load15Flt3d3 reads aircraft model bytes in original 0x800-byte chunks");
     require(g_readCalls == 6 && g_closeCalls == kExpectedOneCall,
@@ -805,7 +802,7 @@ int main() {
     resetLoadState();
     g_forcedOpenFailureFile = LoaderFile::Flt15_3D3;
     g_forcedOpenFailuresRemaining = kExpectedOneCall;
-    load15Flt3d3();
+    loadAircraftModels();
     require(std::strcmp(g_lastOpenNameCopy, "15FLT.3D3") == 0 &&
                 g_readCalls == 0 &&
                 g_closeCalls == 0 &&
@@ -817,17 +814,15 @@ int main() {
     g_gridOpenFailuresRemaining = kNoGridOpenFailures;
     load3DAll();
 
-    require(std::strcmp(regnStr, "IRAN.3D3") == 0,
+    require(std::strcmp(regionFileName, "IRAN.3D3") == 0,
             "load3DAll preserves the original load order ending with the .3D3 filename");
-    require(g_unusedLoadDoneFlag == 0,
-            "load3DAll clears the original unused completion flag");
     require(g_openCalls == 4 &&
                 g_closeCalls == 4 &&
                 g_waitRetraceCalls == 2,
             "load3DAll opens grid, tile, object, and photo-probe files with the original close/retrace pattern");
 
     resetLoadState();
-    printError("loader error");
+    showLoadError("loader error");
 
     require(g_flipCalls == kExpectedOneCall &&
                 g_drawCalls == kExpectedOneCall &&

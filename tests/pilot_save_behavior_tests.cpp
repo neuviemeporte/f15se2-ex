@@ -4,6 +4,10 @@
 #include "shared/common.h"
 #include "stdata.h"
 #include "struct.h"
+#include "sttypes.h"
+
+extern int selectedPilotNo;
+extern struct Pilot hallOfFame[];
 
 #include <cstdlib>
 #include <cstring>
@@ -39,16 +43,16 @@ void writeWholeFile(const fs::path &path, const std::string &data) {
 }
 
 void setRoster(const char *firstName, int selected) {
-    std::memset(hallfameBuf, 0, HALLFAME_SLOTS * sizeof(struct Pilot));
-    std::strcpy(hallfameBuf[0].name, firstName);
-    hallfameBuf[0].total_score = 0x12345678;
-    hallfameBuf[7].last_score = 0xABCD;
-    hallfameBuf[7].difficulty = 3;
-    selectedPilotIdx = selected;
+    std::memset(hallOfFame, 0, HALLFAME_SLOTS * sizeof(struct Pilot));
+    std::strcpy(hallOfFame[0].name, firstName);
+    hallOfFame[0].totalScore = 0x12345678;
+    hallOfFame[7].bestScore = 0xABCD;
+    hallOfFame[7].difficulty = 3;
+    selectedPilotNo = selected;
 }
 
 bool rosterIs(const char *firstName, int selected) {
-    return std::strcmp(hallfameBuf[0].name, firstName) == 0 && selectedPilotIdx == selected;
+    return std::strcmp(hallOfFame[0].name, firstName) == 0 && selectedPilotNo == selected;
 }
 
 // The roster in memory must survive a file that is not acceptable.
@@ -80,10 +84,10 @@ int main() {
     require(std::memcmp(&saved[2], "Saved", 6) == 0, "the first record follows the slot");
     require(std::memcmp(&saved[2 + 0x16], "\x78\x56\x34\x12", 4) == 0, "the score is at its original offset");
     setRoster("Other", 0);
-    hallfameBuf[7].last_score = 0;
+    hallOfFame[7].bestScore = 0;
     loadHallfame();
     require(rosterIs("Saved", 5), "the roster is read back");
-    require(hallfameBuf[7].last_score == 0xABCD && hallfameBuf[7].difficulty == 3, "the last record is read back");
+    require(hallOfFame[7].bestScore == 0xABCD && hallOfFame[7].difficulty == 3, "the last record is read back");
 
     // Damaged files.
     requireRejected(saveFile, "", "an empty file is rejected");
@@ -94,7 +98,7 @@ int main() {
     bad[0] = bad[1] = '\xff';
     requireRejected(saveFile, bad, "a negative slot is rejected");
     bad = saved;
-    std::memset(&bad[2], 'A', PILOTNAMELEN);
+    std::memset(&bad[2], 'A', PILOT_NAME_SIZE);
     requireRejected(saveFile, bad, "an unterminated name is rejected");
     bad = saved;
     bad[2 + 0x1c] = 7;

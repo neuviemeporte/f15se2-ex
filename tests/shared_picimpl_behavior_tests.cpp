@@ -13,7 +13,6 @@ typedef struct SDL_IOStream SDL_IOStream;
 
 void showPicFile(SDL_IOStream *handle, int page);
 void decodePic(SDL_IOStream *handle, int segment);
-void decodePicRaw(SDL_IOStream *handle, int segment);
 void picBlit(SDL_IOStream *handle, int pageIndex);
 
 uint8 picDecodedRowBuf[320] = {};
@@ -29,7 +28,6 @@ enum SharedPicImplOriginalConstant : int {
     kPicHeaderMaxWidthByteMode = 0xF7,
     kShowPage = 2,
     kSpriteSegment = 0x2468,
-    kRawSegment = 0x1357,
     kSurfaceWidth = 320,
     kTinySurfaceWidth = 4,
     kOneDecodedRow = 1,
@@ -308,21 +306,6 @@ int main() {
     require(g_spritePixels[0] == 0 && g_spritePixels[kTinySurfaceWidth - 1] == 0 &&
                 g_spritePixels[kTinySurfaceWidth] == 0xEE,
             "decodePic writes decoded byte-mode PIC pixels into the sprite surface");
-
-    resetPicImplState();
-    SDL_IOStream *rawHandle = fakeHandle(4);
-    setupOneRowSurface(&g_spriteSurface, g_spritePixels);
-    decodePicRaw(rawHandle, kRawSegment);
-    require(g_spriteSurfaceCalls == kExpectedOneCall &&
-                g_lastSpriteSegment == kRawSegment,
-            "decodePicRaw resolves the sprite-buffer segment target (identical to decodePic)");
-    require(g_fileReadCalls == kExpectedOneCall &&
-                g_lastReadHandle == rawHandle &&
-                g_lastReadCount == kPicReadBlockSize,
-            "decodePicRaw initializes the original 512-byte PIC input buffer");
-    require(g_spritePixels[0] == 0 && g_spritePixels[kTinySurfaceWidth - 1] == 0 &&
-                g_spritePixels[kTinySurfaceWidth] == 0xEE,
-            "decodePicRaw writes decoded byte-mode PIC pixels into the sprite surface");
 
     resetPicImplState();
     picBlit(nullptr, kShowPage);

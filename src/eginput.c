@@ -1,8 +1,7 @@
 /*
  * eginput.c - flight-loop keyboard/joystick entry points.
  *
- * Replaces the hand-written INT 09h keyboard ISR
- * (setInt9Handler / restoreInt9Handler / kbdInt9Handler). The single SDL event
+ * Replaces the hand-written INT 09h keyboard ISR. The single SDL event
  * pump and the BIOS-style key ring now live in input.c; these are the thin
  * flight-loop wrappers over it, selecting INPUT_MODE_FLIGHT (letters are
  * cockpit commands, the arrows/keypad are the virtual stick, and the gamepad
@@ -11,7 +10,10 @@
  */
 #include "eginput.h"
 #include "input.h"
-#include <dos.h> /* far/cdecl macros, kbhit() prototype */
+#include <dos.h> /* kbhit() prototype */
+
+uint8 joyRawX = 0; /* keyboard virtual-stick raw pitch axis */
+uint8 joyRawY = 0; /* keyboard virtual-stick raw roll axis */
 
 /* Blocking read, scan code in AH and ASCII in AL (INT 16h function 0). */
 int egReadKey(void) {
@@ -25,12 +27,8 @@ int kbhit(void) {
     return input_keyWaiting();
 }
 
-int far setInt9Handler(void) {
+int setInt9Handler(void) {
     input_setMode(INPUT_MODE_FLIGHT);
     input_ringReset();
-    return 0;
-}
-
-int far restoreInt9Handler(void) {
     return 0;
 }

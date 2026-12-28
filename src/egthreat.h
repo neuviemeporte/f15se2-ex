@@ -4,11 +4,10 @@
 /* public interface of egthreat.c */
 
 void updateThreatSites();
-int16 computeThreatRangeBearing(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange);
-void updateThreatAlert();
+int16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange);
+void raiseAlert();
 int16 computeThreatScore();
-void updateObjects(void);
-int rangeApprox(int dx, int dy);
-int16 sinMul(int16 angle, int16 value);
+void updateAircraft(void);
+void launchAircraft(int16 slot, int16 baseIdx);
 
 #endif /* F15_SE2_EGTHREAT */

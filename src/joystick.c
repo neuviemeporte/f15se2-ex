@@ -1,29 +1,20 @@
 /*
  * joystick.c - SDL3 gamepad / joystick input.
  *
- * The original game read a 2-axis, 2-button PC joystick straight off the game
- * port (0x201): an RC-discharge timing loop counted
- * the decay on each axis line and a second routine auto-calibrated those raw counts
- * into the 0..255 byte pair the game uses (joyAxes[0] = X/roll, joyAxes[1] =
- * Y/pitch, 0x80 = centre). The two fire buttons were read via the MISC overlay
- * slot misc_readJoystick(button). None of that survives the move off DOS, so the
- * whole subsystem was stubbed.
- *
- * This backs the same game-facing API with SDL instead, so the existing wiring
- * (flight stick in egflight.c, menu navigation in stmissn.c/enbrief.c, the MFD
- * stick indicator in egtacmap.c) works unchanged:
+ * Fills in the 0..255 byte pair the game uses (joyAxes[0] = X/roll, joyAxes[1] =
+ * Y/pitch, JOY_CENTER = centre) and the two fire buttons, for the flight stick in
+ * egflight.c, the menus in stmissn.c/endbrui.c and the MFD stick indicator in
+ * egtacmap.c:
  *
  *   - readCalibratedJoystick / pollJoystick fill joyAxes[0]/[1] from the stick.
- *   - misc_readJoystick(n) reports fire button n (0 = guns, 1 = missiles).
+ *   - misc_readJoyButton(n) reports fire button n (0 = guns, 1 = missiles).
  *
  * Device selection follows SDL's layering: prefer the Gamepad API (a mapped
  * controller, so face buttons and triggers have known meanings), and fall back
  * to the raw Joystick API for a stick SDL has no gamepad mapping for. SDL
- * pre-calibrates both, so the original's runtime calibration
- * (initJoystickCalibration) and its cross-EXE save/restore (copy/restoreJoystick
- * Data) have nothing to do here.
+ * pre-calibrates both, so there is no calibration here.
  *
- * commData->setupUseJoy is the game's master "use the stick" flag; we raise it
+ * commonInfo->setupUseJoy is the game's master "use the stick" flag; we raise it
  * while a device is connected and clear it on the last unplug, which is what
  * routes the game through the joystick paths above.
  */
@@ -34,9 +25,6 @@
 #include "log.h"
 #include "stdata.h"
 #include <dos.h>
-
-/* joyAxes[0] = X (roll), joyAxes[1] = Y (pitch); 0x80 = centred. Defined in
- * stdata.c, shared by all three former programs. */
 
 /* At most one device is active at a time. A mapped controller opens as a
  * gamepad; anything else opens as a raw joystick (g_joy). */
@@ -51,10 +39,10 @@ static SDL_JoystickID g_devId = 0;
 /* A trigger past this (of SDL's 0..32767) counts as a button press. */
 #define JOY_TRIGGER_THRESHOLD 16000
 
-/* Map an SDL axis value (-32768..32767) to the game's 0..255 byte, 0x80 centre. */
+/* Map an SDL axis value (-32768..32767) to the game's 0..255 byte. */
 static uint8 axisByte(int16 raw) {
-    if (raw > -JOY_AXIS_DEADZONE && raw < JOY_AXIS_DEADZONE) return 0x80;
-    int v = 0x80 + (raw * 127) / 32768;
+    if (raw > -JOY_AXIS_DEADZONE && raw < JOY_AXIS_DEADZONE) return JOY_CENTER;
+    int v = JOY_CENTER + (raw * 127) / 32768;
     if (v < 0) v = 0;
     if (v > 255) v = 255;
     return (uint8)v;
@@ -66,7 +54,7 @@ static void joy_close(void) {
     g_pad = NULL;
     g_joy = NULL;
     g_devId = 0;
-    if (commData) commData->setupUseJoy = 0;
+    if (commonInfo) commonInfo->setupUseJoy = 0;
 }
 
 /* Open id as a gamepad if SDL has a mapping for it, otherwise as a raw
@@ -101,7 +89,7 @@ static void joy_open(SDL_JoystickID id) {
             LogInfo(("joystick: using joystick '%s'", SDL_GetJoystickName(g_joy)));
         }
     }
-    if (g_devId && commData) commData->setupUseJoy = 1;
+    if (g_devId && commonInfo) commonInfo->setupUseJoy = 1;
 }
 
 /* Pick a device when none is active: a mapped gamepad first, then any other
@@ -171,7 +159,7 @@ static void updateAxes(void) {
         joyAxes[0] = axisByte(SDL_GetJoystickAxis(g_joy, 0));
         joyAxes[1] = axisByte(SDL_GetJoystickAxis(g_joy, 1));
     } else {
-        joyAxes[0] = joyAxes[1] = 0x80;
+        joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
 }
 
@@ -202,7 +190,7 @@ bool joy_connected(void) { return g_devId != 0; }
 bool joy_button(SDL_GamepadButton b) { return g_pad && SDL_GetGamepadButton(g_pad, b); }
 Sint16 joy_axisRaw(SDL_GamepadAxis a) { return g_pad ? SDL_GetGamepadAxis(g_pad, a) : 0; }
 
-/* === game-facing joystick API (declared in egcode.h / stcode.h / slot.h) === */
+/* === game-facing joystick API (declared in egcode.h / shared/common.h / slot.h) === */
 
 /* egflight.c reads the stick each frame through this; returns the axis pair as
  * a word for parity with the original (the caller only uses the side effect). */
@@ -217,7 +205,7 @@ int far readCalibratedJoystick(void) {
  * avoid double-moving the cursor. */
 void far pollJoystick(void) {
     if (input_getMode() == INPUT_MODE_MENU) {
-        joyAxes[0] = joyAxes[1] = 0x80;
+        joyAxes[0] = joyAxes[1] = JOY_CENTER;
         return;
     }
     updateAxes();
@@ -227,14 +215,7 @@ void far pollJoystick(void) {
  * this for the fire triggers; in menu mode the triggers are handled (edge, one
  * press = one action) by the event pump's menu navigation, so report nothing
  * here to keep the menus' own level-triggered accept paths inert. */
-int FAR CDECL misc_readJoystick(int16 axis) {
+int FAR CDECL misc_readJoyButton(int16 button) {
     if (input_getMode() == INPUT_MODE_MENU) return 0;
-    return buttonDown(axis);
+    return buttonDown(button);
 }
-
-/* SDL gamepads/joysticks arrive pre-calibrated, so the original's runtime
- * calibration and its cross-EXE save/restore have nothing to do. Kept as the
- * no-ops the existing call sites (Alt+J, per-program startup) expect. */
-int far initJoystickCalibration(void) { return 0; }
-int far restoreJoystickData(uint8 FAR *ptr) { return 0; }
-void far copyJoystickData(uint8 FAR *ptr) {}

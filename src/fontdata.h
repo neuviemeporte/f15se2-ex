@@ -7,7 +7,7 @@
 #ifndef FONT_DATA_H
 #define FONT_DATA_H
 
-static uint8 g_font1_bitmaps[96][8] = {
+static uint8 font1_bitmaps[96][8] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     {0x80, 0x80, 0x80, 0x80, 0x80, 0x00, 0x80, 0x00},
     {0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -105,7 +105,7 @@ static uint8 g_font1_bitmaps[96][8] = {
     {0x00, 0x00, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00},
     {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA}};
 
-static uint8 g_font3_bitmaps[96][6] = {
+static uint8 font3_bitmaps[96][6] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     {0x80, 0x80, 0x80, 0x00, 0x80, 0x00},
     {0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00},
@@ -203,7 +203,7 @@ static uint8 g_font3_bitmaps[96][6] = {
     {0x00, 0x00, 0xE0, 0x00, 0x00, 0x00},
     {0xA0, 0x50, 0xA0, 0x50, 0xA0, 0x50}};
 
-static uint8 g_font4_bitmaps[96][7] = {
+static uint8 font4_bitmaps[96][7] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     {0x80, 0x80, 0x80, 0x80, 0x00, 0x80, 0x00},
     {0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -301,7 +301,7 @@ static uint8 g_font4_bitmaps[96][7] = {
     {0x00, 0x00, 0x00, 0xF0, 0x00, 0x00, 0x00},
     {0xA8, 0x54, 0xA8, 0x54, 0xA8, 0x54, 0x00}};
 
-static uint8 g_font5_bitmaps[96][6] = {
+static uint8 font5_bitmaps[96][6] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     {0x80, 0x80, 0x80, 0x00, 0x80, 0x00},
     {0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00},
@@ -402,7 +402,7 @@ static uint8 g_font5_bitmaps[96][6] = {
 /* Font 0 — small HUD font (3x5, fixed advance 4). Captured from the live
  * MGRAPHIC glyph engine (rendered to the VGA page and read back), since the
  * data is not statically present in MGRAPHIC.EXE. 1 byte/row, MSB-first. */
-static uint8 g_font0_bitmaps[96][5] = {
+static uint8 font0_bitmaps[96][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00},
     {0x00, 0x00, 0x00, 0x00, 0x00},
     {0x60, 0xC0, 0xE0, 0xE0, 0x00},
@@ -502,19 +502,19 @@ static uint8 g_font0_bitmaps[96][5] = {
 };
 
 /* Font width tables extracted from MGRAPHIC.EXE */
-static const uint8 g_font1_widths[96] = {
+static const uint8 font1_widths[96] = {
     5, 2, 4, 7, 6, 8, 8, 2, 3, 3, 6, 6, 3, 4, 2, 8, 8, 3, 6, 6, 7, 6, 6, 6, 6, 6, 2, 3, 5, 5, 5, 6,
     8, 8, 6, 7, 8, 6, 6, 8, 8, 2, 6, 6, 6, 8, 8, 8, 6, 8, 6, 6, 6, 6, 6, 8, 8, 8, 8, 4, 8, 4, 6, 8,
     2, 6, 6, 5, 6, 6, 4, 6, 6, 2, 3, 6, 2, 8, 6, 6, 6, 6, 5, 6, 4, 6, 6, 8, 6, 6, 6, 4, 2, 4, 5, 8};
-static const uint8 g_font3_widths[96] = {
+static const uint8 font3_widths[96] = {
     3, 2, 4, 5, 4, 5, 5, 2, 3, 3, 6, 4, 3, 4, 2, 4, 5, 3, 5, 5, 5, 5, 5, 5, 5, 5, 2, 3, 4, 4, 4, 5,
     5, 5, 5, 5, 5, 5, 5, 5, 5, 2, 5, 5, 5, 6, 5, 5, 5, 5, 5, 5, 4, 5, 6, 6, 6, 6, 6, 3, 6, 3, 4, 5,
     2, 4, 4, 4, 4, 4, 3, 4, 4, 2, 3, 4, 2, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 6, 4, 4, 4, 4, 2, 3, 3, 5};
-static const uint8 g_font4_widths[96] = {
+static const uint8 font4_widths[96] = {
     4, 2, 4, 6, 4, 7, 6, 2, 3, 4, 4, 4, 3, 5, 2, 7, 5, 3, 5, 5, 6, 5, 5, 5, 5, 5, 2, 3, 4, 5, 4, 5,
     7, 6, 5, 6, 6, 5, 5, 7, 7, 2, 5, 5, 5, 6, 6, 7, 5, 7, 5, 5, 4, 5, 6, 8, 7, 8, 7, 3, 7, 3, 6, 6,
     2, 5, 5, 4, 5, 5, 3, 5, 5, 2, 3, 5, 2, 8, 5, 5, 5, 5, 5, 5, 4, 5, 6, 8, 5, 5, 5, 4, 2, 4, 5, 7};
-static const uint8 g_font5_widths[96] = {
+static const uint8 font5_widths[96] = {
     3, 2, 4, 5, 4, 5, 5, 2, 3, 3, 6, 4, 3, 4, 2, 4, 5, 3, 5, 5, 5, 5, 5, 5, 5, 5, 2, 3, 4, 4, 4, 5,
     5, 5, 5, 5, 5, 5, 5, 5, 5, 2, 5, 5, 5, 6, 5, 5, 5, 5, 5, 5, 4, 5, 6, 6, 6, 6, 6, 3, 6, 3, 4, 5,
     2, 4, 4, 4, 4, 4, 3, 4, 4, 2, 3, 4, 2, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 6, 4, 4, 4, 4, 2, 3, 3, 5};
@@ -524,7 +524,7 @@ static const uint8 g_font5_widths[96] = {
  * (0:0xE2 width / 0:0xEE glyph / 0:0xFA rowsize); it is not statically present
  * in MGRAPHIC.EXE (which only bakes fonts 1,3,4,5). g_font0_* was captured from
  * the live glyph engine. All advances are 4 (fixed pitch). */
-static const uint8 g_font0_widths[96] = {
+static const uint8 font0_widths[96] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4};

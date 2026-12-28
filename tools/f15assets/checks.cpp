@@ -112,7 +112,7 @@ Problems checkNames(const Json &names) {
     return problems;
 }
 
-/* Terrain cells where runGenerator() looks for targets. */
+/* Terrain cells where generateMission() looks for targets. */
 std::vector<std::pair<int, int>> freeCells(const Json &world) {
     const Bytes grid = fromBase64(world.at("terrain_grid").asString());
     std::vector<std::pair<int, int>> cells;
@@ -134,28 +134,28 @@ struct Site {
     int shape;
 };
 
-/* findNearestTerrain() and the lookups it needs. */
+/* stFindNearestTileObject() and the lookups it needs. */
 class Terrain {
   public:
     Terrain(const Bytes &types, const Json &tiles, const Json &grid)
         : level3_(cells(grid, "level3_grid")), level2_(cells(grid, "level2_subgrid")), level1_(cells(grid, "level1_subgrid")) {
         for (size_t level = 1; level <= 2; level++) {
             for (const Json &tile : tiles.at("levels").items()[level].at("objects").items()) {
-                std::vector<Site> targets;
+                std::vector<Site> stTargetData;
                 for (const Json &object : tile.at("objects").items()) {
                     const int shape = static_cast<int>(number(object, "shape_word"));
                     if (types[static_cast<size_t>(shape)] != 0) {
-                        targets.push_back({static_cast<int>(number(object, "x")), static_cast<int>(number(object, "y")), shape});
+                        stTargetData.push_back({static_cast<int>(number(object, "x")), static_cast<int>(number(object, "y")), shape});
                     }
                 }
-                targets_[level].push_back(targets);
+                targets_[level].push_back(stTargetData);
             }
         }
     }
 
     /* World position and shape of the target nearest to a world position. */
     bool nearest(int x, int y, Site &found) const {
-        /* Same order as dirDeltaX/dirDeltaY: of two equally near objects the first one counts. */
+        /* Same order as stNeighborX/stNeighborY: of two equally near objects the first one counts. */
         static const int neighbours[9][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}, {0, 1}, {1, 0}, {0, -1}, {-1, 0}, {0, 0}};
         const int worldX = x << 5;
         const int worldY = (0x8000 - y) << 5;

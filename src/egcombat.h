@@ -3,15 +3,11 @@
 #include "inttype.h"
 /* public interface of egcombat.c */
 
-void fireAirThreat(int16 objIdx);
-void spawnEnemyAircraft(int16 slot, int16 objType);
-void updateThreatTargeting();
+void updateProjectiles();
 void destroyAircraft(int16 objIdx);
 void destroyGroundTarget(int16 targetIdx);
-void bombTarget(void);
-void fireMissile();
-void testWorldPosVisible(int16 worldX, int16 worldY, int16 worldZ);
-int missileTargetCompat(int weaponType, int objIdx);
-int16 isTargetOverWater(int16 wpIdx);
+void damagePlayer(void);
+void fireWeapon();
+void testInsideObject(int16 mapX, int16 mapY, int16 alt);
 
 #endif /* F15_SE2_EGCOMBAT */

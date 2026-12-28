@@ -5,18 +5,18 @@
 #include <cstring>
 #include <iostream>
 
-extern void far egAdvanceFrameTick(void);
+extern void far advanceTimerTick(void);
 
 static int g_gfxDacCycleCalls = 0;
 
 void FAR CDECL gfx_dacCycle(void) {
-    // egAdvanceFrameTick calls the renderer's DAC/colour-cycle hook once per
+    // advanceTimerTick calls the renderer's DAC/colour-cycle hook once per
     // tick. This test links only the timer/data objects, so provide the hook
     // locally instead of pulling the full SDL renderer into the unit test.
     g_gfxDacCycleCalls++;
 }
 
-/* Backs egdata.c's regnStr global (defined in stdata.c, not linked here). MSVC
+/* Backs egdata.c's regionFileName global (defined in stdata.c, not linked here). MSVC
  * links whole objects so this reference needs a definition; unused by the test. */
 char aRegn_xxx[] = "regn.xxx";
 
@@ -26,7 +26,6 @@ namespace {
 // Remaining numeric literals are fixture data, indices, loop/math mechanics,
 // or zero/null/sentinel resets.
 enum TickOriginalConstant : int {
-    kFrameSyncPendingBeforeTick = 1,
     kTimerTickBefore = 0x7E,
     kTimerTickAfter = 0x7F,
     kFrameTimingBefore = 0x1234,
@@ -42,10 +41,8 @@ void require(bool condition, const char *message) {
 }
 
 void resetTickState() {
-    std::memset(g_timerTickByte, 0, sizeof(g_timerTickByte));
-    g_frameSyncPending = kFrameSyncPendingBeforeTick;
-    g_timerTickByte[0] = kTimerTickBefore;
-    g_frameTimingAccum = kFrameTimingBefore;
+    timerTickByte = kTimerTickBefore;
+    frameTimingAccum = kFrameTimingBefore;
     g_gfxDacCycleCalls = 0;
 }
 
@@ -53,23 +50,21 @@ void resetTickState() {
 
 int main() {
     resetTickState();
-    egAdvanceFrameTick();
+    advanceTimerTick();
 
-    require(g_frameSyncPending == 0,
-            "egAdvanceFrameTick clears the original per-frame sync flag");
-    require(g_timerTickByte[0] == kTimerTickAfter,
-            "egAdvanceFrameTick increments the original waitFrameSync tick byte");
-    require(g_frameTimingAccum == kFrameTimingAfter,
+    require(timerTickByte == kTimerTickAfter,
+            "egAdvanceFrameTick increments the original waitTimerTicks tick byte");
+    require(frameTimingAccum == kFrameTimingAfter,
             "egAdvanceFrameTick increments the original frame timing accumulator");
     require(g_gfxDacCycleCalls == 1,
             "egAdvanceFrameTick advances the renderer DAC/colour-cycle hook once per tick");
 
-    // The tick byte is a uint8 that waitFrameSync busy-waits on; it must wrap
+    // The tick byte is a uint8 that waitTimerTicks busy-waits on; it must wrap
     // 0xFF -> 0x00 (not saturate or widen), or the pacing compare after a wrap
     // would never match. Drive it across the boundary.
-    g_timerTickByte[0] = 0xFF;
-    egAdvanceFrameTick();
-    require(g_timerTickByte[0] == 0x00,
+    timerTickByte = 0xFF;
+    advanceTimerTick();
+    require(timerTickByte == 0x00,
             "egAdvanceFrameTick wraps the uint8 tick byte 0xFF -> 0x00");
     require(g_gfxDacCycleCalls == 2,
             "egAdvanceFrameTick keeps DAC/colour-cycle timing tied to every timer tick");

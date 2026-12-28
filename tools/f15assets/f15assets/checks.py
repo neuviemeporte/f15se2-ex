@@ -1,8 +1,8 @@
 """Checks on edited world data, so that mistakes show up here and not in the game.
 
 Each check returns a list of problems. Most are things the game refuses to load
-(parseWorld(), parseTerrain() and parseGrid()). The rest are worlds that load but
-leave mission generation (runGenerator()) searching forever or without a mission.
+(loadWorldFile(), stLoad3DT() and stLoad3DG()). The rest are worlds that load but
+leave mission generation (generateMission()) searching forever or without a mission.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ MAX_TILES = 32
 MAX_TILE_OBJECTS = 501
 FIRST_REAL_ITEM = 3  # the ones before it are filled in by mission generation
 PLANE_TYPE_COUNT = 19
-TARGET_CATEGORY_COUNT = 13
+TARGETKIND_COUNT = 13
 # unitTypeRemapTable has 25 entries; these lead to a type that is not in it.
 UNIT_TYPES = frozenset(range(25)) - {16, 23}
 
@@ -159,7 +159,7 @@ def check_wld(world: Dict[str, Any]) -> List[str]:
         if not 0 <= unit["waypointIdx"] < count:
             problems.append(f"flight unit {i}: waypointIdx is not a world object: {unit['waypointIdx']}")
     for i, category in enumerate(from_base64(world["shape_target_category_table"])):
-        if category & 0xF >= TARGET_CATEGORY_COUNT:
+        if category & 0xF >= TARGETKIND_COUNT:
             problems.append(f"shape_target_category_table: shape {i} has a bad category: {category & 0xF}")
     if problems:
         return problems
@@ -227,7 +227,7 @@ def check_3dg(grid: Dict[str, Any]) -> List[str]:
 
 
 def _free_cells(world: Dict[str, Any]) -> List[tuple[int, int]]:
-    """Terrain cells where runGenerator() looks for targets."""
+    """Terrain cells where generateMission() looks for targets."""
     grid = from_base64(world["terrain_grid"])
     return [(x, y) for y in range(1, 15) for x in range(1, 15) if not grid[x + y * 16] & 3]
 
@@ -237,9 +237,9 @@ def _s16(value: int) -> int:
 
 
 class _Terrain:
-    """findNearestTerrain() and the lookups it needs."""
+    """stFindNearestTileObject() and the lookups it needs."""
 
-    # Same order as dirDeltaX/dirDeltaY: of two equally near objects the first one counts.
+    # Same order as stNeighborX/stNeighborY: of two equally near objects the first one counts.
     _NEIGHBOURS = ((-1, 1), (1, 1), (1, -1), (-1, -1), (0, 1), (1, 0), (0, -1), (-1, 0), (0, 0))
 
     def __init__(self, world: Dict[str, Any], tiles: Dict[str, Any], grid: Dict[str, Any]):

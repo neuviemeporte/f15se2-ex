@@ -9,9 +9,9 @@
 #include <cstring>
 #include <iostream>
 
-// loadColorPalette lives in eg3dview.c; the surrounding render orchestration
+// selectColorLut lives in eg3dview.c; the surrounding render orchestration
 // (render3DView) moved to the r3d backend seam and is no longer isolable here.
-extern void loadColorPalette(int16 idx);
+extern void selectColorLut(int16 idx);
 extern void computeAttitudeAngles(void);
 
 namespace {
@@ -43,10 +43,10 @@ int sideCameraStrayInLoop(int heading, int tilt, bool holdNearVertical) {
     for (int angle = 0; angle < 0x10000; angle += pitchStep) {
         buildRotationMatrixFar(turn, 0, angle, 0);
         multiplyMatrix3x3Far(start, turn, pose);
-        std::memcpy(g_orientMatrix, pose, sizeof(pose));
+        std::memcpy(orientMatrix, pose, sizeof(pose));
         computeAttitudeAngles();
-        const int limit = holdNearVertical ? sideCameraTurnLimit(maxStep, g_ourPitch) : maxStep;
-        side = followCameraHeading(side, nearestSideHeading(side, g_ourHead), limit);
+        const int limit = holdNearVertical ? sideCameraTurnLimit(maxStep, ourPitch) : maxStep;
+        side = followCameraHeading(side, nearestSideHeading(side, ourHeading), limit);
         stray = std::max(stray, std::abs(static_cast<int16>(side - sideStart)));
     }
     return stray;
@@ -59,123 +59,123 @@ struct LookPoint {
 
 LookPoint lookAhead(double distance) {
     const double unit = 3.14159265358979 / 0x8000;
-    const double heading = static_cast<int16>(g_viewHeading) * unit;
-    const double pitch = static_cast<int16>(g_viewPitch) * unit;
-    return {g_camEyeX + distance * std::cos(pitch) * std::sin(heading),
-            g_camEyeY + distance * std::cos(pitch) * std::cos(heading),
-            g_camEyeZ + distance * std::sin(pitch)};
+    const double heading = static_cast<int16>(lookHeadingAngle) * unit;
+    const double pitch = static_cast<int16>(lookPitchAngle) * unit;
+    return {camWorldX + distance * std::cos(pitch) * std::sin(heading),
+            camWorldY + distance * std::cos(pitch) * std::cos(heading),
+            camWorldZ + distance * std::sin(pitch)};
 }
 
 void placePlayer(ViewMode view) {
-    g_viewMode = view;
-    g_directorMode = 0;
-    g_externalCamDist = 4;
-    g_playerWorldX = 0x80000;
-    g_playerWorldY = 0x80000;
-    g_playerViewAlt = 5000;
-    g_ourHead = 0x1000;
-    g_ourPitch = 0x800;
-    g_ourRoll = 0x400;
+    curViewNo = view;
+    directorMode = 0;
+    externalCamDist = 4;
+    playerJetFinePosX = 0x80000;
+    playerJetFinePosY = 0x80000;
+    scaledAltitude = 5000;
+    ourHeading = 0x1000;
+    ourPitch = 0x800;
+    ourRoll = 0x400;
 }
 
 void testCameraPlacement() {
     placePlayer(VIEW_COCKPIT);
     computeCamera();
-    require(g_camEyeX == 0x80000 && g_camEyeY == 0x80000 && g_camEyeZ == 5000 + 0x18,
+    require(camWorldX == 0x80000 && camWorldY == 0x80000 && camWorldZ == 5000 + 0x18,
             "the cockpit camera sits at the pilot's head");
-    require(g_viewHeading == 0x1000 && g_viewPitch == 0x800 && g_viewRoll == 0x400,
+    require(lookHeadingAngle == 0x1000 && lookPitchAngle == 0x800 && currentViewBank == 0x400,
             "the cockpit camera follows the aircraft's attitude");
     int16 matrix[9];
     buildRotationMatrixFar(matrix, 0x1000, 0x800, 0x400);
-    require(std::memcmp(matrix, g_camRotMatrix, sizeof(matrix)) == 0,
+    require(std::memcmp(matrix, camOrientMatrix, sizeof(matrix)) == 0,
             "the HUD projects with the camera's own rotation");
 
     placePlayer(VIEW_REAR);
     computeCamera();
-    require(static_cast<int16>(g_viewHeading) == static_cast<int16>(0x9000) &&
-                g_viewPitch == -0x800 && g_viewRoll == -0x400,
+    require(static_cast<int16>(lookHeadingAngle) == static_cast<int16>(0x9000) &&
+                lookPitchAngle == -0x800 && currentViewBank == -0x400,
             "the rear view looks back along the fuselage");
     placePlayer(VIEW_RIGHT);
     computeCamera();
-    require(g_viewHeading == 0x5000 && g_viewPitch == -0x400 && g_viewRoll == 0x800,
+    require(lookHeadingAngle == 0x5000 && lookPitchAngle == -0x400 && currentViewBank == 0x800,
             "the right view turns bank into pitch");
     placePlayer(VIEW_LEFT);
     computeCamera();
-    require(g_viewHeading == 0x1000 - 0x4000 && g_viewPitch == 0x400 && g_viewRoll == -0x800,
+    require(lookHeadingAngle == 0x1000 - 0x4000 && lookPitchAngle == 0x400 && currentViewBank == -0x800,
             "the left view mirrors the right one");
 
     // Past the vertical the view is expressed from the other side.
     placePlayer(VIEW_COCKPIT);
-    g_ourPitch = 0x5000;
+    ourPitch = 0x5000;
     computeCamera();
-    require(g_viewPitch == 0x3000 && static_cast<int16>(g_viewHeading) == static_cast<int16>(0x9000) &&
-                static_cast<int16>(g_viewRoll) == static_cast<int16>(0x7c00),
+    require(lookPitchAngle == 0x3000 && static_cast<int16>(lookHeadingAngle) == static_cast<int16>(0x9000) &&
+                static_cast<int16>(currentViewBank) == static_cast<int16>(0x7c00),
             "a pitch past the vertical is folded back");
 
     placePlayer(VIEW_EXT_SIDE);
-    g_playerViewAlt = -0x18;
+    scaledAltitude = -0x18;
     computeCamera();
-    require(g_camEyeZ == 0x10 && g_camEyeFracZ == 0, "the camera stays above the ground");
+    require(camWorldZ == 0x10 && g_camEyeFracZ == 0, "the camera stays above the ground");
 
     // --- chase view ----------------------------------------------------------------
     for (int dist = 1; dist <= 9; dist += 4) {
         placePlayer(VIEW_COCKPIT);
         computeCamera();
         placePlayer(VIEW_EXT_FOLLOW);
-        g_externalCamDist = dist;
+        externalCamDist = dist;
         computeCamera();
         const int clamped = std::clamp(dist, 2, 8);
-        require(g_externalCamDist == clamped, "the camera distance is limited");
+        require(externalCamDist == clamped, "the camera distance is limited");
         const LookPoint point = lookAhead(0x18 << clamped);
-        require(std::abs(point.x - g_playerWorldX) < 8 && std::abs(point.y - g_playerWorldY) < 8 &&
-                    g_camEyeZ == 5000 + (4 << clamped),
+        require(std::abs(point.x - playerJetFinePosX) < 8 && std::abs(point.y - playerJetFinePosY) < 8 &&
+                    camWorldZ == 5000 + (4 << clamped),
                 "the chase camera looks at the aircraft from behind and above");
     }
 
     // --- tracking views --------------------------------------------------------------
-    std::memset(g_simObjects, 0, sizeof(struct SimObject) * 20);
-    std::memset(g_mapTargets, 0, sizeof(g_mapTargets));
-    g_simObjects[3].worldX = 0x90000;
-    g_simObjects[3].worldY = 0x70000;
-    g_simObjects[3].alt = 9000;
-    g_mapTargets[7].mapX = 0x3800;
-    g_mapTargets[7].mapY = 0x4400;
+    std::memset(mapPlaneList, 0, sizeof(struct Aircraft) * 20);
+    std::memset(targetObjectTable, 0, sizeof(targetObjectTable));
+    mapPlaneList[3].worldX = 0x90000;
+    mapPlaneList[3].worldY = 0x70000;
+    mapPlaneList[3].alt = 9000;
+    targetObjectTable[7].mapX = 0x3800;
+    targetObjectTable[7].mapY = 0x4400;
     for (int ground = 0; ground < 2; ++ground) {
         placePlayer(VIEW_TARGET);
-        g_currentWeaponType = ground ? WEAPONTYPE_AIR_TO_GROUND : WEAPONTYPE_AIR_TO_AIR;
-        g_airTargetLock = 3;
-        g_groundTargetLock = 7;
+        curCombatMode = ground ? WEAPONTYPE_AIR_TO_GROUND : WEAPONTYPE_AIR_TO_AIR;
+        airTargetLock = 3;
+        groundTargetLock = 7;
         computeCamera();
-        require(g_viewTargetObj == (ground ? 7 + VIEWOBJ_TARGET : 3 + VIEWOBJ_AIRCRAFT),
+        require(viewTargetRef == (ground ? 7 + VIEWOBJ_TARGET : 3 + VIEWOBJ_AIRCRAFT),
                 "the target view shows the locked target of the selected weapon");
         const double x = ground ? 0x3800 * 32 : 0x90000;
         const double y = 0x100000 - (ground ? 0x4400 * 32 : 0x70000);
-        const double dx = x - g_camEyeX, dy = y - g_camEyeY;
+        const double dx = x - camWorldX, dy = y - camWorldY;
         const double distance = std::sqrt(dx * dx + dy * dy);
         const LookPoint point = lookAhead(distance);
         require(distance > 0x100 && distance < 0x200, "the target view is close to the target");
         require(std::abs(point.x - x) < 0x30 && std::abs(point.y - y) < 0x30,
                 "the target view looks at the target");
-        const double toPlayerX = g_playerWorldX - x, toPlayerY = g_playerWorldY - y;
+        const double toPlayerX = playerJetFinePosX - x, toPlayerY = playerJetFinePosY - y;
         require(dx * toPlayerX + dy * toPlayerY > 0, "with the player behind it");
     }
 
-    g_airTargetLock = -1;
-    g_viewTargetObj = 5;
+    airTargetLock = -1;
+    viewTargetRef = 5;
     placePlayer(VIEW_TARGET);
-    g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
-    std::memset(g_projectiles, 0, sizeof(struct Projectile) * 12);
+    curCombatMode = WEAPONTYPE_AIR_TO_AIR;
+    std::memset(projectiles, 0, sizeof(struct Projectile) * 12);
     computeCamera();
-    require(g_viewTargetObj == 5, "without a lock the target view keeps its object");
+    require(viewTargetRef == 5, "without a lock the target view keeps its object");
 
     placePlayer(VIEW_EJECT);
-    g_crashCamX = 0x1234;
-    g_crashCamY = 0x2345;
-    g_crashCamZ = 700;
+    pilotViewXMap = 0x1234;
+    pilotViewYMap = 0x2345;
+    pilotViewZMap = 700;
     computeCamera();
-    require(g_camEyeX == 0x1234 << 5 && g_camEyeY == (0x8000 - 0x2345) << 5 && g_camEyeZ == 700,
+    require(camWorldX == 0x1234 << 5 && camWorldY == (0x8000 - 0x2345) << 5 && camWorldZ == 700,
             "the ejection camera follows the parachute");
-    g_viewMode = VIEW_COCKPIT;
+    curViewNo = VIEW_COCKPIT;
 }
 
 } // namespace
@@ -183,22 +183,22 @@ void testCameraPlacement() {
 int main() {
     testCameraPlacement();
 
-    // loadColorPalette copies exactly one 16-byte record from g_colorPalettes,
-    // selected by idx*16, into the front of colorLut. Assert the record, the
-    // idx*16 stride (distinct records select distinct windows), and that it
+    // selectColorLut copies exactly one 16-byte record from colorPalettes,
+    // selected by idx, into the front of colorLut. Assert the record, that
+    // distinct indices select distinct records, and that it
     // stops at 16 bytes (guard byte untouched).
     colorLut[kPaletteRecordBytes] = kGuardSentinel;
-    loadColorPalette(2);
-    require(std::memcmp(colorLut, g_colorPalettes + 2 * kPaletteRecordBytes,
+    selectColorLut(2);
+    require(std::memcmp(colorLut, colorPalettes[2],
                         kPaletteRecordBytes) == 0,
-            "loadColorPalette copies the idx*16 palette record into colorLut");
+            "selectColorLut copies the palette record into colorLut");
     require(colorLut[kPaletteRecordBytes] == kGuardSentinel,
-            "loadColorPalette copies exactly one 16-byte record without overrun");
+            "selectColorLut copies exactly one 16-byte record without overrun");
 
-    loadColorPalette(0);
-    require(std::memcmp(colorLut, g_colorPalettes, kPaletteRecordBytes) == 0,
-            "loadColorPalette reselects record 0 via the idx*16 stride");
-    require(std::memcmp(g_colorPalettes, g_colorPalettes + 2 * kPaletteRecordBytes,
+    selectColorLut(0);
+    require(std::memcmp(colorLut, colorPalettes[0], kPaletteRecordBytes) == 0,
+            "selectColorLut reselects record 0");
+    require(std::memcmp(colorPalettes[0], colorPalettes[2],
                         kPaletteRecordBytes) != 0,
             "distinct palette indices map to distinct 16-byte records");
 

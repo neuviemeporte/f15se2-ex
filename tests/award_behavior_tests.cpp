@@ -14,8 +14,11 @@
 #include <vector>
 
 extern void showPostMissionAwards(void);
-extern void loadPicFromFile(const char *name, int segment);
-extern void loadPicFromFileAt(const char *name, int segment, int off, SDL_IOWhence whence);
+extern struct PageDesc awardPageDesc;
+extern const char *rankNames[];
+extern const long promoThresholds[];
+extern const char *medalNames[];
+extern const long medalThresholds[];
 
 namespace {
 
@@ -44,10 +47,6 @@ enum AwardOriginalConstant : int {
     kAwardPageClearY1 = 0,
     kAwardPageClearX2 = 319,
     kAwardPageClearY2 = 199,
-    kPicOpenModeRead = 0,
-    kPicSegmentRaw = 0x1234,
-    kPicSegmentSeeked = 0x2345,
-    kPicSeekOffset = 3,
     kPicBufferBytes = 8,
     kExpectedOneCall = 1,
 };
@@ -71,13 +70,6 @@ int g_lastClearX1 = -1;
 int g_lastClearY1 = -1;
 int g_lastClearX2 = -1;
 int g_lastClearY2 = -1;
-int g_openWrapperCalls = 0;
-int g_closeWrapperCalls = 0;
-int g_decodeRawCalls = 0;
-int g_decodePicCalls = 0;
-int g_lastOpenMode = -1;
-int g_lastDecodeSegment = -1;
-Sint64 g_lastDecodeOffset = -1;
 std::string g_lastOpenName;
 unsigned char g_picBuffer[kPicBufferBytes] = {};
 
@@ -91,12 +83,12 @@ void require(bool condition, const char *message) {
 void resetAwardState(struct GameComm &comm, struct Game &game) {
     std::memset(&comm, 0, sizeof(comm));
     std::memset(&game, 0, sizeof(game));
-    commData = &comm;
-    gameData = &game;
-    missionScore = 0;
-    awardColor = kDefaultAwardColor;
-    awardFont = kDefaultAwardFont;
-    textBuf[0] = '\0';
+    commonInfo = &comm;
+    gameVars = &game;
+    totalPoints = 0;
+    awardPageDesc.color = kDefaultAwardColor;
+    awardPageDesc.font = kDefaultAwardFont;
+    enStringBuffer[0] = '\0';
     g_pics.clear();
     g_textCalls.clear();
     g_fadeSteps.clear();
@@ -106,13 +98,6 @@ void resetAwardState(struct GameComm &comm, struct Game &game) {
     g_waitRetraceCalls = 0;
     g_clearCalls = 0;
     g_lastClearX1 = g_lastClearY1 = g_lastClearX2 = g_lastClearY2 = kUnsetRecorderValue;
-    g_openWrapperCalls = 0;
-    g_closeWrapperCalls = 0;
-    g_decodeRawCalls = 0;
-    g_decodePicCalls = 0;
-    g_lastOpenMode = kUnsetRecorderValue;
-    g_lastDecodeSegment = kUnsetRecorderValue;
-    g_lastDecodeOffset = kUnsetRecorderValue;
     g_lastOpenName.clear();
 }
 
@@ -125,47 +110,33 @@ bool sawText(const char *needle) {
 
 } // namespace
 
-struct GameComm *commData = nullptr;
-struct Game *gameData = nullptr;
 
 void FAR CDECL gfx_setFadeSteps(int steps) { g_fadeSteps.push_back(steps); }
 void FAR CDECL gfx_commitPage(void) { ++g_commitCalls; }
 void FAR CDECL gfx_flipPage(void) { ++g_flipCalls; }
 void FAR CDECL gfx_waitRetrace(void) { ++g_waitRetraceCalls; }
 
-void openShowPic(const char *filename, int) { g_pics.emplace_back(filename); }
 
-SDL_IOStream *openFileWrapper(const char *filename, int mode) {
-    ++g_openWrapperCalls;
+SDL_IOStream *openFileWrapper(const char *filename, int) {
     g_lastOpenName = filename;
-    g_lastOpenMode = mode;
     return SDL_IOFromMem(g_picBuffer, sizeof(g_picBuffer));
 }
 
+void showPicFile(SDL_IOStream *, int) { g_pics.emplace_back(g_lastOpenName); }
+
 void closeFileWrapper(SDL_IOStream *handle) {
-    ++g_closeWrapperCalls;
     if (handle) SDL_CloseIO(handle);
 }
 
-void decodePicRaw(SDL_IOStream *handle, int segment) {
-    ++g_decodeRawCalls;
-    g_lastDecodeSegment = segment;
-    g_lastDecodeOffset = SDL_TellIO(handle);
-}
+void decodePic(SDL_IOStream *, int) {}
 
-void decodePic(SDL_IOStream *handle, int segment) {
-    ++g_decodePicCalls;
-    g_lastDecodeSegment = segment;
-    g_lastDecodeOffset = SDL_TellIO(handle);
-}
-
-void drawStringCentered(int16 *, const char *str, int16 startX, int16 y, int16 endX) {
+void drawStringCentered(struct PageDesc *, const char *str, int16 startX, int16 y, int16 endX) {
     g_textCalls.push_back({str, startX, y, endX});
 }
 
 void waitForKeyOrJoy(void) { ++g_waitKeyCalls; }
 
-void clearRect(int16 *, int16 x1, int16 y1, int16 x2, int16 y2) {
+void clearRect(struct PageDesc *, int16 x1, int16 y1, int16 x2, int16 y2) {
     ++g_clearCalls;
     g_lastClearX1 = x1;
     g_lastClearY1 = y1;
@@ -173,42 +144,15 @@ void clearRect(int16 *, int16 x1, int16 y1, int16 x2, int16 y2) {
     g_lastClearY2 = y2;
 }
 
-void mystrcpy(char *dest, const char *source) { std::strcpy(dest, source); }
-void mystrcat(char *dest, const char *source) { std::strcat(dest, source); }
-
 int main() {
     struct GameComm comm = {};
     struct Game game = {};
 
     resetAwardState(comm, game);
-    loadPicFromFile("RAW.PIC", kPicSegmentRaw);
-    require(g_openWrapperCalls == kExpectedOneCall &&
-                g_lastOpenName == "RAW.PIC" &&
-                g_lastOpenMode == kPicOpenModeRead &&
-                g_decodeRawCalls == kExpectedOneCall &&
-                g_decodePicCalls == 0 &&
-                g_lastDecodeSegment == kPicSegmentRaw &&
-                g_lastDecodeOffset == 0 &&
-                g_closeWrapperCalls == kExpectedOneCall,
-            "loadPicFromFile preserves the original open/decodePicRaw/close wrapper chain");
-
-    resetAwardState(comm, game);
-    loadPicFromFileAt("SEEK.PIC", kPicSegmentSeeked, kPicSeekOffset, SDL_IO_SEEK_SET);
-    require(g_openWrapperCalls == kExpectedOneCall &&
-                g_lastOpenName == "SEEK.PIC" &&
-                g_lastOpenMode == kPicOpenModeRead &&
-                g_decodeRawCalls == 0 &&
-                g_decodePicCalls == kExpectedOneCall &&
-                g_lastDecodeSegment == kPicSegmentSeeked &&
-                g_lastDecodeOffset == kPicSeekOffset &&
-                g_closeWrapperCalls == kExpectedOneCall,
-            "loadPicFromFileAt preserves the original open/seek/decodePic/close wrapper chain");
-
-    resetAwardState(comm, game);
     comm.trainingFlag = kTrainingMission;
     game.rank = kRankSecondLieutenant;
     game.totalScore = promoThresholds[kRankSecondLieutenant] + 1;
-    missionScore = medalThresholds[kMedalHighestIndex] + 1;
+    totalPoints = medalThresholds[kMedalHighestIndex] + 1;
     showPostMissionAwards();
     require(game.rank == kRankSecondLieutenant && game.medals == 0 &&
                 g_pics.empty() && g_commitCalls == 0 && g_waitKeyCalls == 0,
@@ -218,32 +162,32 @@ int main() {
 
     resetAwardState(comm, game);
     std::strcpy(game.pilotName, "ACE");
-    game.campaignProgress = kCampaignDeadDesk;
+    game.careerState = kCampaignDeadDesk;
     showPostMissionAwards();
     require(g_fadeSteps.size() == 1 && g_fadeSteps[0] == kDeskFadeSteps &&
                 g_pics.size() == 1 && g_pics[0] == "desk.pic",
-            "showPostMissionAwards shows the original desk-job picture for campaignProgress 1");
+            "showPostMissionAwards shows the original desk-job picture for careerState 1");
     require(sawText("desk job") && sawText("ACE"),
             "showPostMissionAwards writes original desk-job message and pilot name");
-    require(awardColor == kDefaultAwardColor && awardFont == kDefaultAwardFont,
+    require(awardPageDesc.color == kDefaultAwardColor && awardPageDesc.font == kDefaultAwardFont,
             "showPostMissionAwards restores original award color and font after desk-job name");
     require(g_commitCalls == 1 && g_waitKeyCalls == 1,
             "showPostMissionAwards displays exactly one desk-job award page");
 
     resetAwardState(comm, game);
-    game.campaignProgress = kCampaignDeath;
+    game.careerState = kCampaignDeath;
     showPostMissionAwards();
     require(g_fadeSteps.size() == 1 && g_fadeSteps[0] == kDeathFadeSteps &&
                 g_pics.size() == 1 && g_pics[0] == "death.pic",
-            "showPostMissionAwards shows the original death picture for campaignProgress 2");
+            "showPostMissionAwards shows the original death picture for careerState 2");
     require(sawText("horrible crash") && g_commitCalls == 1 && g_waitKeyCalls == 1,
             "showPostMissionAwards writes and waits on the original death message");
 
     resetAwardState(comm, game);
-    game.campaignProgress = kCampaignNone;
+    game.careerState = kCampaignNone;
     game.rank = kRankSecondLieutenant;
     game.totalScore = promoThresholds[kRankSecondLieutenant] + 1;
-    missionScore = medalThresholds[kMedalSilverStarIndex] + 1;
+    totalPoints = medalThresholds[kMedalSilverStarIndex] + 1;
     showPostMissionAwards();
     require(game.rank == kRankFirstLieutenant,
             "showPostMissionAwards promotes when total score strictly exceeds original threshold");
@@ -262,7 +206,7 @@ int main() {
     resetAwardState(comm, game);
     game.rank = kRankSecondLieutenant;
     game.totalScore = promoThresholds[kRankSecondLieutenant];
-    missionScore = medalThresholds[0];
+    totalPoints = medalThresholds[0];
     showPostMissionAwards();
     require(game.rank == kRankSecondLieutenant && game.medals == 0 &&
                 g_pics.empty() && g_commitCalls == 0 && g_waitKeyCalls == 0,
@@ -271,7 +215,7 @@ int main() {
     resetAwardState(comm, game);
     game.rank = kRankGeneral;
     game.totalScore = promoThresholds[kRankGeneral - 1] + 100000L;
-    missionScore = medalThresholds[kMedalHighestIndex] + 1;
+    totalPoints = medalThresholds[kMedalHighestIndex] + 1;
     game.medals = kMedalBitBase << kMedalHighestIndex;
     showPostMissionAwards();
     require(game.rank == kRankGeneral && game.medals == (kMedalBitBase << kMedalHighestIndex) &&

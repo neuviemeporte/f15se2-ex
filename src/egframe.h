@@ -3,19 +3,16 @@
 /* public interface of egframe.c */
 #include "inttype.h"
 
-void countermeasures(int16 eventType);
-void resetSimObjectLocks();
-void initWeaponLoadout(void);
+void updateMission(void);
+void releaseDecoy(int16 decoyType);
+void resupplyAircraft(void);
 void drawWeaponAmmo();
 void drawWeaponSelectMarker(int16 weaponIdx);
 void finalizeMission(int outcome);
-void scheduleEventCheck(int16 eventObjIdx, uint16 priority);
-void scheduleTimedEvent(ViewMode viewMode, int16 delay);
-void appendMapEvent(int16 eventType, int16 eventArg);
-void placeString(int16 waypointIdx);
-void initMissionStrings();
-int objectToScreen(int mapX, int mapY, int16 *outScreenX, int16 *outScreenY);
-int randomRange(int);
-int16 gunSpreadAngle(void);
+void directorViewObject(int16 viewObj, uint16 priority);
+void setDirectorView(ViewMode viewMode, int16 delay);
+void logMissionEvent(int16 eventType, int16 eventArg);
+void buildTargetLabel(int16 targetIdx);
+void loadMissionWorld();
 
 #endif /* F15_SE2_EGFRAME */

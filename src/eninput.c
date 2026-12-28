@@ -1,30 +1,24 @@
-/* eninput.c — input handling, compiled with /Gs */
+/* eninput.c — input handling */
 #include "slot.h"
-#include <dos.h>
-#include "log.h"
 #include "endata.h"
 #include "eninput.h"
 #include "shared/common.h"
 
+#include <stdlib.h>
+
 void waitForKeyOrJoy(void) {
-    int16 key = 0; /* joystick-button exit leaves key unset; 0 = don't treat as Alt-Q */
-    if (commData->setupUseJoy == 1) {
-        do {
-            if (misc_checkKeyBuf() == 0) {
-                break;
-            }
-        } while (misc_readJoystick(0) == 0);
-        if (misc_checkKeyBuf() != 0) {
-            goto done;
+    int16 key = 0; /* the joystick button leaves it at 0, which is not Alt-Q */
+    if (commonInfo->setupUseJoy == 1) {
+        while (misc_checkKeyBuf() != 0 && misc_readJoyButton(0) == 0) {
         }
+        if (misc_checkKeyBuf() == 0) {
+            key = (int16)misc_getKey();
+        }
+    } else {
+        key = (int16)misc_getKey();
     }
-    key = (int16)misc_getKey();
-done:
-    if (key == KEYCODE_ALTQ || quitFlag != 0) {
+    if (key == KEYCODE_ALTQ || cbreakHit != 0) {
         cleanup();
-        if (quitFlag != 0) {
-            restoreCbreakHandler();
-        }
         exit(0);
     }
 }

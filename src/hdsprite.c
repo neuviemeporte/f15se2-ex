@@ -5,7 +5,7 @@
 #include <SDL3/SDL.h>
 
 /* The radar ownship's on-scope footprint (320-space), matching the original 7x7
- * gauge icon (blitGaugeSprite). Raise for a larger ownship marker. */
+ * gauge icon (blitScopeSymbol). Raise for a larger ownship marker. */
 #define RADAR_OWNSHIP_FOOTPRINT 7
 
 /* Resolve an HD asset path to an absolute location next to the executable.
@@ -166,7 +166,7 @@ int hdsprite_drawRadarOwnship(float destX, float destY) {
  * skips the atlas), 0 to fall back. GPU-only; always 0 on the software backend. */
 
 /* Enemy aircraft, spun to the contact's relative heading (authored once nose-up).
- * altBand: 0 = co-altitude, 1 = below you, 2 = above you (egui.c). */
+ * altBand: 0 = co-altitude, 1 = below you, 2 = above you (egscope.c). */
 int hdsprite_drawRadarContact(int altBand, float cx, float cy, int angle16) {
     static R2DImage *img[3];
     static int tried[3];

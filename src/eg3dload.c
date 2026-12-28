@@ -1,9 +1,10 @@
+/* eg3dload.c - loading the 3D models, terrain tiles and map grids of a theater */
 #include "eg3dload.h"
 #include "egcode.h"
 #include "egdata.h"
+#include "egdraw.h"
 #include "egtacmap.h"
 #include "egtypes.h"
-#include "offsets.h"
 #include "log.h"
 #include "gfx_impl.h"
 #include "slot.h"
@@ -11,10 +12,71 @@
 #include "comm.h"
 #include "r3dmesh.h"
 
-#include <dos.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The objects of the map tiles */
+uint8 terrainObjBuf[MAX_TILE_DATA];
+#define TILE_OBJECT_AT(byteOffset) ((struct TileSceneObject *)(terrainObjBuf + (byteOffset)))
+int16 modelsSignatureFound;
+/* How many offsets photoPartOffsets got from the last photo file */
+size_t photoEntries;
+
+size_t regionShapeCount = 1;
+
+/* 3D-loader buffers/sizes. regionShapeOffsets: shape->offset table, fread up to regionShapeCount
+ * words. tileCounts: per-LOD vertex counts (5 entries, each <=0x20). tileObjectCounts:
+ * 5 LODs x 32 vertex words. */
+uint16 regionShapeOffsets[100] = {0};
+unsigned int shapeDataSize = 0;
+int16 tileFileSignature = SIGNATURE_3DT;
+uint16 tileCounts[5] = {32, 32, 32, 32, 32};
+uint16 tileObjectCounts[5][32] = {{0}};
+/* Where each part of the last photo file starts. The file gives photoEntries offsets,
+   then photoPartOffsets[photoEntries] gets the terminating size; section sizes are the
+   successive differences photoPartOffsets[i+1] - photoPartOffsets[i]. */
+int16 photoPartOffsets[32] = {0};
+size_t coordCountX = 0;
+size_t coordCountY = 0;
+size_t coordCountZ = 0;
+size_t sharedVertexCount = 0;
+int16 gridFileSignature = SIGNATURE_3DG;
+
+/* The terrain of each theater, load3DG() copies one of them into gridResWorld */
+extern const uint8 theaterGrids[8][64] = {
+    {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+     0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x11,
+     0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10},
+    {0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11,
+     0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10},
+    {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+     0x11, 0x11, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x10, 0x11, 0x04, 0x05, 0x06, 0x07, 0x11, 0x10,
+     0x10, 0x11, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10},
+    {0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x11, 0x10, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10,
+     0x10, 0x11, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x11, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10},
+    {0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+     0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x11, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x11, 0x11, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x11,
+     0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11},
+    {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+     0x10, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x10, 0x10, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x11, 0x11, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x10, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10},
+    {0x10, 0x11, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+     0x11, 0x10, 0x00, 0x01, 0x02, 0x03, 0x10, 0x10, 0x11, 0x10, 0x04, 0x05, 0x06, 0x07, 0x11, 0x11,
+     0x10, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x10, 0x10, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x10, 0x10},
+    {0x11, 0x11, 0x11, 0x10, 0x10, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11, 0x11, 0x10, 0x11, 0x11, 0x11,
+     0x11, 0x11, 0x00, 0x01, 0x02, 0x03, 0x11, 0x11, 0x11, 0x11, 0x04, 0x05, 0x06, 0x07, 0x10, 0x10,
+     0x11, 0x10, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x10, 0x11, 0x11, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x10,
+     0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x10, 0x10, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x10}};
 
 /* Private helpers for this translation unit. */
 bool load3D3(char *);
@@ -22,41 +84,41 @@ bool load3DT(char *);
 bool load3DG();
 
 static bool readItems(void *dst, size_t size, size_t count) {
-    return fileRead(dst, size, count, fileHandle) == count;
+    return fileRead(dst, size, count, diskFilePtr) == count;
 }
 
 static bool loadFailed(const char *msg) {
-    fileClose(fileHandle);
-    printError(msg);
+    closeFile(diskFilePtr);
+    showLoadError(msg);
     return false;
 }
 
 /* The tile, object and world files name each other's entries. */
 static bool checkRegion() {
     for (int lod = 0; lod < 5; lod++) {
-        for (int tile = 0; tile < sizes3dt[lod]; tile++) {
-            for (int obj = 0; obj < matrix3dt[lod][tile]; obj++) {
-                if (matrix3dt_2[lod][tile][obj].shape >= size3d3) {
-                    printError("Tile file names a missing object.");
+        for (int tile = 0; tile < tileCounts[lod]; tile++) {
+            for (int obj = 0; obj < tileObjectCounts[lod][tile]; obj++) {
+                if (terrainTileStarts[lod][tile][obj].shape >= regionShapeCount) {
+                    showLoadError("Tile file names a missing object.");
                     return false;
                 }
             }
         }
     }
-    bool shapesFound = g_landTargetId[0] < size3d3 && g_waterTargetId[0] < size3d3;
-    for (int i = 0; i < g_mapTargetCount; i++) {
-        if ((size_t)(g_mapTargets[i].nameIndex & 0x7f) >= size3d3) shapesFound = false;
+    bool shapesFound = groundWreckageObjectShape[0] < regionShapeCount && waterWreckShape[0] < regionShapeCount;
+    for (int i = 0; i < mapObjTotal; i++) {
+        if ((size_t)(targetObjectTable[i].objectIdx & OBJECT_ID_MASK) >= regionShapeCount) shapesFound = false;
     }
     if (!shapesFound) {
-        printError("World file names a missing object.");
+        showLoadError("World file names a missing object.");
         return false;
     }
-    for (int i = 0; i < g_mapPlaneCount; i++) {
-        const int weapon = g_simObjects[i].weaponType;
+    for (int i = 0; i < mapPlanesNumber; i++) {
+        const int weapon = mapPlaneList[i].weaponType;
         /* The flight time is the range divided by the speed. */
-        if (weapon < 0 || weapon >= (int)(sizeof(sams) / sizeof(sams[0])) ||
-            (sams[weapon].lockRange != 0 && sams[weapon].maxSpeed < 64)) {
-            printError("Bad aircraft weapon in world file.");
+        if (weapon < 0 || weapon >= (int)(sizeof(weaponSpecs) / sizeof(weaponSpecs[0])) ||
+            (weaponSpecs[weapon].lockRange != 0 && weaponSpecs[weapon].maxSpeed < 64)) {
+            showLoadError("Bad aircraft weapon in world file.");
             return false;
         }
     }
@@ -64,8 +126,7 @@ static bool checkRegion() {
 }
 
 bool load3DAll() {
-    if (!load3DG() || !load3DT(regnStr) || !load3D3(regnStr) || !checkRegion()) return false;
-    g_unusedLoadDoneFlag = 0;
+    if (!load3DG() || !load3DT(regionFileName) || !load3D3(regionFileName) || !checkRegion()) return false;
     return true;
 }
 
@@ -73,98 +134,96 @@ bool load3D3(char *fileName) {
     static const char truncated[] = "Object file is too short.";
     static const char photoTruncated[] = "photo.3d3 is too short.";
     char FAR *objDataEnd;
-    char FAR *dstPtr;
-    int16 slot, subCount, sub;
+    char FAR *writePos;
+    int16 targetIdx, photoIdx, partIdx;
     int chunk, dataSize;
-    strcpyFromDot(fileName, ".3D3");
-    if ((fileHandle = openFile(fileName, 0)) == NULL) {
-        printError("Open Error on *.3D3");
+    replaceExtension(fileName, ".3D3");
+    if ((diskFilePtr = openFile(fileName, 0)) == NULL) {
+        showLoadError("Open Error on *.3D3");
         return false;
     }
-    if (!readItems(&sign3d3, 2, 1)) return loadFailed(truncated);
-    if (sign3d3 != SIGNATURE_3D3) return loadFailed("Bad Obj file format.");
-    if (!readItems(&size3d3, 2, 1)) return loadFailed(truncated);
-    if (size3d3 > MAX_REGION_SHAPES) return loadFailed("Too many objects.");
-    if (!readItems(buf3d3, 2, size3d3) || !readItems(&size3d3_2, 2, 1)) return loadFailed(truncated);
-    if (size3d3_2 > AIRCRAFT_MODELS_OFFSET) return loadFailed("Object data too big.");
-    objDataEnd = g_world3dData + size3d3_2;
-    buf3d3[size3d3] = (uint16)size3d3_2;
-    /* Original bounced each chunk through a near buffer + movedata into the far
-     * object region; natively g_world3dData is a real buffer, read into it. */
-    for (dstPtr = g_world3dData; size3d3_2 != 0; size3d3_2 -= chunk, dstPtr += 0x800) {
-        chunk = (size3d3_2 >= 0x800) ? 0x800 : size3d3_2;
-        if (!readItems(dstPtr, 1, chunk)) return loadFailed(truncated);
+    if (!readItems(&modelsSignatureFound, 2, 1)) return loadFailed(truncated);
+    if (modelsSignatureFound != SIGNATURE_3D3) return loadFailed("Bad Obj file format.");
+    if (!readItems(&regionShapeCount, 2, 1)) return loadFailed(truncated);
+    if (regionShapeCount > MAX_REGION_SHAPES) return loadFailed("Too many objects.");
+    if (!readItems(regionShapeOffsets, 2, regionShapeCount) || !readItems(&shapeDataSize, 2, 1)) return loadFailed(truncated);
+    if (shapeDataSize > AIRCRAFT_MODELS_OFFSET) return loadFailed("Object data too big.");
+    objDataEnd = world3dData + shapeDataSize;
+    regionShapeOffsets[regionShapeCount] = (uint16)shapeDataSize;
+    for (writePos = world3dData; shapeDataSize != 0; shapeDataSize -= chunk, writePos += 0x800) {
+        chunk = (shapeDataSize >= 0x800) ? 0x800 : shapeDataSize;
+        if (!readItems(writePos, 1, chunk)) return loadFailed(truncated);
     }
-    if (!readItems(&size3d3_3, 1, 1)) return loadFailed(truncated);
-    if (size3d3_3 != 0) {
-        if (size3d3_3 > sizeof(buf3d3_1)) return loadFailed("Too many object vertices.");
-        if (!readItems(buf3d3_1, 1, size3d3_3) ||
-            !readItems(buf3d3_2, 1, size3d3_3) ||
-            !readItems(buf3d3_3, 1, size3d3_3) ||
-            !readItems(&size3d3_4, 1, 1)) return loadFailed(truncated);
-        if (size3d3_4 * 2 > sizeof(g_replayLog.vertexX)) return loadFailed("Too many X coordinates.");
-        if (!readItems(g_replayLog.vertexX, 2, size3d3_4) ||
-            !readItems(&size3d3_5, 1, 1)) return loadFailed(truncated);
-        if (size3d3_5 * 2 > sizeof(g_modelVertY)) return loadFailed("Too many Y coordinates.");
-        if (!readItems(g_modelVertY, 2, size3d3_5) ||
-            !readItems(&size3d3_6, 1, 1)) return loadFailed(truncated);
-        if (size3d3_6 * 2 > sizeof(g_modelVertZ)) return loadFailed("Too many Z coordinates.");
-        if (!readItems(g_modelVertZ, 2, size3d3_6)) return loadFailed(truncated);
+    if (!readItems(&sharedVertexCount, 1, 1)) return loadFailed(truncated);
+    if (sharedVertexCount != 0) {
+        if (sharedVertexCount > sizeof(objectPointXSlots)) return loadFailed("Too many object vertices.");
+        if (!readItems(objectPointXSlots, 1, sharedVertexCount) ||
+            !readItems(objectPointYSlots, 1, sharedVertexCount) ||
+            !readItems(objectPointZSlots, 1, sharedVertexCount) ||
+            !readItems(&coordCountX, 1, 1)) return loadFailed(truncated);
+        if (coordCountX * 2 > sizeof(pointVertPoolOfX)) return loadFailed("Too many X coordinates.");
+        if (!readItems(pointVertPoolOfX, 2, coordCountX) ||
+            !readItems(&coordCountY, 1, 1)) return loadFailed(truncated);
+        if (coordCountY * 2 > sizeof(pointVertPoolOfY)) return loadFailed("Too many Y coordinates.");
+        if (!readItems(pointVertPoolOfY, 2, coordCountY) ||
+            !readItems(&coordCountZ, 1, 1)) return loadFailed(truncated);
+        if (coordCountZ * 2 > sizeof(pointVertPoolOfZ)) return loadFailed("Too many Z coordinates.");
+        if (!readItems(pointVertPoolOfZ, 2, coordCountZ)) return loadFailed(truncated);
     }
-    fileClose(fileHandle);
-    for (size_t i = 0; i < size3d3_3; i++) {
-        if (buf3d3_1[i] >= size3d3_4 || buf3d3_2[i] >= size3d3_5 || buf3d3_3[i] >= size3d3_6) {
-            printError("Bad object vertex.");
+    closeFile(diskFilePtr);
+    for (size_t i = 0; i < sharedVertexCount; i++) {
+        if (objectPointXSlots[i] >= coordCountX || objectPointYSlots[i] >= coordCountY || objectPointZSlots[i] >= coordCountZ) {
+            showLoadError("Bad object vertex.");
             return false;
         }
     }
-    dataSize = (int)(objDataEnd - g_world3dData);
-    for (int i = 0; i < (int)size3d3; i++) {
-        if (!r3dmesh_check((const uint8 *)g_world3dData, dataSize, buf3d3[i], (int)size3d3_3)) {
+    dataSize = (int)(objDataEnd - world3dData);
+    for (int i = 0; i < (int)regionShapeCount; i++) {
+        if (!r3dmesh_check((const uint8 *)world3dData, dataSize, regionShapeOffsets[i], (int)sharedVertexCount)) {
             printBadModel(fileName, i);
             return false;
         }
     }
-    while ((fileHandle = openFile("photo.3d3", 0)) == NULL) {
+    while ((diskFilePtr = openFile("photo.3d3", 0)) == NULL) {
         setDrawColor(COLOR_BLACK);
-        fillRectBoth(0, 40, 319, 45);
-        drawStringBothPages("Please insert F15 Disk B", 108, 40, 0x0f);
+        fillRectBoth(0, 40, SCREEN_MAXX, 45);
+        drawStringBothPages("Please insert F15 Disk B", 108, 40, COLOR_WHITE);
         gfx_flipPage();
         misc_getKey();
     }
-    fileClose(fileHandle); /* close the disk-B presence probe; reopened per-slot below */
+    closeFile(diskFilePtr); /* close the disk-B presence probe; reopened for each target below */
     gfx_waitRetrace();
-    for (slot = 0; slot < 2; slot++) {
-        if ((subCount = g_targetSlots[slot].flags >> 8) != 0) {
-            fileHandle = openFile("photo.3d3", 0);
-            if (!readItems(&sign3d3, 2, 1)) return loadFailed(photoTruncated);
-            if (sign3d3 != SIGNATURE_3D3) return loadFailed("Bad photo.3d3 file format.");
-            if (!readItems(&size3d3_7, 2, 1)) return loadFailed(photoTruncated);
+    for (targetIdx = 0; targetIdx < 2; targetIdx++) {
+        if ((photoIdx = targetData[targetIdx].missionCode >> 8) != 0) {
+            diskFilePtr = openFile("photo.3d3", 0);
+            if (!readItems(&modelsSignatureFound, 2, 1)) return loadFailed(photoTruncated);
+            if (modelsSignatureFound != SIGNATURE_3D3) return loadFailed("Bad photo.3d3 file format.");
+            if (!readItems(&photoEntries, 2, 1)) return loadFailed(photoTruncated);
             /* The end offset is stored behind the table. */
-            if (size3d3_7 >= sizeof(g_modelOffsetTable) / sizeof(g_modelOffsetTable[0])) {
+            if (photoEntries >= sizeof(photoPartOffsets) / sizeof(photoPartOffsets[0])) {
                 return loadFailed("Too many objects in photo.3d3.");
             }
-            if (subCount < 0 || (size_t)subCount >= size3d3_7) return loadFailed("Target is missing in photo.3d3.");
-            if (!readItems(g_modelOffsetTable, 2, size3d3_7) ||
-                !readItems(&size3d3_2, 2, 1)) return loadFailed(photoTruncated);
-            g_modelOffsetTable[size3d3_7] = (int16)size3d3_2;
-            for (sub = 0; sub <= subCount; sub++) {
-                chunk = (uint16)g_modelOffsetTable[sub + 1] - (uint16)g_modelOffsetTable[sub];
+            if (photoIdx < 0 || (size_t)photoIdx >= photoEntries) return loadFailed("Target is missing in photo.3d3.");
+            if (!readItems(photoPartOffsets, 2, photoEntries) ||
+                !readItems(&shapeDataSize, 2, 1)) return loadFailed(photoTruncated);
+            photoPartOffsets[photoEntries] = (int16)shapeDataSize;
+            for (partIdx = 0; partIdx <= photoIdx; partIdx++) {
+                chunk = (uint16)photoPartOffsets[partIdx + 1] - (uint16)photoPartOffsets[partIdx];
                 if (chunk < 0) return loadFailed("Bad object offsets in photo.3d3.");
                 /* The original keeps only the last part of a target over 0x800 bytes. */
-                if (objDataEnd + chunk > g_world3dData + AIRCRAFT_MODELS_OFFSET) return loadFailed("ObjData overflow");
+                if (objDataEnd + chunk > world3dData + AIRCRAFT_MODELS_OFFSET) return loadFailed("ObjData overflow");
                 if (!readItems(objDataEnd, 1, chunk)) return loadFailed(photoTruncated);
             }
             if (!r3dmesh_check((const uint8 *)objDataEnd, chunk, 0, 0)) {
-                fileClose(fileHandle);
-                printBadModel("photo.3d3", subCount);
+                closeFile(diskFilePtr);
+                printBadModel("photo.3d3", photoIdx);
                 return false;
             }
             objDataEnd += chunk;
-            if (slot == 0) {
-                buf3d3[size3d3 + 1] = (uint16)(buf3d3[size3d3] + chunk);
+            if (targetIdx == 0) {
+                regionShapeOffsets[regionShapeCount + 1] = (uint16)(regionShapeOffsets[regionShapeCount] + chunk);
             }
-            fileClose(fileHandle);
+            closeFile(diskFilePtr);
         }
     }
     return true;
@@ -172,85 +231,84 @@ bool load3D3(char *fileName) {
 
 bool load3DT(char *fileName) {
     static const char truncated[] = "Tile file is too short.";
-    int16 shape, cat, byteOff, tile, obj;
-    strcpyFromDot(fileName, ".3dT");
-    if ((fileHandle = openFile(fileName, 0)) == NULL) {
-        printError("Open Error on *.3DT");
+    int16 shape, cat, dataPos, tile, itemNum;
+    replaceExtension(fileName, ".3dT");
+    if ((diskFilePtr = openFile(fileName, 0)) == NULL) {
+        showLoadError("Open Error on *.3DT");
         return false;
     }
-    if (!readItems(&sign3dt, 2, 1)) return loadFailed(truncated);
-    if (sign3dt != SIGNATURE_3DT) return loadFailed("Bad Tile file format.");
-    memset(matrix3dt, 0, sizeof(matrix3dt)); /* a tile that is not in the file is empty */
-    if (!readItems(sizes3dt, 2, 5)) return loadFailed(truncated);
+    if (!readItems(&tileFileSignature, 2, 1)) return loadFailed(truncated);
+    if (tileFileSignature != SIGNATURE_3DT) return loadFailed("Bad Tile file format.");
+    memset(tileObjectCounts, 0, sizeof(tileObjectCounts)); /* a tile that is not in the file is empty */
+    if (!readItems(tileCounts, 2, 5)) return loadFailed(truncated);
     for (cat = 0; cat < 5; cat++) {
-        if (sizes3dt[cat] > MAX_TILES) return loadFailed("Too many tiles.");
-        if (!readItems(matrix3dt[cat], 2, sizes3dt[cat])) return loadFailed(truncated);
+        if (tileCounts[cat] > MAX_TILES) return loadFailed("Too many tiles.");
+        if (!readItems(tileObjectCounts[cat], 2, tileCounts[cat])) return loadFailed(truncated);
     }
-    byteOff = 0;
-#define GET_MATRIX(BYTE_OFFSET) ((struct TileSceneObject *)(buf_3dt + BYTE_OFFSET))
+    dataPos = 0;
     for (cat = 0; cat < 5; cat++) {
-        for (tile = 0; sizes3dt[cat] > tile; tile++) {
-            matrix3dt_2[cat][tile] = GET_MATRIX(byteOff);
-            for (obj = 0; matrix3dt[cat][tile] > obj; obj++) {
-                if ((byteOff + sizeof(struct TileSceneObject)) > MAX_TILE_DATA) return loadFailed("Too much tile data");
-                if (!readItems(&GET_MATRIX(byteOff)->x, 2, 1) ||
-                    !readItems(&GET_MATRIX(byteOff)->y, 2, 1) ||
-                    !readItems(&GET_MATRIX(byteOff)->z, 2, 1) ||
+        for (tile = 0; tile < tileCounts[cat]; tile++) {
+            terrainTileStarts[cat][tile] = TILE_OBJECT_AT(dataPos);
+            for (itemNum = 0; itemNum < tileObjectCounts[cat][tile]; itemNum++) {
+                if (dataPos + sizeof(struct TileSceneObject) > MAX_TILE_DATA) return loadFailed("Too much tile data");
+                if (!readItems(&TILE_OBJECT_AT(dataPos)->x, 2, 1) ||
+                    !readItems(&TILE_OBJECT_AT(dataPos)->y, 2, 1) ||
+                    !readItems(&TILE_OBJECT_AT(dataPos)->z, 2, 1) ||
                     !readItems(&shape, 2, 1)) return loadFailed(truncated);
-                GET_MATRIX(byteOff)->shape = (uint8)shape;
-                byteOff += (int16)sizeof(struct TileSceneObject);
+                TILE_OBJECT_AT(dataPos)->shape = (uint8)shape;
+                dataPos += sizeof(struct TileSceneObject);
             }
         }
     }
-    fileClose(fileHandle);
+    closeFile(diskFilePtr);
     return true;
 }
 
 bool load3DG() {
-    strcpyFromDot(regnStr, ".3dG");
-    while ((fileHandle = openFile(regnStr, 0)) == NULL) {
-        drawStringBothPages("Please insert scenario disk", 104, 40, 0x0f);
-        drawStringBothPages("  Press a key when ready", 104, 50, 0x0f);
+    replaceExtension(regionFileName, ".3dG");
+    while ((diskFilePtr = openFile(regionFileName, 0)) == NULL) {
+        drawStringBothPages("Please insert scenario disk", 104, 40, COLOR_WHITE);
+        drawStringBothPages("  Press a key when ready", 104, 50, COLOR_WHITE);
         gfx_flipPage();
         misc_getKey();
     }
     gfx_waitRetrace();
-    if (!readItems(&sign3dg, 2, 1)) return loadFailed("Grid file is too short.");
-    if (sign3dg != SIGNATURE_3DG) return loadFailed("Bad Grid file format.");
-    if (!readItems(buf1_3dg, 1, 16) ||
-        !readItems(buf1_3dg, 1, 0x100) ||
-        !readItems(buf2_3dg, 1, 0x200) ||
-        !readItems(buf3_3dg, 1, 0x200) ||
-        !readItems(buf4_3dg, 1, 0x200)) return loadFailed("Grid file is too short.");
-    fileClose(fileHandle);
+    if (!readItems(&gridFileSignature, 2, 1)) return loadFailed("Grid file is too short.");
+    if (gridFileSignature != SIGNATURE_3DG) return loadFailed("Bad Grid file format.");
+    if (!readItems(gridRes3, 1, 16) ||
+        !readItems(gridRes3, 1, 0x100) ||
+        !readItems(gridRes2, 1, 0x200) ||
+        !readItems(gridRes1, 1, 0x200) ||
+        !readItems(gridRes0, 1, 0x200)) return loadFailed("Grid file is too short.");
+    closeFile(diskFilePtr);
     for (int i = 0; i < 0x200; i++) {
-        if ((i < 0x100 && buf1_3dg[i] >= MAX_TILES) || buf2_3dg[i] >= MAX_TILES ||
-            buf3_3dg[i] >= MAX_TILES || buf4_3dg[i] >= MAX_TILES) {
-            printError("Bad tile number in grid file.");
+        if ((i < 0x100 && gridRes3[i] >= MAX_TILES) || gridRes2[i] >= MAX_TILES ||
+            gridRes1[i] >= MAX_TILES || gridRes0[i] >= MAX_TILES) {
+            showLoadError("Bad tile number in grid file.");
             return false;
         }
     }
-    memcpy(g_topLodGrid, g_theaterGrids + ((gameData->theater & 7) * 64), 64);
+    memcpy(gridResWorld, theaterGrids[gameVars->theater & 7], 64);
     return true;
 }
 
 void printBadModel(const char *fileName, int shape) {
     char msg[40];
     snprintf(msg, sizeof(msg), "Bad object %d in %s.", shape, fileName);
-    printError(msg);
+    showLoadError(msg);
 }
 
-void printError(const char *msg) {
+void showLoadError(const char *msg) {
     LogError(("%s", msg));
-    drawStringBothPages(msg, 0, 96, 0xf);
+    drawStringBothPages(msg, 0, 96, COLOR_WHITE);
     gfx_flipPage();
     misc_getKey();
 }
 
-void strcpyFromDot(char *dst, const char *src) {
+void replaceExtension(char *path, const char *extension) {
     char ch;
-    while ((ch = *dst) != '.' && ch != 0) {
-        dst++;
+    while ((ch = *path) != '.' && ch != 0) {
+        path++;
     }
-    strcpy(dst, src);
+    strcpy(path, extension);
 }

@@ -55,11 +55,11 @@ int main() {
     // flight the buttons read as not-pressed, and in menu mode the slot is inert
     // (menu accept/cancel is edge-handled by the event pump, not this slot).
     input_setMode(INPUT_MODE_FLIGHT);
-    require(misc_readJoystick(kFireButtonGuns) == kNoJoystickButton &&
-                misc_readJoystick(kFireButtonMissiles) == kNoJoystickButton,
+    require(misc_readJoyButton(kFireButtonGuns) == kNoJoystickButton &&
+                misc_readJoyButton(kFireButtonMissiles) == kNoJoystickButton,
             "misc_readJoystick reports no fire buttons with no joystick attached");
     input_setMode(INPUT_MODE_MENU);
-    require(misc_readJoystick(kFireButtonGuns) == kNoJoystickButton,
+    require(misc_readJoyButton(kFireButtonGuns) == kNoJoystickButton,
             "misc_readJoystick stays inert in menu mode");
 
     require(audio_setup(kAudioSampleSegment, kAudioVariantSelector) == kNoAudioError,

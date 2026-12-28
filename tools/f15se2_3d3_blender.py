@@ -812,14 +812,14 @@ def decode_shape(stream: bytes, shared_pool: Optional[Dict[str, Any]]) -> Dict[s
 # ==========================================================================
 # Display-list ENCODER (Blender geometry -> shape bytes).
 #
-# Minimal grammar the runtime (eg3drast.c processSceneObject) accepts:
+# Minimal grammar the runtime (eg3drast.c drawSceneObject) accepts:
 #   render_mode u8; header u8 (0x40 = depth-sorted, 0 face-normals so every
 #   primitive is visible); inline vertices (u16 mask 0xffff + 3*s16); edge table
 #   (u16 mask + va + vb); primitive list (face op 0x01 referencing EDGE indices +
 #   color; line op 0x00 + u16 mask + edge + color). Faces bound the fill by edges.
 # ==========================================================================
-_MAX_EDGE_RECORDS = 0x1040 // 0x1A   # flt15_buf2 EdgeRec slots
-_MAX_INLINE_VERTICES = 120           # g_vtxCamX, less the near-clip slot
+_MAX_EDGE_RECORDS = 0x1040 // 0x1A   # scratchBuf EdgeRec slots
+_MAX_INLINE_VERTICES = 120           # vtxCamX, less the near-clip slot
 _MAX_FACE_EDGES = 32                 # R3DMESH_MAX_FACE_EDGES
 _VIS_MASK_ALWAYS = 0xFFFF
 

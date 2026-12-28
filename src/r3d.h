@@ -19,15 +19,15 @@
 #include "inttype.h"
 
 /* Opaque mesh handle: identity wrapper over the raw display-list model pointer
- * (g_world3dData + offset). r3dmesh decodes it into a Mesh for upload. */
+ * (world3dData + offset). r3dmesh decodes it into a Mesh for upload. */
 typedef void *R3DMesh;
 
-/* Per-scene state — mirrors setup3DTransform's inputs: the
- * viewport descriptor (g_viewParams / g_targetViewParams), the view orientation
+/* Per-scene state — mirrors beginScene's inputs: the
+ * viewport descriptor (viewParams / targetViewParams), the view orientation
  * angles + position, and the renderScene flag (1 = main scene with the
  * background sphere + shared-vertex precompute, 0 = MFD/target sub-view). */
 typedef struct {
-    const int16 *viewport;
+    const struct PageDesc *viewport;
     int angleX, angleY, angleZ;
     int posX, posY, posZ;
     int renderScene;
@@ -56,7 +56,7 @@ typedef struct {
  * explosion sparks) — real 3D geometry, drawn like a model "line" primitive:
  * depth-sorted/occluded (software) and z-tested + fogged (GL). Endpoints are in
  * the scene's integer camera space — the (screen-X axis, screen-Y axis, depth)
- * triple transformAndCullObject produces (g_camBaseX / g_camTransX / g_camTransY),
+ * triple transformAndCullObject produces (g_camBaseX / camTransX / camTransY),
  * so a line consumes the exact coords models do. `color` is a final VGA palette
  * index (effect colours are palette indices, not colorLut bytes). */
 typedef struct {

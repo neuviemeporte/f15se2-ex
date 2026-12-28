@@ -49,7 +49,6 @@ int g_getKeyResult = kKeyboardSafeKey;
 int g_getKeyCalls = 0;
 int g_joystickCalls = 0;
 int g_cleanupCalls = 0;
-int g_restoreCbreakCalls = 0;
 
 void require(bool condition, const char *message) {
     if (!condition) {
@@ -76,8 +75,8 @@ void setJoystickScript(const int *values, int count) {
 
 void resetInputState(struct GameComm &comm) {
     std::memset(&comm, 0, sizeof(comm));
-    commData = &comm;
-    quitFlag = 0;
+    commonInfo = &comm;
+    cbreakHit = 0;
     g_checkScriptLen = 0;
     g_checkScriptPos = 0;
     g_joystickScriptLen = 0;
@@ -86,13 +85,11 @@ void resetInputState(struct GameComm &comm) {
     g_getKeyCalls = 0;
     g_joystickCalls = 0;
     g_cleanupCalls = 0;
-    g_restoreCbreakCalls = 0;
 }
 
 } // namespace
 
-struct GameComm *commData = nullptr;
-struct Game *gameData = nullptr;
+uint8 cbreakHit = 0;
 
 int FAR CDECL misc_checkKeyBuf(void) {
     if (g_checkScriptPos < g_checkScriptLen) return g_checkScript[g_checkScriptPos++];
@@ -104,7 +101,7 @@ int FAR CDECL misc_getKey(void) {
     return g_getKeyResult;
 }
 
-int FAR CDECL misc_readJoystick(int16 axis) {
+int FAR CDECL misc_readJoyButton(int16 axis) {
     require(axis == kJoystickButtonAxis, "waitForKeyOrJoy reads original joystick button axis");
     ++g_joystickCalls;
     if (g_joystickScriptPos < g_joystickScriptLen) return g_joystickScript[g_joystickScriptPos++];
@@ -112,7 +109,6 @@ int FAR CDECL misc_readJoystick(int16 axis) {
 }
 
 void cleanup(void) { ++g_cleanupCalls; }
-void restoreCbreakHandler(void) { ++g_restoreCbreakCalls; }
 
 int main() {
     struct GameComm comm = {};
@@ -146,7 +142,7 @@ int main() {
     require(g_joystickCalls == kExpectedTwoCalls && g_getKeyCalls == kExpectedSingleCall,
             "waitForKeyOrJoy polls joystick while original key-buffer check stays nonzero");
 
-    // The Alt-Q / quitFlag exit paths call exit(); observing them needs forked children (POSIX-only).
+    // The Alt-Q / cbreakHit exit paths call exit(); observing them needs forked children (POSIX-only).
 #if !defined(_WIN32)
     resetInputState(comm);
     g_getKeyResult = KEYCODE_ALTQ;
@@ -163,22 +159,22 @@ int main() {
             "waitForKeyOrJoy preserves original Alt-Q cleanup and exit path");
 
     resetInputState(comm);
-    quitFlag = kQuitFlagSet;
+    cbreakHit = kQuitFlagSet;
     child = fork();
-    require(child >= 0, "test should be able to fork for quitFlag exit behavior");
+    require(child >= 0, "test should be able to fork for cbreakHit exit behavior");
     if (child == 0) {
         waitForKeyOrJoy();
         std::exit(kTestFailureExitCode);
     }
     status = 0;
     require(waitpid(child, &status, 0) == child,
-            "parent should wait for quitFlag exit child");
+            "parent should wait for cbreakHit exit child");
     require(WIFEXITED(status) && WEXITSTATUS(status) == kChildExitOk,
-            "waitForKeyOrJoy preserves original quitFlag restore/exit path");
+            "waitForKeyOrJoy preserves original cbreakHit restore/exit path");
 
     resetInputState(comm);
     comm.setupUseJoy = kJoystickEnabled;
-    quitFlag = kQuitFlagSet;
+    cbreakHit = kQuitFlagSet;
     {
         const int keyStates[] = {kKeyBuffered, kKeyBuffered, kKeyBuffered};
         const int joystickStates[] = {kKeyBuffered};

@@ -73,7 +73,7 @@ Edge sortedEdge(int a, int b) {
 }
 
 /* The color of a face by day, in the same way as the game: through the first of
- * g_colorPalettes, which only changes color 5, and then the palette in flight. */
+ * colorPalettes, which only changes color 5, and then the palette in flight. */
 Color faceColor(int color) {
     static const Bytes palette = defaultPalette(8);
     const size_t base = static_cast<size_t>(color == 5 ? 0 : color) * 3;

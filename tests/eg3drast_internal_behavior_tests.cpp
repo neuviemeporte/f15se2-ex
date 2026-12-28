@@ -1,7 +1,7 @@
 // Software-rasterizer internals (eg3drast.c) behavior tests.
 //
-// The tested primitives (udiv32by16/hsine/q15hi/projectVertexToScreen/clip*/
-// rasterizeEdgeSpan/drawPolygonOutline/drawFlatHorizon/...) are `static` inside
+// The tested primitives (udiv32by16/hsine/mulQ15/projectVertexToScreen/clip*/
+// rasterizeEdge/fillPolygon/drawFlatHorizon/...) are `static` inside
 // eg3drast.c, so this TU #includes the .c directly (SOURCES isolation) — LINK_CORE
 // cannot reach file-local symbols. The inline gfx_*/drawClipLineGlobal stubs are
 // legitimate output observers for the rasterizer, not LINK_CORE collisions. The
@@ -12,7 +12,24 @@
 
 #include "../src/eg3drast.c"
 
-/* Backs egdata.c's regnStr global (defined in stdata.c, not linked here). MSVC
+// Owned by files that this test does not compile.
+int16 viewCenterX = 160;
+int16 viewCenterY = 100;
+size_t coordCountX = 0;
+size_t coordCountY = 0;
+size_t coordCountZ = 0;
+size_t sharedVertexCount = 0;
+uint8 halfScaleRender = 0;
+uint8 extraScaleShift = 0;
+uint8 dacSupported = 0;
+int16 cullPaddingTableX[16] = {2, 44, 172, 344, 685, 1368, 2736, 5472,
+                            2, 30, 117, 233, 465, 929, 1857, 3714};
+int16 cullPaddingTableY[32] = {3, 50, 197, 394, 786, 1570, 3139, 6278,
+                            2, 26, 101, 202, 403, 805, 1609, 3217,
+                            4, 83, 325, 650, 1297, 2590, 5179, 10358,
+                            2, 31, 120, 240, 478, 955, 1910, 3820};
+
+/* Backs egdata.c's regionFileName global (defined in stdata.c, not linked here). MSVC
  * links whole objects so this reference needs a definition; unused by the test. */
 char aRegn_xxx[] = "regn.xxx";
 
@@ -144,7 +161,6 @@ enum Eg3dRastInternalOriginalUnsignedConstant : unsigned {
 int g_gfxSetColorCalls = 0;
 int g_gfxDirtyRectCalls = 0;
 int g_gfxDrawLineCalls = 0;
-int g_gfxNop22Calls = 0;
 int g_drawClipLineCalls = 0;
 int g_lastGfxColor = 0;
 int g_lastDirtyYMin = 0;
@@ -162,7 +178,6 @@ void resetDrawStubs() {
     g_gfxSetColorCalls = 0;
     g_gfxDirtyRectCalls = 0;
     g_gfxDrawLineCalls = 0;
-    g_gfxNop22Calls = 0;
     g_drawClipLineCalls = 0;
     g_lastGfxColor = 0;
     g_lastDirtyYMin = 0;
@@ -171,13 +186,13 @@ void resetDrawStubs() {
 }
 
 void resetRasterState() {
-    g_clipMaxX = kClipMaxX;
-    g_clipMaxY = kClipMaxY;
-    g_dirtyRectMinY = kDirtyUnset;
-    g_dirtyRectMaxY = kDirtyClearedMax;
+    clipMaxX = kClipMaxX;
+    clipMaxY = kClipMaxY;
+    dirtyRectMinY = kDirtyUnset;
+    dirtyRectMaxY = kDirtyClearedMax;
     for (int y = 0; y < 220; ++y) {
-        g_spanBuf.minX[y] = -1;
-        g_spanBuf.maxX[y] = 0;
+        spanBuf.minX[y] = -1;
+        spanBuf.maxX[y] = 0;
     }
 }
 
@@ -192,54 +207,54 @@ void writeLe16(unsigned char *p, int value) {
 }
 
 void setIdentityViewMatrix() {
-    std::memset(g_viewRotMatrix, 0, sizeof(g_viewRotMatrix));
-    g_viewRotMatrix[0] = kIdentityQ15;
-    g_viewRotMatrix[4] = kIdentityQ15;
-    g_viewRotMatrix[8] = kIdentityQ15;
+    std::memset(viewRotMatrix, 0, sizeof(viewRotMatrix));
+    viewRotMatrix[0] = kIdentityQ15;
+    viewRotMatrix[4] = kIdentityQ15;
+    viewRotMatrix[8] = kIdentityQ15;
 }
 
 void setIdentityObjectMatrix() {
-    std::memset(g_objCombinedMatrix, 0, sizeof(g_objCombinedMatrix));
-    g_objCombinedMatrix[0] = kIdentityQ15;
-    g_objCombinedMatrix[4] = kIdentityQ15;
-    g_objCombinedMatrix[8] = kIdentityQ15;
+    std::memset(objCombinedMatrix, 0, sizeof(objCombinedMatrix));
+    objCombinedMatrix[0] = kIdentityQ15;
+    objCombinedMatrix[4] = kIdentityQ15;
+    objCombinedMatrix[8] = kIdentityQ15;
 }
 
 void resetSceneState() {
     resetDrawStubs();
     setIdentityViewMatrix();
     setIdentityObjectMatrix();
-    g_overlayCenterX = g_overlayBaseX;
-    g_overlayCenterY = g_overlayBaseY;
-    g_halfScaleRender = 0;
-    g_hudVisible = 0;
-    g_objRenderMode = kRenderMode;
-    g_objRelX = 0;
-    g_objRelY = kSceneRelY;
-    g_objTransform[0] = 0;
-    g_objTransform[1] = 0;
-    g_objTransform[2] = 0;
-    g_objTransform[3] = 0;
+    curPaddingX = cullPaddingTableX;
+    curPaddingY = cullPaddingTableY;
+    halfScaleRender = 0;
+    cockpitVisible = 0;
+    objSizeClass = kRenderMode;
+    objRelX = 0;
+    objRelY = kSceneRelY;
+    objTransform[0] = 0;
+    objTransform[1] = 0;
+    objTransform[2] = 0;
+    objTransform[3] = 0;
     g_camBaseX = 0;
-    g_camTransXLo = 0;
-    g_camTransXHi = 0;
-    g_camTransYLo = 0;
-    g_camTransYHi = kSceneDepthHi;
-    g_objShade = 0;
-    g_objHasRotation = 0;
-    g_posVisibleFlag = 0;
-    g_sortedObjCount = 0;
-    g_curLod = 0;
-    g_detailLevel = 2;
-    g_viewPosX = 0;
-    g_viewPosY = 0;
-    g_viewPosZ = 0;
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_dacSupported = 0;
-    g_modelWideVtxFlag = 0;
-    g_vtxSignMask.Lo = kVisibilityMaskLo;
-    g_vtxSignMask.Hi = 0;
+    camTransXLo = 0;
+    camTransXHi = 0;
+    camTransYLo = 0;
+    camTransYHi = kSceneDepthHi;
+    objShade = 0;
+    objHasRotation = 0;
+    insideObjectCount = 0;
+    sortedObjCount = 0;
+    mapDetailLevel = 0;
+    graphicsDetails = 2;
+    viewPosX = 0;
+    viewPosY = 0;
+    viewPosZ = 0;
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    dacSupported = 0;
+    modelWidePlaneMasks = 0;
+    visiblePlanesLo = kVisibilityMaskLo;
+    visiblePlanesHi = 0;
 }
 
 } // namespace
@@ -261,10 +276,6 @@ void FAR CDECL gfx_drawLine(uint16 x1, uint16 y1, uint16 x2, uint16 y2) {
     g_lastLine[1] = y1;
     g_lastLine[2] = x2;
     g_lastLine[3] = y2;
-}
-
-void FAR CDECL gfx_nop22(void) {
-    ++g_gfxNop22Calls;
 }
 
 int far drawClipLineGlobal(void) {
@@ -317,12 +328,12 @@ int main() {
                 imul16(-32768, -32768) == 1073741824L,
             "native 16-bit multiply preserves signed boundary products");
 
-    require(hsine(0) == 0 &&
-                hcosine(0) == kIdentityQ15 &&
-                hsine(kQuarterTurnAngle) == kIdentityQ15 &&
-                hsine(kHalfTurnAngle) == 0,
+    require(sineOf(0) == 0 &&
+                cosineOf(0) == kIdentityQ15 &&
+                sineOf(kQuarterTurnAngle) == kIdentityQ15 &&
+                sineOf(kHalfTurnAngle) == 0,
             "local sine/cosine table helper matches cardinal angles");
-    require(q15hi(kIdentityQ15, kIdentityQ15) == kQ15ZeroAngleProduct,
+    require(mulQ15(kIdentityQ15, kIdentityQ15) == kQ15ZeroAngleProduct,
             "q15hi keeps the high word of the doubled Q15 product");
     require(q15sum(kIdentityQ15, kIdentityQ15, kIdentityQ15, kIdentityQ15, 0) == kIdentityQ15 &&
                 q15sum(-kIdentityQ15, kIdentityQ15, kIdentityQ15, kIdentityQ15, 1) == -kIdentityQ15,
@@ -336,32 +347,22 @@ int main() {
 
     {
         unsigned char lodStream[8] = {};
-        writeLe16(colorLut + 0x10, 100);
+        lodDistances[0] = 100;
         lodStream[0] = kLodSkipOpcode;
         writeLe16(lodStream + 1, kLodLongAdvance);
         lodStream[3] = 0;
-        g_extraScaleShift = 0;
-        g_objDistance = 50;
-        g_modelStreamPtr = reinterpret_cast<char *>(lodStream);
+        extraScaleShift = 0;
+        objDistance = 50;
+        modelStreamPtr = reinterpret_cast<char *>(lodStream);
         advanceModelPointerLod();
-        require(g_modelStreamPtr == reinterpret_cast<char *>(lodStream + kLodShortAdvance),
+        require(modelStreamPtr == reinterpret_cast<char *>(lodStream + kLodShortAdvance),
                 "advanceModelPointerLod preserves the original near-distance three-byte LOD advance");
 
-        g_objDistance = 200;
-        g_modelStreamPtr = reinterpret_cast<char *>(lodStream);
+        objDistance = 200;
+        modelStreamPtr = reinterpret_cast<char *>(lodStream);
         advanceModelPointerLod();
-        require(g_modelStreamPtr == reinterpret_cast<char *>(lodStream + kLodLongAdvance),
+        require(modelStreamPtr == reinterpret_cast<char *>(lodStream + kLodLongAdvance),
                 "advanceModelPointerLod preserves the original far-distance table-skip advance");
-    }
-
-    {
-        unsigned char opcodeStream[] = {static_cast<unsigned char>(kTransformOpcodeBase | kTransformOpcodeIndex)};
-        g_modelStreamPtr = reinterpret_cast<char *>(opcodeStream);
-        g_spinAngle = kSpinAngle;
-        g_objTransform[kTransformOpcodeIndex] = 0;
-        storeObjTransformByOpcode();
-        require(g_objTransform[kTransformOpcodeIndex] == kSpinAngle,
-                "storeObjTransformByOpcode writes spinAngle to the original opcode-selected transform slot");
     }
 
     setVtxDepth(3, kDepthPacked);
@@ -370,10 +371,10 @@ int main() {
                 getVtxDepth(3) == kDepthPacked,
             "vertex depth pack/unpack uses the original low/high word layout");
 
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_halfScaleRender = 0;
-    g_extraScaleShift = 0;
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    halfScaleRender = 0;
+    extraScaleShift = 0;
     VCAMX(0) = 0x10000L;
     VCAMY(0) = -0x10000L;
     setDepthWords(0, 0, 1);
@@ -387,8 +388,8 @@ int main() {
                 vtxScratch.vproj.y.v[1] == kProjectedInvalidCoord,
             "projectVertexToScreen marks non-positive depth with the DOS invalid coordinate");
 
-    g_clipMaxX = kClipMaxX;
-    g_clipMaxY = kClipMaxY;
+    clipMaxX = kClipMaxX;
+    clipMaxY = kClipMaxY;
     require(clipComputeOutcode(10, 10) == 0 &&
                 (clipComputeOutcode(-1, 10) & kClipLeftBit) &&
                 (clipComputeOutcode(kClipMaxX + 1, 10) & kClipRightBit) &&
@@ -408,60 +409,60 @@ int main() {
             "pointOnClipEdge recognizes exact clip rectangle edges");
     {
         int outY = 0;
-        g_clipNeedsSubdiv = 0;
+        clipNeedsSubdiv = 0;
         require(clampToClipEdge(kClipLeftBit | kClipBelowBit, -100, -50, &outY) == 0 &&
                     outY == 0 &&
-                    g_clipNeedsSubdiv == 0,
+                    clipNeedsSubdiv == 0,
                 "clampToClipEdge snaps small left/top coordinates without subdivision");
     }
 
     resetRasterState();
-    g_lineX1 = 2;
-    g_lineY1 = 2;
-    g_lineX2 = 8;
-    g_lineY2 = 5;
-    rasterizeEdgeSpan();
-    require(g_dirtyRectMinY == 2 &&
-                g_dirtyRectMaxY == 5 &&
-                g_spanBuf.minX[2] <= 2 &&
-                g_spanBuf.maxX[5] >= 8,
+    lineX1 = 2;
+    lineY1 = 2;
+    lineX2 = 8;
+    lineY2 = 5;
+    rasterizeEdge();
+    require(dirtyRectMinY == 2 &&
+                dirtyRectMaxY == 5 &&
+                spanBuf.minX[2] <= 2 &&
+                spanBuf.maxX[5] >= 8,
             "rasterizeEdgeSpan records shallow edge extents and dirty rows");
 
     resetRasterState();
-    g_lineX1 = 3;
-    g_lineY1 = 12;
-    g_lineX2 = 300;
-    g_lineY2 = 12;
-    rasterizeEdgeSpan();
-    require(g_dirtyRectMinY == 12 &&
-                g_dirtyRectMaxY == 12 &&
-                g_spanBuf.minX[12] == 3 &&
-                g_spanBuf.maxX[12] == 300,
+    lineX1 = 3;
+    lineY1 = 12;
+    lineX2 = 300;
+    lineY2 = 12;
+    rasterizeEdge();
+    require(dirtyRectMinY == 12 &&
+                dirtyRectMaxY == 12 &&
+                spanBuf.minX[12] == 3 &&
+                spanBuf.maxX[12] == 300,
             "rasterizeEdgeSpan records horizontal endpoints without walking every column");
 
     resetRasterState();
-    g_lineX1 = 10;
-    g_lineY1 = kDescendingLineTop;
-    g_lineX2 = 30;
-    g_lineY2 = kDescendingLineBottom;
-    rasterizeEdgeSpan();
-    require(g_dirtyRectMinY == kDescendingLineBottom &&
-                g_dirtyRectMaxY == kDescendingLineTop &&
-                g_spanBuf.minX[kDescendingLineBottom] == 30 &&
-                g_spanBuf.minX[kDescendingLineTop] == 10,
+    lineX1 = 10;
+    lineY1 = kDescendingLineTop;
+    lineX2 = 30;
+    lineY2 = kDescendingLineBottom;
+    rasterizeEdge();
+    require(dirtyRectMinY == kDescendingLineBottom &&
+                dirtyRectMaxY == kDescendingLineTop &&
+                spanBuf.minX[kDescendingLineBottom] == 30 &&
+                spanBuf.minX[kDescendingLineTop] == 10,
             "rasterizeEdgeSpan preserves original descending-Y edge swap path");
 
     resetRasterState();
-    g_lineX1 = -10;
-    g_lineY1 = 10;
-    g_lineX2 = 20;
-    g_lineY2 = 30;
+    lineX1 = -10;
+    lineY1 = 10;
+    lineX2 = 20;
+    lineY2 = 30;
     require(clipAndRasterizeEdge() == 0 &&
-                g_dirtyRectMinY >= 0 &&
-                g_dirtyRectMaxY <= kClipMaxY &&
-                g_spanBuf.minX[10] == 0,
+                dirtyRectMinY >= 0 &&
+                dirtyRectMaxY <= kClipMaxY &&
+                spanBuf.minX[10] == 0,
             "clipAndRasterizeEdge fills the left boundary for an offscreen endpoint");
-    require(crOutcode(-1, -1) == (kClipLeftBit | kClipBelowBit) &&
+    require(windowOutcode(-1, -1) == (kClipLeftBit | kClipBelowBit) &&
                 mulDivRound(10, -20, 5) == -40,
             "clip raster helpers keep compact outcode and signed ratio behavior");
     require(mulDivRound(1, 7, 4) == 2 && mulDivRound(1, 6, 4) == 2 &&
@@ -472,39 +473,37 @@ int main() {
 
     resetRasterState();
     resetDrawStubs();
-    require(drawPolygonOutline(4, polygonPoints, kPolygonEdgeColor) == 0 &&
+    require(fillPolygon(4, polygonPoints, kPolygonEdgeColor) == 0 &&
                 g_gfxSetColorCalls == 1 &&
                 g_lastGfxColor == kPolygonEdgeColor &&
-                g_gfxDirtyRectCalls == 1 &&
-                g_gfxNop22Calls == 1,
+                g_gfxDirtyRectCalls == 1,
             "drawPolygonOutline sets edge color, flushes spans, and calls the slot-22 no-op");
 
     resetRasterState();
     resetDrawStubs();
-    g_spherePitch = 0;
-    g_sphereRoll = kIdentityQ15;
-    g_sphereRadius = 0;
-    g_sphereDistZ = kIdentityQ15;
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_horizonGroundColor = kHorizonGroundColor;
-    g_detailLevel = 2;
+    rotSinRoll = 0;
+    rotCosRoll = kIdentityQ15;
+    rotSinPitch = 0;
+    rotCosPitch = kIdentityQ15;
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    horizonGroundColor = kHorizonGroundColor;
+    graphicsDetails = 2;
     require(drawFlatHorizon(kHorizonSkyColor) == 0 &&
                 g_gfxSetColorCalls >= 1 &&
-                g_gfxDirtyRectCalls >= 1 &&
-                g_gfxNop22Calls == 1,
+                g_gfxDirtyRectCalls >= 1,
             "drawFlatHorizon renders the low-detail flat horizon through span fills");
 
     resetRasterState();
     resetDrawStubs();
-    g_spherePitch = 0;
-    g_sphereRoll = kIdentityQ15;
-    g_sphereRadius = 0;
-    g_sphereDistZ = kIdentityQ15;
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_horizonGroundColor = kHorizonGroundColor;
-    g_detailLevel = 1;
+    rotSinRoll = 0;
+    rotCosRoll = kIdentityQ15;
+    rotSinPitch = 0;
+    rotCosPitch = kIdentityQ15;
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    horizonGroundColor = kHorizonGroundColor;
+    graphicsDetails = 1;
     require(drawFlatHorizon(kHorizonSkyColor) == 0 &&
                 g_gfxSetColorCalls >= 2 &&
                 g_gfxDirtyRectCalls >= 2,
@@ -512,26 +511,25 @@ int main() {
 
     resetRasterState();
     resetDrawStubs();
-    g_spherePitch = 0;
-    g_sphereRoll = kIdentityQ15;
-    g_sphereRadius = 0;
-    g_sphereDistZ = 0; /* Original near-distance fallback scale. */
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_detailLevel = 2;
-    require(drawFlatHorizon(kHorizonSkyColor) == 0 &&
-                g_gfxNop22Calls == 1,
+    rotSinRoll = 0;
+    rotCosRoll = kIdentityQ15;
+    rotSinPitch = 0;
+    rotCosPitch = 0; /* Original near-distance fallback scale. */
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    graphicsDetails = 2;
+    require(drawFlatHorizon(kHorizonSkyColor) == 0,
             "drawFlatHorizon preserves original near-distance horizon scale fallback");
 
     resetRasterState();
     resetDrawStubs();
-    g_spherePitch = 0;
-    g_sphereRoll = kIdentityQ15;
-    g_sphereRadius = -1;
-    g_sphereDistZ = kIdentityQ15;
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = 0; /* Degenerate horizon on the top boundary selects the full-viewport fill path. */
-    g_detailLevel = 1;
+    rotSinRoll = 0;
+    rotCosRoll = kIdentityQ15;
+    rotSinPitch = -1;
+    rotCosPitch = kIdentityQ15;
+    viewCenterX = kViewCenterX;
+    viewCenterY = 0; /* Degenerate horizon on the top boundary selects the full-viewport fill path. */
+    graphicsDetails = 1;
     require(drawFlatHorizon(kHorizonSkyColor) == 0 &&
                 g_gfxDirtyRectCalls == 1,
             "drawFlatHorizon preserves original degenerate-boundary full viewport fill");
@@ -561,14 +559,14 @@ int main() {
     matrixA[6] = 78;
     matrixA[5] = 90;
     matrixA[7] = 123;
-    std::memcpy(g_objOrientMatrix, matrixA, sizeof(matrixA));
+    std::memcpy(objOrientMatrix, matrixA, sizeof(matrixA));
     transposeOrientationMatrix();
-    require(g_objOrientMatrix[1] == 34 &&
-                g_objOrientMatrix[3] == 12 &&
-                g_objOrientMatrix[2] == 78 &&
-                g_objOrientMatrix[6] == 56 &&
-                g_objOrientMatrix[5] == 123 &&
-                g_objOrientMatrix[7] == 90,
+    require(objOrientMatrix[1] == 34 &&
+                objOrientMatrix[3] == 12 &&
+                objOrientMatrix[2] == 78 &&
+                objOrientMatrix[6] == 56 &&
+                objOrientMatrix[5] == 123 &&
+                objOrientMatrix[7] == 90,
             "transposeOrientationMatrix swaps only the off-diagonal terms");
 
     require(edgeRunColor(1) == colorLut[kEdgeRunNearColorIndex] &&
@@ -578,7 +576,7 @@ int main() {
 
     require(erec(-1) == &g_erecTrash &&
                 erec(EREC_COUNT) == &g_erecTrash &&
-                erec(0) == reinterpret_cast<struct EdgeRec *>(flt15_buf2),
+                erec(0) == reinterpret_cast<struct EdgeRec *>(scratchBuf),
             "erec routes out-of-range edge indices to the trash record");
 
     rleSrc[0] = 0;
@@ -651,8 +649,8 @@ int main() {
         unsigned char maskStream[4] = {};
         unsigned char *maskPtr = maskStream;
         writeLe16(maskStream, kVisibilityMaskLo);
-        g_modelWideVtxFlag = 0;
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        modelWidePlaneMasks = 0;
+        visiblePlanesLo = kVisibilityMaskLo;
         require(testVisibilityMask(&maskPtr) == kVisibilityMaskLo &&
                     maskPtr == maskStream + 2,
                 "testVisibilityMask reads the original narrow low-word visibility mask");
@@ -660,9 +658,9 @@ int main() {
         maskPtr = maskStream;
         writeLe16(maskStream, 0);
         writeLe16(maskStream + 2, kVisibilityMaskHi);
-        g_modelWideVtxFlag = 1;
-        g_vtxSignMask.Lo = 0;
-        g_vtxSignMask.Hi = kVisibilityMaskHi;
+        modelWidePlaneMasks = 1;
+        visiblePlanesLo = 0;
+        visiblePlanesHi = kVisibilityMaskHi;
         require(testVisibilityMask(&maskPtr) == kVisibilityMaskHi &&
                     maskPtr == maskStream + 4,
                 "testVisibilityMask reads the original wide low/high visibility masks");
@@ -682,17 +680,17 @@ int main() {
         writeLe16(primitiveStream + 2, kVisibilityMaskLo);
         primitiveStream[4] = kPrimitiveEdgeIndex;
         primitiveStream[5] = kPrimitiveColorIndex;
-        g_modelWideVtxFlag = 0;
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
-        g_objShade = 0;
-        renderPrimitiveList(primitiveStream);
+        modelWidePlaneMasks = 0;
+        visiblePlanesLo = kVisibilityMaskLo;
+        objShade = 0;
+        drawDisplayList(primitiveStream);
         require(g_gfxSetColorCalls == 1 &&
                     g_lastGfxColor == colorLut[kPrimitiveColorIndex] &&
                     g_drawClipLineCalls == 1 &&
-                    g_lineX1 == kPrimitiveX1 &&
-                    g_lineY1 == kPrimitiveY1 &&
-                    g_lineX2 == kPrimitiveX2 &&
-                    g_lineY2 == kPrimitiveY2,
+                    lineX1 == kPrimitiveX1 &&
+                    lineY1 == kPrimitiveY1 &&
+                    lineX2 == kPrimitiveX2 &&
+                    lineY2 == kPrimitiveY2,
                 "renderPrimitiveList decodes the original visible line command and dispatches clipped drawing");
     }
 
@@ -705,14 +703,14 @@ int main() {
         };
         unsigned char *facePtr = hiddenFaceStream;
         resetDrawStubs();
-        g_vtxSignMask.Lo = 0;
+        visiblePlanesLo = 0;
         renderPrimitiveCommand(&facePtr);
         require(facePtr == hiddenFaceStream + sizeof(hiddenFaceStream) &&
                     g_gfxSetColorCalls == 0,
                 "renderPrimitiveCommand skips an original filled face whose visibility bit is clear");
 
         facePtr = hiddenFaceStream;
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         hiddenFaceStream[sizeof(hiddenFaceStream) - 1] = static_cast<unsigned char>(kPrimitiveHiddenColor);
         renderPrimitiveCommand(&facePtr);
         require(facePtr == hiddenFaceStream + sizeof(hiddenFaceStream) &&
@@ -721,12 +719,12 @@ int main() {
 
         facePtr = hiddenFaceStream;
         hiddenFaceStream[sizeof(hiddenFaceStream) - 1] = static_cast<unsigned char>(kPrimitiveColorIndex + 1);
-        g_objColorBase = kObjectColorBaseSkip;
+        objColorBase = kObjectColorBaseSkip;
         renderPrimitiveCommand(&facePtr);
         require(facePtr == hiddenFaceStream + sizeof(hiddenFaceStream) &&
                     g_gfxSetColorCalls == 0,
                 "renderPrimitiveCommand preserves the original object-color-base face skip");
-        g_objColorBase = 0;
+        objColorBase = 0;
     }
 
     {
@@ -738,8 +736,8 @@ int main() {
         };
         unsigned char *facePtr = highMaskFaceStream;
         resetDrawStubs();
-        g_vtxSignMask.Lo = 0;
-        g_vtxSignMask.Hi = kVisibilityMaskLo;
+        visiblePlanesLo = 0;
+        visiblePlanesHi = kVisibilityMaskLo;
         renderPrimitiveCommand(&facePtr);
         require(facePtr == highMaskFaceStream + sizeof(highMaskFaceStream) &&
                     g_gfxSetColorCalls == 0,
@@ -756,7 +754,7 @@ int main() {
         unsigned char *facePtr = faceStream;
         resetRasterState();
         resetDrawStubs();
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         for (int idx = 0; idx < kFilledFaceVertexCount; ++idx) {
             struct EdgeRec *rec = EREC(idx);
             std::memset(rec, 0, sizeof(*rec));
@@ -784,14 +782,14 @@ int main() {
         writeLe16(invisibleLineStream + 1, kVisibilityMaskLo);
         invisibleLineStream[3] = kPrimitiveEdgeIndex;
         invisibleLineStream[4] = kPrimitiveColorIndex;
-        g_vtxSignMask.Lo = 0;
+        visiblePlanesLo = 0;
         renderPrimitiveCommand(&linePtr);
         require(linePtr == invisibleLineStream + 5 &&
                     g_drawClipLineCalls == 0,
                 "renderPrimitiveCommand skips an original line command whose visibility mask is clear");
 
         linePtr = invisibleLineStream;
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         std::memset(rec, 0, sizeof(*rec));
         rec->flags = kRejectedEdgeFlag;
         renderPrimitiveCommand(&linePtr);
@@ -823,10 +821,10 @@ int main() {
         rec->y1 = kPrimitiveY1;
         rec->x2 = kPrimitiveX2;
         rec->y2 = kPrimitiveY2;
-        g_modelEdgeCount = 1;
-        g_modelWideVtxFlag = 0;
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
-        renderPrimitiveList(rleDisplayList);
+        modelPlaneCount = 1;
+        modelWidePlaneMasks = 0;
+        visiblePlanesLo = kVisibilityMaskLo;
+        drawDisplayList(rleDisplayList);
         require(g_drawClipLineCalls == 1 &&
                     g_lastGfxColor == colorLut[kPrimitiveColorIndex],
                 "renderPrimitiveList preserves original 0xff RLE display-list command ordering");
@@ -869,10 +867,10 @@ int main() {
         rec1->y1 = kPrimitiveY2;
         rec1->x2 = kPrimitiveX2 + 1;
         rec1->y2 = kPrimitiveY2 + 1;
-        g_modelEdgeCount = 2;
-        g_modelWideVtxFlag = 0;
-        g_vtxSignMask.Lo = kVisibilityMaskLo | (kVisibilityMaskLo << 1);
-        renderPrimitiveList(rleDisplayList);
+        modelPlaneCount = 2;
+        modelWidePlaneMasks = 0;
+        visiblePlanesLo = kVisibilityMaskLo | (kVisibilityMaskLo << 1);
+        drawDisplayList(rleDisplayList);
         require(g_drawClipLineCalls == 2 &&
                     g_lastGfxColor == colorLut[kPrimitiveColorIndex],
                 "renderPrimitiveList advances through multiple original RLE order entries");
@@ -886,18 +884,18 @@ int main() {
         rec.x2 = 7;
         rec.y2 = kPrimitiveSpanMaxY;
         drawPrimitiveEdges(&rec);
-        require(g_dirtyRectMinY == kPrimitiveSpanMinY &&
-                    g_dirtyRectMaxY == kPrimitiveSpanMaxY,
+        require(dirtyRectMinY == kPrimitiveSpanMinY &&
+                    dirtyRectMaxY == kPrimitiveSpanMaxY,
                 "drawPrimitiveEdges rasterizes visible primitive edges into the original span buffers");
     }
 
     resetRasterState();
     resetDrawStubs();
-    g_spanBuf.minX[kPrimitiveSpanMinY] = 0;
-    g_spanBuf.maxX[kPrimitiveSpanMinY] = kClipMaxX;
-    g_dirtyRectMinY = kPrimitiveSpanMinY;
-    g_dirtyRectMaxY = kPrimitiveSpanMinY;
-    require(flushSpanDirtyRect() == 0 &&
+    spanBuf.minX[kPrimitiveSpanMinY] = 0;
+    spanBuf.maxX[kPrimitiveSpanMinY] = kClipMaxX;
+    dirtyRectMinY = kPrimitiveSpanMinY;
+    dirtyRectMaxY = kPrimitiveSpanMinY;
+    require(fillScanlineSpans() == 0 &&
                 g_gfxDirtyRectCalls == 1 &&
                 g_lastDirtyYMin == kPrimitiveSpanMinY &&
                 g_lastDirtyYMax == kPrimitiveSpanMinY,
@@ -961,11 +959,11 @@ int main() {
         int cx = -1;
         int si = kClipCrossY1;
         int dx = 0;
-        g_clipNeedsSubdiv = 0;
-        g_clipMidxLo = kClipCrossRightX;
-        g_clipMidxHi = 0;
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
+        clipNeedsSubdiv = 0;
+        clipMidxLo = kClipCrossRightX;
+        clipMidxHi = 0;
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
         require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
                     bx == 0 &&
                     si == kClipCrossY1,
@@ -975,11 +973,11 @@ int main() {
         cx = 0;
         si = 10;
         dx = 0;
-        g_clipNeedsSubdiv = 0;
-        g_clipMidxLo = 20;
-        g_clipMidxHi = 0;
-        g_clipMidyLo = 20;
-        g_clipMidyHi = 0;
+        clipNeedsSubdiv = 0;
+        clipMidxLo = 20;
+        clipMidxHi = 0;
+        clipMidyLo = 20;
+        clipMidyHi = 0;
         require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
                     bx == 10 &&
                     si == 10,
@@ -991,11 +989,11 @@ int main() {
         cx = HI16(midpointNegative);
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = static_cast<int16>(midpointPositive);
-        g_clipMidxHi = HI16(midpointPositive);
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = static_cast<int16>(midpointPositive);
+        clipMidxHi = HI16(midpointPositive);
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
         require(clipMidpointSubdivide(&bx, &cx, &si, &dx) != 0 &&
                     bx == 0 &&
                     cx == 0 &&
@@ -1006,11 +1004,11 @@ int main() {
         cx = 0;
         si = kClipInteriorA;
         dx = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = kClipInteriorB;
-        g_clipMidxHi = 0;
-        g_clipMidyLo = kClipInteriorB;
-        g_clipMidyHi = 0;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = kClipInteriorB;
+        clipMidxHi = 0;
+        clipMidyLo = kClipInteriorB;
+        clipMidyHi = 0;
         require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
                     bx == kClipInteriorA &&
                     si == kClipInteriorA,
@@ -1020,13 +1018,13 @@ int main() {
         cx = 0;
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 0;
-        g_clipMidxLo = kClipCrossLeftX;
-        g_clipMidxHi = -1;
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipRightBit;
-        g_clipOutcode2 = kClipLeftBit;
+        clipNeedsSubdiv = 0;
+        clipMidxLo = kClipCrossLeftX;
+        clipMidxHi = -1;
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipRightBit;
+        clipOutcode2 = kClipLeftBit;
         require(clipLineMidpoint(&bx, &cx, &si, &dx) == 0 &&
                     bx >= 0 &&
                     bx <= kClipMaxX,
@@ -1036,13 +1034,13 @@ int main() {
         cx = -1;
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 0;
-        g_clipMidxLo = kClipCrossLeftX - 20;
-        g_clipMidxHi = -1;
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = 0;
+        clipNeedsSubdiv = 0;
+        clipMidxLo = kClipCrossLeftX - 20;
+        clipMidxHi = -1;
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = 0;
         require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
                 "clipLineMidpoint preserves original 16-bit same-side exhaustion return");
 
@@ -1050,13 +1048,13 @@ int main() {
         cx = -1;
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 0;
-        g_clipMidxLo = kClipCrossLeftX - 20;
-        g_clipMidxHi = -1;
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = kClipLeftBit;
+        clipNeedsSubdiv = 0;
+        clipMidxLo = kClipCrossLeftX - 20;
+        clipMidxHi = -1;
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = kClipLeftBit;
         require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
                 "clipLineMidpoint preserves original 16-bit shared-outcode rejection");
 
@@ -1064,13 +1062,13 @@ int main() {
         cx = HI16(midpointNegative);
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = static_cast<int16>(midpointPositive);
-        g_clipMidxHi = HI16(midpointPositive);
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = kClipRightBit;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = static_cast<int16>(midpointPositive);
+        clipMidxHi = HI16(midpointPositive);
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = kClipRightBit;
         require(clipLineMidpoint(&bx, &cx, &si, &dx) == 0 &&
                     bx == 0 &&
                     si == kClipCrossY1,
@@ -1080,13 +1078,13 @@ int main() {
         cx = HI16(midpointNegative);
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = static_cast<int16>(midpointNegative);
-        g_clipMidxHi = HI16(midpointNegative);
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = kClipLeftBit;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = static_cast<int16>(midpointNegative);
+        clipMidxHi = HI16(midpointNegative);
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = kClipLeftBit;
         require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
                 "clipLineMidpoint preserves original 32-bit shared-outcode rejection");
 
@@ -1094,13 +1092,13 @@ int main() {
         cx = HI16(midpointNegative);
         si = kClipCrossY1;
         dx = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = static_cast<int16>(midpointNegative);
-        g_clipMidxHi = HI16(midpointNegative);
-        g_clipMidyLo = kClipCrossY1;
-        g_clipMidyHi = 0;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = 0;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = static_cast<int16>(midpointNegative);
+        clipMidxHi = HI16(midpointNegative);
+        clipMidyLo = kClipCrossY1;
+        clipMidyHi = 0;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = 0;
         require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
                 "clipLineMidpoint preserves original 32-bit asymmetric-outcode exhaustion");
 
@@ -1109,28 +1107,28 @@ int main() {
         cx = HI16(hugePositive);
         si = static_cast<int16>(hugePositive);
         dx = HI16(hugePositive);
-        g_clipNeedsSubdiv = 1;
-        g_clipMidxLo = static_cast<int16>(hugePositive);
-        g_clipMidxHi = HI16(hugePositive);
-        g_clipMidyLo = static_cast<int16>(hugePositive);
-        g_clipMidyHi = HI16(hugePositive);
-        g_clipOutcode1 = kClipRightBit | kClipAboveBit;
-        g_clipOutcode2 = kClipRightBit | kClipAboveBit;
+        clipNeedsSubdiv = 1;
+        clipMidxLo = static_cast<int16>(hugePositive);
+        clipMidxHi = HI16(hugePositive);
+        clipMidyLo = static_cast<int16>(hugePositive);
+        clipMidyHi = HI16(hugePositive);
+        clipOutcode1 = kClipRightBit | kClipAboveBit;
+        clipOutcode2 = kClipRightBit | kClipAboveBit;
         require(clipLineMidpoint(&bx, &cx, &si, &dx) != 0,
                 "clipLineMidpoint preserves original 32-bit subdivision reject for far outside points");
 
         struct EdgeRec subdivReject = {};
-        g_clipP1xLo = static_cast<int16>(midpointNegative);
-        g_clipP1xHi = HI16(midpointNegative);
-        g_clipP1yLo = kClipCrossY1;
-        g_clipP1yHi = 0;
-        g_clipP2xLo = static_cast<int16>(midpointNegative);
-        g_clipP2xHi = HI16(midpointNegative);
-        g_clipP2yLo = kClipCrossY2;
-        g_clipP2yHi = 0;
-        g_clipNeedsSubdiv = 1;
-        g_clipOutcode1 = kClipLeftBit;
-        g_clipOutcode2 = kClipLeftBit;
+        clipP1xLo = static_cast<int16>(midpointNegative);
+        clipP1xHi = HI16(midpointNegative);
+        clipP1yLo = kClipCrossY1;
+        clipP1yHi = 0;
+        clipP2xLo = static_cast<int16>(midpointNegative);
+        clipP2xHi = HI16(midpointNegative);
+        clipP2yLo = kClipCrossY2;
+        clipP2yHi = 0;
+        clipNeedsSubdiv = 1;
+        clipOutcode1 = kClipLeftBit;
+        clipOutcode2 = kClipLeftBit;
         subdivReject.y1h = kClipCrossY1;
         subdivReject.y2h = kClipCrossY2;
         clipLineSubdivP1Outside(&subdivReject);
@@ -1142,111 +1140,111 @@ int main() {
     {
         resetRasterState();
         resetDrawStubs();
-        g_lineX1 = kClipInsideX;
-        g_lineY1 = kClipTopRejectY;
-        g_lineX2 = kPrimitiveX2;
-        g_lineY2 = kClipTopRejectY;
+        lineX1 = kClipInsideX;
+        lineY1 = kClipTopRejectY;
+        lineX2 = kPrimitiveX2;
+        lineY2 = kClipTopRejectY;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY == kDirtyUnset,
+        require(dirtyRectMinY == kDirtyUnset,
                 "clipAndRasterizeEdge rejects original same-top invisible polygon edges without spans");
 
         resetRasterState();
-        g_lineX1 = kClipLeftRejectX;
-        g_lineY1 = kClipInsideY;
-        g_lineX2 = kClipLeftRejectX - 10;
-        g_lineY2 = kClipInsideY + 10;
+        lineX1 = kClipLeftRejectX;
+        lineY1 = kClipInsideY;
+        lineX2 = kClipLeftRejectX - 10;
+        lineY2 = kClipInsideY + 10;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY == kClipInsideY &&
-                    g_spanBuf.minX[kClipInsideY] == 0,
+        require(dirtyRectMinY == kClipInsideY &&
+                    spanBuf.minX[kClipInsideY] == 0,
                 "clipAndRasterizeEdge fills the original left boundary column for same-left outside edges");
 
         resetRasterState();
-        g_lineX1 = kClipOutsideRightX;
-        g_lineY1 = kClipInsideY;
-        g_lineX2 = kClipOutsideRightX + 10;
-        g_lineY2 = kClipInsideY + 10;
+        lineX1 = kClipOutsideRightX;
+        lineY1 = kClipInsideY;
+        lineX2 = kClipOutsideRightX + 10;
+        lineY2 = kClipInsideY + 10;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY == kClipInsideY &&
-                    g_spanBuf.maxX[kClipInsideY] == kClipMaxX,
+        require(dirtyRectMinY == kClipInsideY &&
+                    spanBuf.maxX[kClipInsideY] == kClipMaxX,
                 "clipAndRasterizeEdge fills the original right boundary column for same-right outside edges");
 
         resetRasterState();
-        g_lineX1 = kClipCrossLeftX;
-        g_lineY1 = kClipCrossY1;
-        g_lineX2 = kPrimitiveX2;
-        g_lineY2 = kClipCrossY2;
+        lineX1 = kClipCrossLeftX;
+        lineY1 = kClipCrossY1;
+        lineX2 = kPrimitiveX2;
+        lineY2 = kClipCrossY2;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY >= 0 &&
-                    g_dirtyRectMaxY <= kClipMaxY &&
-                    g_lineX2 >= 0,
+        require(dirtyRectMinY >= 0 &&
+                    dirtyRectMaxY <= kClipMaxY &&
+                    lineX2 >= 0,
                 "clipAndRasterizeEdge clips original P1-outside/P2-inside crossings before rasterizing");
 
         resetRasterState();
-        g_lineX1 = kClipCrossLeftX;
-        g_lineY1 = kClipCrossY1;
-        g_lineX2 = kClipCrossRightX;
-        g_lineY2 = kClipCrossY2;
+        lineX1 = kClipCrossLeftX;
+        lineY1 = kClipCrossY1;
+        lineX2 = kClipCrossRightX;
+        lineY2 = kClipCrossY2;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY >= 0 &&
-                    g_dirtyRectMaxY <= kClipMaxY &&
-                    g_lineX1 >= 0 &&
-                    g_lineX2 <= kClipMaxX,
+        require(dirtyRectMinY >= 0 &&
+                    dirtyRectMaxY <= kClipMaxY &&
+                    lineX1 >= 0 &&
+                    lineX2 <= kClipMaxX,
                 "clipAndRasterizeEdge clips both original outside endpoints in two passes");
 
         resetRasterState();
-        g_lineX1 = kClipSliverX1;
-        g_lineY1 = kClipSliverY1;
-        g_lineX2 = kClipSliverX2;
-        g_lineY2 = kClipSliverY2;
+        lineX1 = kClipSliverX1;
+        lineY1 = kClipSliverY1;
+        lineX2 = kClipSliverX2;
+        lineY2 = kClipSliverY2;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY == 0 &&
-                    g_dirtyRectMaxY == kClipMaxY &&
-                    g_spanBuf.minX[0] == 0 &&
-                    g_spanBuf.minX[kClipMaxY] == 0,
+        require(dirtyRectMinY == 0 &&
+                    dirtyRectMaxY == kClipMaxY &&
+                    spanBuf.minX[0] == 0 &&
+                    spanBuf.minX[kClipMaxY] == 0,
                 "clipAndRasterizeEdge preserves original sliver fallback boundary fill");
 
         resetRasterState();
-        g_lineX1 = kPrimitiveX1;
-        g_lineY1 = kClipOutsideTopY;
-        g_lineX2 = kPrimitiveX2;
-        g_lineY2 = kClipInsideY;
+        lineX1 = kPrimitiveX1;
+        lineY1 = kClipOutsideTopY;
+        lineX2 = kPrimitiveX2;
+        lineY2 = kClipInsideY;
         clipAndRasterizeEdge();
-        require(g_dirtyRectMinY >= 0 &&
-                    g_lineY2 >= 0,
+        require(dirtyRectMinY >= 0 &&
+                    lineY2 >= 0,
                 "clipAndRasterizeEdge preserves the original top-edge horizontal clipping fallback");
     }
 
     {
         resetRasterState();
         resetDrawStubs();
-        g_lineX1 = kPrimitiveX1;
-        g_lineY1 = kClipInsideY;
-        g_lineX2 = kClipOutsideRightX;
-        g_lineY2 = kClipInsideY + 1;
+        lineX1 = kPrimitiveX1;
+        lineY1 = kClipInsideY;
+        lineX2 = kClipOutsideRightX;
+        lineY2 = kClipInsideY + 1;
         require(clipHorizonLineDraw() == 0 &&
                     g_gfxDrawLineCalls == 1 &&
-                    g_lineX2 == kClipMaxX,
+                    lineX2 == kClipMaxX,
                 "clipHorizonLineDraw clips original right-edge crossings");
 
         resetDrawStubs();
-        g_lineX1 = kPrimitiveX1;
-        g_lineY1 = kClipOutsideTopY;
-        g_lineX2 = kPrimitiveX2;
-        g_lineY2 = kClipInsideY;
+        lineX1 = kPrimitiveX1;
+        lineY1 = kClipOutsideTopY;
+        lineX2 = kPrimitiveX2;
+        lineY2 = kClipInsideY;
         require(clipHorizonLineDraw() == 0 &&
                     g_gfxDrawLineCalls == 1 &&
-                    g_lineY1 == kClipInsideY &&
-                    g_lineY2 == 0,
+                    lineY1 == kClipInsideY &&
+                    lineY2 == 0,
                 "clipHorizonLineDraw clips original top-edge crossings and leaves the clipped end second");
 
         resetDrawStubs();
-        g_lineX1 = kPrimitiveX1;
-        g_lineY1 = kClipInsideY;
-        g_lineX2 = kPrimitiveX2;
-        g_lineY2 = kClipOutsideBottomY2;
+        lineX1 = kPrimitiveX1;
+        lineY1 = kClipInsideY;
+        lineX2 = kPrimitiveX2;
+        lineY2 = kClipOutsideBottomY2;
         require(clipHorizonLineDraw() == 0 &&
                     g_gfxDrawLineCalls == 1 &&
-                    g_lineY2 == kClipMaxY,
+                    lineY2 == kClipMaxY,
                 "clipHorizonLineDraw clips original bottom-edge crossings");
     }
 
@@ -1256,8 +1254,8 @@ int main() {
 
     resetSceneState();
     require(transformAndCullObject(kSceneRelY, 0, 0) == 0 &&
-                g_camTransYHi == kSceneDepthHi &&
-                g_objDistance > 0,
+                camTransYHi == kSceneDepthHi &&
+                objDistance > 0,
             "transformAndCullObject accepts an in-frustum object and stores camera depth");
     require(transformAndCullObjectFar(0, kSceneRelY, 0) == 0,
             "transformAndCullObjectFar preserves the original relX,relY,relZ argument order");
@@ -1268,21 +1266,21 @@ int main() {
         faceStream[0] = kFaceCountOne;
         writeLe16(faceStream + 7, kFaceThresholdForFlip);
         resetSceneState();
-        rotatePoint3d(3, 2, 1, &facePtr);
+        findVisiblePlanes(3, 2, 1, &facePtr);
         require(facePtr == faceStream + 1 + kFaceRecordBytes &&
-                    g_modelEdgeCount == kFaceCountOne &&
-                    g_vtxSignMask.Lo == static_cast<int16>(~kVisibilityMaskLo),
+                    modelPlaneCount == kFaceCountOne &&
+                    visiblePlanesLo == static_cast<int16>(~kVisibilityMaskLo),
                 "rotatePoint3d reads the original face table and clears flipped visibility bits");
 
         facePtr = faceStream;
-        g_modelStreamPtr = reinterpret_cast<char *>(faceStream);
-        rotatePoint3dFar();
-        require(g_modelStreamPtr == reinterpret_cast<char *>(faceStream + 1 + kFaceRecordBytes),
+        modelStreamPtr = reinterpret_cast<char *>(faceStream);
+        findVisiblePlanesFar();
+        require(modelStreamPtr == reinterpret_cast<char *>(faceStream + 1 + kFaceRecordBytes),
                 "rotatePoint3dFar advances the original model stream pointer");
     }
 
     resetSceneState();
-    g_camTransYHi = kSceneDepthHi;
+    camTransYHi = kSceneDepthHi;
     emitModelVertex(0, 0, kSceneVertexCoord, 0);
     require(vtxScratch.vproj.in[0].div > 0 &&
                 vtxScratch.vproj.x.v[0] == kViewCenterX &&
@@ -1298,7 +1296,7 @@ int main() {
         writeLe16(vertexStream + 3, 0);
         writeLe16(vertexStream + 5, kSceneVertexCoord);
         writeLe16(vertexStream + 7, 0);
-        transformVertexList(&vertexPtr);
+        transformVertices(&vertexPtr);
         require(vertexPtr == vertexStream + sizeof(vertexStream) &&
                     vtxScratch.vproj.in[0].div > 0,
                 "transformVertexList decodes the original explicit inline vertex stream");
@@ -1313,11 +1311,11 @@ int main() {
         unsigned char *vertexPtr = indexedStream;
         resetSceneState();
         writeLe16(indexedStream + 1, kVisibilityMaskLo);
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         DW(0x004) = kSceneVertexCoord;
         DW(0x25c) = 0;
         DW(0x4b4) = static_cast<long>(kSceneDepthHi) << 16;
-        transformVertexList(&vertexPtr);
+        transformVertices(&vertexPtr);
         require(vertexPtr == indexedStream + sizeof(indexedStream) &&
                     vtxScratch.vproj.in[0].div > 0,
                 "transformVertexList decodes original precomputed indexed vertices");
@@ -1326,33 +1324,33 @@ int main() {
         resetSceneState();
         setIdentityObjectMatrix();
         writeLe16(indexedStream + 1, kVisibilityMaskLo);
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
-        g_offscreenRender = 1;
-        g_replayLog.vertexX[0] = kSceneVertexCoord;
-        reinterpret_cast<int16 *>(g_modelVertY)[0] = kSceneVertexCoord;
-        reinterpret_cast<int16 *>(g_modelVertZ)[0] = kSceneVertexCoord;
-        buf3d3_1[0] = 0;
-        buf3d3_2[0] = 0;
-        buf3d3_3[0] = 0;
-        transformVertexList(&vertexPtr);
+        visiblePlanesLo = kVisibilityMaskLo;
+        skipSharedVertices = 1;
+        pointVertPoolOfX[0] = kSceneVertexCoord;
+        pointVertPoolOfY[0] = kSceneVertexCoord;
+        reinterpret_cast<int16 *>(pointVertPoolOfZ)[0] = kSceneVertexCoord;
+        objectPointXSlots[0] = 0;
+        objectPointYSlots[0] = 0;
+        objectPointZSlots[0] = 0;
+        transformVertices(&vertexPtr);
         require(vertexPtr == indexedStream + sizeof(indexedStream) &&
                     vtxScratch.vproj.in[0].div > 0,
                 "transformVertexList decodes original offscreen indexed vertices");
-        g_offscreenRender = 0;
+        skipSharedVertices = 0;
     }
 
     resetSceneState();
-    size3d3_3 = 1;
-    size3d3_4 = 1;
-    size3d3_5 = 1;
-    size3d3_6 = 1;
-    g_replayLog.vertexX[0] = kSceneVertexCoord;
-    reinterpret_cast<int16 *>(g_modelVertY)[0] = kSceneVertexCoord;
-    reinterpret_cast<int16 *>(g_modelVertZ)[0] = kSceneVertexCoord;
-    buf3d3_1[0] = 0;
-    buf3d3_2[0] = 0;
-    buf3d3_3[0] = 0;
-    require(transformModelVerticesFar() == 0 &&
+    sharedVertexCount = 1;
+    coordCountX = 1;
+    coordCountY = 1;
+    coordCountZ = 1;
+    pointVertPoolOfX[0] = kSceneVertexCoord;
+    pointVertPoolOfY[0] = kSceneVertexCoord;
+    reinterpret_cast<int16 *>(pointVertPoolOfZ)[0] = kSceneVertexCoord;
+    objectPointXSlots[0] = 0;
+    objectPointYSlots[0] = 0;
+    objectPointZSlots[0] = 0;
+    require(rotateSharedVerticesFar() == 0 &&
                 DW(0x004) != 0 &&
                 DW(0x25c) != 0 &&
                 DW(0x4b4) != 0,
@@ -1379,9 +1377,9 @@ int main() {
                 "projectModelEdges clips the original behind-near-plane edge against the front vertex");
 
         edgePtr = edgeStream;
-        g_modelStreamPtr = reinterpret_cast<char *>(edgeStream);
+        modelStreamPtr = reinterpret_cast<char *>(edgeStream);
         projectModelEdgesFar();
-        require(g_modelStreamPtr == reinterpret_cast<char *>(edgeStream + sizeof(edgeStream)),
+        require(modelStreamPtr == reinterpret_cast<char *>(edgeStream + sizeof(edgeStream)),
                 "projectModelEdgesFar advances the original edge stream pointer");
     }
 
@@ -1394,7 +1392,7 @@ int main() {
         writeLe16(edgeStream + 1, kVisibilityMaskLo);
         edgeStream[3] = 0;
         edgeStream[4] = 1;
-        g_vtxSignMask.Lo = 0;
+        visiblePlanesLo = 0;
         std::memset(rec, 0, sizeof(*rec));
         projectModelEdges(&edgePtr);
         require(edgePtr == edgeStream + sizeof(edgeStream) &&
@@ -1403,7 +1401,7 @@ int main() {
 
         edgePtr = edgeStream;
         resetSceneState();
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         vtxScratch.vproj.in[0].div = 0;
         vtxScratch.vproj.in[1].div = 0;
         projectModelEdges(&edgePtr);
@@ -1412,7 +1410,7 @@ int main() {
 
         edgePtr = edgeStream;
         resetSceneState();
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         vtxScratch.vproj.in[0].div = 1;
         vtxScratch.vproj.in[1].div = 0;
         vtxScratch.vproj.x.v[0] = 20;
@@ -1425,7 +1423,7 @@ int main() {
 
         edgePtr = edgeStream;
         resetSceneState();
-        g_vtxSignMask.Lo = kVisibilityMaskLo;
+        visiblePlanesLo = kVisibilityMaskLo;
         vtxScratch.vproj.in[0].div = 1;
         vtxScratch.vproj.in[1].div = 1;
         vtxScratch.vproj.x.v[0] = kPrimitiveX1;
@@ -1446,8 +1444,8 @@ int main() {
             static_cast<unsigned char>(kPrimitiveColorIndex),
         };
         resetSceneState();
-        g_modelStreamPtr = reinterpret_cast<char *>(pointStream);
-        processSceneObject();
+        modelStreamPtr = reinterpret_cast<char *>(pointStream);
+        drawSceneObject();
         require(g_drawClipLineCalls == 1 &&
                     g_lastGfxColor == colorLut[kPrimitiveColorIndex],
                 "processSceneObject dispatches the original point opcode through sceneObjPoint");
@@ -1464,8 +1462,8 @@ int main() {
         DW(0x004) = 0;
         DW(0x25c) = 0;
         DW(0x4b4) = static_cast<long>(kSceneDepthHi) << 16;
-        g_modelStreamPtr = reinterpret_cast<char *>(edgeRunStream);
-        processSceneObject();
+        modelStreamPtr = reinterpret_cast<char *>(edgeRunStream);
+        drawSceneObject();
         require(g_drawClipLineCalls == 1,
                 "processSceneObject dispatches the original edge-run opcode through sceneObjEdgeRun");
     }
@@ -1479,37 +1477,37 @@ int main() {
         };
         resetSceneState();
         setIdentityObjectMatrix();
-        g_offscreenRender = 1;
-        g_replayLog.vertexX[0] = kSceneVertexCoord;
-        reinterpret_cast<int16 *>(g_modelVertY)[0] = kSceneVertexCoord;
-        reinterpret_cast<int16 *>(g_modelVertZ)[0] = kSceneVertexCoord;
-        buf3d3_1[0] = 0;
-        buf3d3_2[0] = 0;
-        buf3d3_3[0] = 0;
-        g_modelStreamPtr = reinterpret_cast<char *>(edgeRunStream);
-        processSceneObject();
+        skipSharedVertices = 1;
+        pointVertPoolOfX[0] = kSceneVertexCoord;
+        pointVertPoolOfY[0] = kSceneVertexCoord;
+        reinterpret_cast<int16 *>(pointVertPoolOfZ)[0] = kSceneVertexCoord;
+        objectPointXSlots[0] = 0;
+        objectPointYSlots[0] = 0;
+        objectPointZSlots[0] = 0;
+        modelStreamPtr = reinterpret_cast<char *>(edgeRunStream);
+        drawSceneObject();
         require(g_drawClipLineCalls == 1,
                 "processSceneObject dispatches the original offscreen edge-run vertex transform path");
-        g_offscreenRender = 0;
+        skipSharedVertices = 0;
     }
 
     {
         unsigned char emptyObjectStream[] = {
-            0, /* rotatePoint3d face count */
-            0, /* transformVertexList empty vertex list */
+            0, /* findVisiblePlanes face count */
+            0, /* transformVertices empty vertex list */
             0, /* projectModelEdges empty edge list */
-            0, /* renderPrimitiveList empty display list */
+            0, /* drawDisplayList empty display list */
         };
         resetSceneState();
-        g_dacSupported = 1;
-        g_camTransYHi = kDacDepthHi;
-        g_objTransform[1] = kSpinAngle;
-        g_modelStreamPtr = reinterpret_cast<char *>(emptyObjectStream);
-        processSceneObject();
-        require(g_objShade == kDacShade &&
-                    g_objHasRotation != 0,
+        dacSupported = 1;
+        camTransYHi = kDacDepthHi;
+        objTransform[1] = kSpinAngle;
+        modelStreamPtr = reinterpret_cast<char *>(emptyObjectStream);
+        drawSceneObject();
+        require(objShade == kDacShade &&
+                    objHasRotation != 0,
                 "processSceneObject preserves original DAC shade calculation and rotated-object matrix path");
-        g_dacSupported = 0;
+        dacSupported = 0;
     }
 
     {
@@ -1527,7 +1525,7 @@ int main() {
         EREC(kPrimitiveEdgeIndex)->y1 = kPrimitiveY1;
         EREC(kPrimitiveEdgeIndex)->x2 = kPrimitiveX2;
         EREC(kPrimitiveEdgeIndex)->y2 = kPrimitiveY2;
-        g_modelStreamPtr = reinterpret_cast<char *>(displayList);
+        modelStreamPtr = reinterpret_cast<char *>(displayList);
         require(drawModelDisplayList() == 0 &&
                     g_drawClipLineCalls == 1,
                 "drawModelDisplayList dispatches the original display-list stream");
@@ -1543,12 +1541,12 @@ int main() {
             static_cast<unsigned char>(kPrimitiveColorIndex),
         };
         resetSceneState();
-        projectSceneObject(reinterpret_cast<char *>(modelStream), 0, 0, 0, 0, kSceneRelY, 0);
-        require(g_sortedObjCount == 1,
+        drawOrQueueObject(reinterpret_cast<char *>(modelStream), 0, 0, 0, 0, kSceneRelY, 0);
+        require(sortedObjCount == 1,
                 "projectSceneObject inserts original deferred objects into the sorted list");
-        g_sortRecs[g_sortList[0]].model = reinterpret_cast<char *>(sortedPointStream);
+        queue[queueOrder[0]].model = reinterpret_cast<char *>(sortedPointStream);
         renderSortedListFar();
-        require(g_sortedObjCount == 0,
+        require(sortedObjCount == 0,
                 "renderSortedListFar drains the original sorted-object queue");
     }
 
@@ -1556,61 +1554,61 @@ int main() {
         unsigned char modelA[] = {0};
         unsigned char modelB[] = {1};
         resetSceneState();
-        g_sortedObjCount = 0;
-        g_curLod = 2;
-        g_objRenderMode = kRenderModeFive;
-        g_camTransYLo = 0;
-        g_camTransYHi = 1;
-        insertSortedObject(modelA);
-        g_camTransYHi = 2;
-        insertSortedObject(modelB);
-        require(g_sortedObjCount == 2 &&
-                    g_sortRecs[g_sortList[0]].model == reinterpret_cast<char *>(modelB) &&
-                    g_sortRecs[g_sortList[0]].depthHi == 0x20,
+        sortedObjCount = 0;
+        mapDetailLevel = 2;
+        objSizeClass = kRenderModeFive;
+        camTransYLo = 0;
+        camTransYHi = 1;
+        queueObject(modelA);
+        camTransYHi = 2;
+        queueObject(modelB);
+        require(sortedObjCount == 2 &&
+                    queue[queueOrder[0]].model == reinterpret_cast<char *>(modelB) &&
+                    queue[queueOrder[0]].depthHi == 0x20,
                 "insertSortedObject preserves original farthest-first ordering and LOD/render-mode depth bias");
 
         resetSceneState();
-        g_sortedObjCount = 1;
-        g_sortList[0] = 0;
-        g_sortRecs[0].depthHi = kSortTieDepthHi;
-        g_sortRecs[0].depthLo = 0;
-        g_curLod = 0;
-        g_objRenderMode = kRenderMode;
-        // insertSortedObject shifts camera depth right by eight at LOD 0.
-        g_camTransYLo = 0;
-        g_camTransYHi = (kSortTieDepthHi + 1) << 8;
-        insertSortedObject(modelA);
-        require(g_sortedObjCount == 2 &&
-                    g_sortList[0] == 1,
+        sortedObjCount = 1;
+        queueOrder[0] = 0;
+        queue[0].depthHi = kSortTieDepthHi;
+        queue[0].depthLo = 0;
+        mapDetailLevel = 0;
+        objSizeClass = kRenderMode;
+        // queueObject shifts camera depth right by eight at LOD 0.
+        camTransYLo = 0;
+        camTransYHi = (kSortTieDepthHi + 1) << 8;
+        queueObject(modelA);
+        require(sortedObjCount == 2 &&
+                    queueOrder[0] == 1,
                 "insertSortedObject preserves original high-word farthest-first insertion");
 
         resetSceneState();
-        g_sortedObjCount = 1;
-        g_sortList[0] = 0;
-        g_sortRecs[0].depthHi = kSortTieDepthHi;
-        g_sortRecs[0].depthLo = kSortTieDepthLoExisting;
-        g_curLod = 0;
-        g_objRenderMode = kRenderMode;
+        sortedObjCount = 1;
+        queueOrder[0] = 0;
+        queue[0].depthHi = kSortTieDepthHi;
+        queue[0].depthLo = kSortTieDepthLoExisting;
+        mapDetailLevel = 0;
+        objSizeClass = kRenderMode;
         // Encode the target post-shift depth `(hi:lo)` in the original camera
         // words; LOD 0 applies an unsigned right shift by eight before sorting.
-        g_camTransYHi = ((kSortTieDepthHi << 16) | kSortTieDepthLoNew) >> 8;
-        g_camTransYLo = (((kSortTieDepthHi << 16) | kSortTieDepthLoNew) & 0xff) << 8;
-        insertSortedObject(modelA);
-        require(g_sortedObjCount == 2 &&
-                    g_sortList[1] == 1 &&
-                    g_sortRecs[g_sortList[1]].model == reinterpret_cast<char *>(modelA),
+        camTransYHi = ((kSortTieDepthHi << 16) | kSortTieDepthLoNew) >> 8;
+        camTransYLo = (((kSortTieDepthHi << 16) | kSortTieDepthLoNew) & 0xff) << 8;
+        queueObject(modelA);
+        require(sortedObjCount == 2 &&
+                    queueOrder[1] == 1 &&
+                    queue[queueOrder[1]].model == reinterpret_cast<char *>(modelA),
                 "insertSortedObject preserves original equal-depth low-word tie placement");
 
-        g_sortedObjCount = kSortedCapacity;
+        sortedObjCount = kSortedCapacity;
         for (int idx = 0; idx < kSortedCapacity; ++idx) {
-            g_sortList[idx] = idx;
-            g_sortRecs[idx].depthHi = idx;
-            g_sortRecs[idx].depthLo = 0;
+            queueOrder[idx] = idx;
+            queue[idx].depthHi = idx;
+            queue[idx].depthLo = 0;
         }
-        g_camTransYHi = kSortedCapacity + 1;
-        insertSortedObject(modelA);
-        require(g_sortedObjCount == kSortedCapacity &&
-                    g_sortRecs[g_sortList[0]].model == reinterpret_cast<char *>(modelA),
+        camTransYHi = kSortedCapacity + 1;
+        queueObject(modelA);
+        require(sortedObjCount == kSortedCapacity &&
+                    queue[queueOrder[0]].model == reinterpret_cast<char *>(modelA),
                 "insertSortedObject drops the oldest original sorted slot when the 35-entry queue is full");
     }
 
@@ -1620,9 +1618,9 @@ int main() {
             0, 0, 0, 0,
         };
         resetSceneState();
-        projectSceneObject(reinterpret_cast<char *>(immediateModel), 0, 0, 0, 0, kSceneRelY, 0);
-        require(g_sortedObjCount == 0 &&
-                    g_modelStreamPtr == reinterpret_cast<char *>(immediateModel + 1),
+        drawOrQueueObject(reinterpret_cast<char *>(immediateModel), 0, 0, 0, 0, kSceneRelY, 0);
+        require(sortedObjCount == 0 &&
+                    modelStreamPtr == reinterpret_cast<char *>(immediateModel + 1),
                 "projectSceneObject preserves the original immediate-render path for coplanar non-sorted objects");
 
         unsigned char deferredModel[] = {
@@ -1630,9 +1628,9 @@ int main() {
             0,
         };
         resetSceneState();
-        projectSceneObject(reinterpret_cast<char *>(deferredModel), 0, 0, 0, 0, kSceneRelY, 1);
-        require(g_sortedObjCount == 1 &&
-                    g_sortRecs[g_sortList[0]].model == reinterpret_cast<char *>(deferredModel + 1),
+        drawOrQueueObject(reinterpret_cast<char *>(deferredModel), 0, 0, 0, 0, kSceneRelY, 1);
+        require(sortedObjCount == 1 &&
+                    queue[queueOrder[0]].model == reinterpret_cast<char *>(deferredModel + 1),
                 "projectSceneObject preserves original non-coplanar deferred insertion");
 
         unsigned char transformModel[] = {
@@ -1641,10 +1639,10 @@ int main() {
             0,
         };
         resetSceneState();
-        g_spinAngle = kSpinAngle;
-        projectSceneObject(reinterpret_cast<char *>(transformModel), 0, 0, 0, 0, kSceneRelY, 1);
-        require(g_objTransform[kTransformOpcodeIndex] == kSpinAngle &&
-                    g_sortedObjCount == 1,
+        spinAngle = kSpinAngle;
+        drawOrQueueObject(reinterpret_cast<char *>(transformModel), 0, 0, 0, 0, kSceneRelY, 1);
+        require(objTransform[kTransformOpcodeIndex] == kSpinAngle &&
+                    sortedObjCount == 1,
                 "projectSceneObject preserves the original store-transform opcode before sorted insertion");
     }
 
@@ -1669,7 +1667,7 @@ int main() {
         require(r3d_objTransformFar(reinterpret_cast<char *>(model), 0, 0, 0,
                                     0, kSceneRelY, 0,
                                     combined, &camBase, &camX, &camY, &shade) == 0 &&
-                    g_posVisibleFlag == 1,
+                    insideObjectCount == 1,
                 "GL transform preserves original four-plane containment collision");
 
         writeLe16(&model[kModelHeaderBytes + kCollisionPlaneThresholdOffset], -1);
@@ -1677,18 +1675,18 @@ int main() {
         require(r3d_objTransformFar(reinterpret_cast<char *>(model), 0, 0, 0,
                                     0, kSceneRelY, 0,
                                     combined, &camBase, &camX, &camY, &shade) == 0 &&
-                    g_posVisibleFlag == 0,
+                    insideObjectCount == 0,
                 "GL transform rejects a point outside one model plane");
 
         model[1] = kTransformOpcodeBase | kTransformOpcodeIndex;
         model[2] = kPointOpcode;
         resetSceneState();
-        g_spinAngle = kSpinAngle;
+        spinAngle = kSpinAngle;
         require(r3d_objTransformFar(reinterpret_cast<char *>(model), 0, 0, 0,
                                     0, kSceneRelY, 0,
                                     combined, &camBase, &camX, &camY, &shade) == 0 &&
-                    g_objTransform[kTransformOpcodeIndex] == kSpinAngle &&
-                    g_posVisibleFlag == 0,
+                    objTransform[kTransformOpcodeIndex] == kSpinAngle &&
+                    insideObjectCount == 0,
                 "GL transform advances past a spinning point-form prefix");
 
         model[1] = kPointOpcode;
@@ -1696,7 +1694,7 @@ int main() {
         require(r3d_objTransformFar(reinterpret_cast<char *>(model), 0, 0, 0,
                                     0, kSceneRelY, 0,
                                     combined, &camBase, &camX, &camY, &shade) == 0 &&
-                    g_posVisibleFlag == 0,
+                    insideObjectCount == 0,
                 "GL transform does not treat point forms as collision volumes");
     }
 

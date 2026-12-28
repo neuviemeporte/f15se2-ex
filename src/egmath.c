@@ -1,3 +1,4 @@
+/* egmath.c - aircraft models and the target view, bearings, random numbers and joystick buttons */
 #include "inttype.h"
 #include "eg3dcam.h"
 #include "eg3dload.h"
@@ -8,72 +9,89 @@
 #include "egmath.h"
 #include "egmsg.h"
 #include "r3dmesh.h"
+#include "egdraw.h"
 #include "egtacmap.h"
 #include "egthreat.h"
 #include "egtypes.h"
-#include "offsets.h"
 #include "log.h"
 #include "slot.h"
 #include "const.h"
 #include "r3d.h"
 
-#include <dos.h>
-#include <memory.h>
+#include <stdlib.h>
+#include <string.h>
 
-bool load15Flt3d3() {
+/* Never set, so always 0 */
+int16 chaseViewPitch;
+
+/* 15FLT.3D3 starts with a word nobody needs and the offsets of its shapes, which all regions share */
+int16 fileHeaderWord = 0;
+int16 sharedShapeOffsets[32];
+size_t offsetCount = 0;
+/* The camera that follows a target */
+int16 trkRange = 0;
+int16 trackBearing = 0;
+int16 trackSize = 0;
+int16 trackCamRollAngle = 0;
+int16 trackCamPitch = 0;
+int16 trackZoom = 0;
+int16 seedNumber = 0;
+
+uint8 extraScaleShift = 0;
+char aircraftModelFile[] = "15FLT.xxx";
+
+bool loadAircraftModels() {
     static const char truncated[] = "15flt.3d3 is too short.";
     uint16 modelBytes;
     int bytesLeft, chunkSize;
-    char FAR *dest;
-    strcpyFromDot(a15flt_xxx, ".3D3");
-    fileHandle = openFile(a15flt_xxx, 0);
-    if (fileHandle == NULL) {
-        printError("Open Error on *.3D3");
+    char FAR *modelPtr;
+    replaceExtension(aircraftModelFile, ".3D3");
+    diskFilePtr = openFile(aircraftModelFile, 0);
+    if (diskFilePtr == NULL) {
+        showLoadError("Open Error on *.3D3");
         return false;
     }
-    if (fileRead(&flt15HeaderWord, 2, 1, fileHandle) != 1 ||
-        fileRead(&flt15_size, 2, 1, fileHandle) != 1) {
-        fileClose(fileHandle);
-        printError(truncated);
+    if (fileRead(&fileHeaderWord, 2, 1, diskFilePtr) != 1 ||
+        fileRead(&offsetCount, 2, 1, diskFilePtr) != 1) {
+        closeFile(diskFilePtr);
+        showLoadError(truncated);
         return false;
     }
-    if (flt15_size * 2 > sizeof(flt15_buf1)) {
-        fileClose(fileHandle);
-        printError("Too many aircraft in 15flt.3d3.");
+    if (offsetCount * 2 > sizeof(sharedShapeOffsets)) {
+        closeFile(diskFilePtr);
+        showLoadError("Too many aircraft in 15flt.3d3.");
         return false;
     }
-    if (fileRead(flt15_buf1, 2, flt15_size, fileHandle) != flt15_size ||
-        fileRead(&modelBytes, 2, 1, fileHandle) != 1) {
-        fileClose(fileHandle);
-        printError(truncated);
+    if (fileRead(sharedShapeOffsets, 2, offsetCount, diskFilePtr) != offsetCount ||
+        fileRead(&modelBytes, 2, 1, diskFilePtr) != 1) {
+        closeFile(diskFilePtr);
+        showLoadError(truncated);
         return false;
     }
     if (modelBytes > WORLD3D_DATA_SIZE - AIRCRAFT_MODELS_OFFSET) {
-        fileClose(fileHandle);
-        printError("Too much data in 15flt.3d3.");
+        closeFile(diskFilePtr);
+        showLoadError("Too much data in 15flt.3d3.");
         return false;
     }
     bytesLeft = modelBytes;
-    dest = g_aircraftModels;
-    /* Original staged each chunk through a near buffer and movedata'd it into the
-     * far model region; natively g_aircraftModels is a real buffer, read into it. */
+    modelPtr = aircraftModels;
     while (bytesLeft > 0) {
         chunkSize = bytesLeft <= 0x800 ? bytesLeft : 0x800;
-        if (fileRead(dest, 1, chunkSize, fileHandle) != (size_t)chunkSize) {
-            fileClose(fileHandle);
-            printError(truncated);
+        if (fileRead(modelPtr, 1, chunkSize, diskFilePtr) != (size_t)chunkSize) {
+            closeFile(diskFilePtr);
+            showLoadError(truncated);
             return false;
         }
         bytesLeft -= 0x800;
-        dest += 0x800;
+        modelPtr += 0x800;
     }
-    fileClose(fileHandle);
-    if (flt15_size < AIRCRAFT_MODEL_COUNT) {
-        printError("Aircraft are missing in 15flt.3d3.");
+    closeFile(diskFilePtr);
+    if (offsetCount < AIRCRAFT_MODEL_COUNT) {
+        showLoadError("Aircraft are missing in 15flt.3d3.");
         return false;
     }
-    for (int i = 0; i < (int)flt15_size; i++) {
-        if (!r3dmesh_check((const uint8 *)g_aircraftModels, modelBytes, ((uint16 *)flt15_buf1)[i], 0)) {
+    for (int i = 0; i < (int)offsetCount; i++) {
+        if (!r3dmesh_check((const uint8 *)aircraftModels, modelBytes, (uint16)sharedShapeOffsets[i], 0)) {
             printBadModel("15flt.3d3", i);
             return false;
         }
@@ -87,49 +105,49 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
     int dataOff;
     long relX;
     long relY;
-    int altDiff;
-    int shiftAmt;
+    int relHeight;
+    int rightShift;
     int efx = 0, efy = 0, efz = 0;
     int vfx, vfy, vfz;
 
     dataOff = shapeDataOffset(shapeId);
-    relX = worldX - g_playerWorldX;
-    relY = worldY + g_playerWorldY - 0x01000000L;
-    altDiff = altitude - g_playerViewAlt;
-    if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
-        relX += g_playerWorldX - g_camEyeX;
-        relY += g_camEyeY - g_playerWorldY;
-        altDiff += g_playerViewAlt - g_camEyeZ;
+    relX = worldX - playerJetFinePosX;
+    relY = worldY + playerJetFinePosY - DRAW_WORLD_SIZE;
+    relHeight = altitude - scaledAltitude;
+    if ((curViewNo & VIEWF_EXTERNAL) != 0) {
+        relX += playerJetFinePosX - camWorldX;
+        relY += camWorldY - playerJetFinePosY;
+        relHeight += scaledAltitude - camWorldZ;
         /* Q8 remainder of the external eye position (true eye is frac/256
          * further along each axis than the integer subtracted above). */
         efx = g_camEyeFracX;
         efy = g_camEyeFracY;
         efz = g_camEyeFracZ;
     }
-    scaleShift = (g_halfScaleRender != 0) ? (scaleShift - 2) : (scaleShift - 3);
+    scaleShift = (halfScaleRender != 0) ? (scaleShift - 2) : (scaleShift - 3);
     if (scaleShift > 0) {
         shiftLongLeftInPlace(scaleShift, &relX);
         shiftLongLeftInPlace(scaleShift, &relY);
-        altDiff <<= (char)scaleShift;
+        relHeight <<= (char)scaleShift;
         vfx = efx << scaleShift;
         vfy = efy << scaleShift;
         vfz = efz << scaleShift;
     } else if (scaleShift < 0) {
         /* full int, not just the low byte: native shift uses all 32 bits */
         long preX = relX, preY = relY;
-        int preZ = altDiff;
-        shiftAmt = -scaleShift;
-        shiftLongRightInPlace(shiftAmt, &relX);
-        shiftLongRightInPlace(shiftAmt, &relY);
-        altDiff >>= (char)shiftAmt;
+        int preZ = relHeight;
+        rightShift = -scaleShift;
+        shiftLongRightInPlace(rightShift, &relX);
+        shiftLongRightInPlace(rightShift, &relY);
+        relHeight >>= (char)rightShift;
         /* Viewer fraction (Q8, submit units) combining the fraction the
          * arithmetic shift floors away (up to 8 fine units at full scale) with
          * the eye remainder — close objects (own plane in chase view,
          * just-fired missiles) otherwise step. Signs follow the submit below:
-         * posX carries +relX, posY carries −relY, viewPosZ = −altDiff. */
-        vfx = (efx - ((int)(preX - (relX << shiftAmt)) << 8)) >> shiftAmt;
-        vfy = (((int)(preY - (relY << shiftAmt)) << 8) + efy) >> shiftAmt;
-        vfz = (efz - ((preZ - (altDiff << shiftAmt)) << 8)) >> shiftAmt;
+         * posX carries +relX, posY carries −relY, viewPosZ = −relHeight. */
+        vfx = (efx - ((int)(preX - (relX << rightShift)) << 8)) >> rightShift;
+        vfy = (((int)(preY - (relY << rightShift)) << 8) + efy) >> rightShift;
+        vfz = (efz - ((preZ - (relHeight << rightShift)) << 8)) >> rightShift;
     } else {
         vfx = efx;
         vfy = efy;
@@ -137,11 +155,11 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
     }
     if ((long)(int16)labs(relX) < (long)0x7FFF) {
         if ((long)(int16)labs(relY) < (long)0x7FFF) {
-            setViewPosition(0, 0, (int16)-altDiff);
+            setViewPosition(0, 0, (int16)-relHeight);
             setViewPositionFrac(vfx, vfy, vfz);
-            g_curLod = 1;
+            mapDetailLevel = 1;
             {
-                R3DSubmit obj = {g_world3dData + dataOff, -objYaw, objPitch, objRoll,
+                R3DSubmit obj = {world3dData + dataOff, -objYaw, objPitch, objRoll,
                                  (int16)relX, -(int16)relY, altitude != 0, isShadow};
                 r3d_submit(&obj);
             }
@@ -170,27 +188,27 @@ void drawAircraftShadow(int16 shapeId, int32 worldX, int32 worldY, int16 groundA
 static int worldPointToCamera(long worldX, long worldY, int altitude,
                               long *baseX, long *camX, long *camY) {
     long relX, relY;
-    int altDiff, shiftAmt;
+    int relHeight, rightShift;
 
-    relX = worldX - g_playerWorldX;
-    relY = worldY + g_playerWorldY - 0x01000000L;
-    altDiff = altitude - g_playerViewAlt;
-    if ((g_viewMode & VIEWF_EXTERNAL) != 0) {
-        relX += g_playerWorldX - g_camEyeX;
-        relY += g_camEyeY - g_playerWorldY;
-        altDiff += g_playerViewAlt - g_camEyeZ;
+    relX = worldX - playerJetFinePosX;
+    relY = worldY + playerJetFinePosY - DRAW_WORLD_SIZE;
+    relHeight = altitude - scaledAltitude;
+    if ((curViewNo & VIEWF_EXTERNAL) != 0) {
+        relX += playerJetFinePosX - camWorldX;
+        relY += camWorldY - playerJetFinePosY;
+        relHeight += scaledAltitude - camWorldZ;
     }
     /* scaleShift 0 -> -2 (half-scale) / -3 (full) in drawWorldObject; a right shift. */
-    shiftAmt = (g_halfScaleRender != 0) ? 2 : 3;
-    shiftLongRightInPlace(shiftAmt, &relX);
-    shiftLongRightInPlace(shiftAmt, &relY);
-    altDiff >>= (char)shiftAmt;
+    rightShift = (halfScaleRender != 0) ? 2 : 3;
+    shiftLongRightInPlace(rightShift, &relX);
+    shiftLongRightInPlace(rightShift, &relY);
+    relHeight >>= (char)rightShift;
     if ((long)(int16)labs(relX) >= (long)0x7FFF) return 1;
     if ((long)(int16)labs(relY) >= (long)0x7FFF) return 1;
-    /* Matches projectSceneObject's inputs after setViewPosition(0,0,-altDiff):
-     * g_objRelX = (int16)relX, g_objRelY = -(int16)relY, g_objTransform[0] = altDiff
+    /* Matches drawOrQueueObject's inputs after setViewPosition(0,0,-relHeight):
+     * objRelX = (int16)relX, objRelY = -(int16)relY, objTransform[0] = relHeight
      * (+1 when altitude != 0, from posZ). */
-    r3d_worldPointToCameraFar(-(int16)relY, altDiff + (altitude != 0),
+    r3d_worldPointToCameraFar(-(int16)relY, relHeight + (altitude != 0),
                               (int16)relX, baseX, camX, camY);
     return 0;
 }
@@ -236,8 +254,8 @@ int16 computeBearing32(int32 deltaX, int32 deltaY) {
 }
 
 /* worldX/worldY are the target's FINE world position (mapX<<5 scale, matching
- * g_playerWorldX/g_playerWorldY and SimObject.worldX). The original took the coarse map coords
- * (posX/mapX) and subtracted the coarse g_playerMapX; with the port's render/sim
+ * playerJetFinePosX/playerJetFinePosY and Aircraft.worldX). The original took the coarse map coords
+ * and subtracted the coarse jetCoarsePosX; with the port's render/sim
  * decouple both operands round to the ÷32 grid independently and beat ±1 against
  * each other between sim ticks, so the tracked model jittered on a ~32-unit grid.
  * Differencing the fine coords (once, below) and taking the bearing/pitch off those
@@ -246,66 +264,66 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
     int32 dxFine, dyFine, dzFine;
     int horizonY;
     int bearing;
-    int range;
-    int pitchDelta;
-    int category;
+    int viewRange;
+    int vertOffset;
+    int objGroup;
     int pitch;
-    int dataOff;
-    int colorIdx;
-    int bearingDelta;
+    int modelOffset;
+    int horizonColor;
+    int headingDelta;
     int relX;
     int relY;
     int relZ;
     int fracX = 0, fracY = 0, fracZ = 0; /* Q8 sub-unit remainders of the submit position */
-    char categoryLow;
+    char modelGroup;
 
-    g_targetVisibleNow = 1;
+    targetPanelShown = 1;
 
-    dataOff = shapeDataOffset(shapeId);
-    *g_targetViewParams = 1;
+    modelOffset = shapeDataOffset(shapeId);
+    targetViewParams->page = 1;
 
-    dxFine = worldX - g_playerWorldX;
-    dyFine = worldY - g_playerWorldY;
-    dzFine = altitude - g_playerViewAlt;
+    dxFine = worldX - playerJetFinePosX;
+    dyFine = worldY - playerJetFinePosY;
+    dzFine = altitude - scaledAltitude;
 
     if (mode < 2) {
-        g_trkRoll = 0;
-        relX = (int)(dxFine >> 5);
-        relY = (int)(dyFine >> 5);
-        relZ = (int)(dzFine >> 5);
-        /* Bearing/pitch off the fine deltas so the tracked model glides; the range
+        trackCamRollAngle = 0;
+        relX = (int)(dxFine >> WORLD_COORD_SHIFT);
+        relY = (int)(dyFine >> WORLD_COORD_SHIFT);
+        relZ = (int)(dzFine >> WORLD_COORD_SHIFT);
+        /* Bearing/pitch off the fine deltas so the tracked model glides; the viewRange
          * (model size / tracking scale) keeps the original coarse magnitude. */
         bearing = computeBearing32(dxFine, -dyFine);
         pitch = computeBearing32(dzFine, rangeApprox32(dxFine, dyFine));
-        range = rangeApprox(relZ, rangeApprox(relX, relY));
+        viewRange = rangeApprox(relZ, rangeApprox(relX, relY));
 
         if (mode == 1) {
-            g_trkRange = (int16)range;
-            g_trkSize = (int16)((range >> 4) + 400);
-            g_trkScale = (int16)((g_trkSize << 5) / (range + 1));
-            range = g_trkSize << 2;
-            g_trkBearing = (int16)bearing;
-            g_trkPitch = (int16)pitch;
+            trkRange = (int16)viewRange;
+            trackSize = (int16)((viewRange >> 4) + 400);
+            trackZoom = (int16)((trackSize << 5) / (viewRange + 1));
+            viewRange = trackSize << 2;
+            trackBearing = (int16)bearing;
+            trackCamPitch = (int16)pitch;
         } else {
             /* Clamp before narrowing: an object much closer than the tracked one
              * has a scale that does not fit int16. */
-            g_trkScale = (int16)egClampValue((g_trkRange << 5) / (range + 1), 4, 0x100);
-            bearingDelta = ((int16)(bearing - g_trkBearing) >> 5) * g_trkScale;
-            pitchDelta = ((pitch - g_trkPitch) >> 5) * g_trkScale;
-            if (abs(bearingDelta) > 0x1000) {
+            trackZoom = (int16)clampValue((trkRange << 5) / (viewRange + 1), 4, 0x100);
+            headingDelta = ((int16)(bearing - trackBearing) >> 5) * trackZoom;
+            vertOffset = ((pitch - trackCamPitch) >> 5) * trackZoom;
+            if (abs(headingDelta) > 0x1000) {
                 return;
             }
-            if (abs(pitchDelta) > 0x1000) {
+            if (abs(vertOffset) > 0x1000) {
                 return;
             }
-            bearing = (bearingDelta << 2) + g_trkBearing;
-            pitch = (pitchDelta << 2) + g_trkPitch;
-            range = (g_trkSize << 5) / g_trkScale << 2;
+            bearing = (headingDelta << 2) + trackBearing;
+            pitch = (vertOffset << 2) + trackCamPitch;
+            viewRange = (trackSize << 5) / trackZoom << 2;
         }
 
-        g_extraScaleShift = 2;
+        extraScaleShift = 2;
         if (shift < 0) {
-            g_extraScaleShift = (uint8)(shift + 2);
+            extraScaleShift = (uint8)(shift + 2);
             shift = 0;
         }
         /* The MFD is a ~1° telephoto: one whole unit of this offset is ~3 screen
@@ -316,11 +334,11 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
          * remainder to the transform as the Q8 viewer fraction — the model then
          * tracks the quantized camera exactly and sits still. */
         {
-            float radiusF = (float)cosine((int16)pitch) * (float)range * (1.0f / 32768.0f);
+            float radius = (float)cosine((int16)pitch) * (float)viewRange * (1.0f / 32768.0f);
             float div = (float)(1 << (char)shift);
-            float relXf = (float)sine((int16)bearing) * radiusF * (1.0f / 32768.0f) / div;
-            float relYf = -((float)cosine((int16)bearing) * radiusF * (1.0f / 32768.0f)) / div;
-            float relZf = (float)sine((int16)pitch) * (float)range * (1.0f / 32768.0f) / div;
+            float relXf = (float)sine((int16)bearing) * radius * (1.0f / 32768.0f) / div;
+            float relYf = -((float)cosine((int16)bearing) * radius * (1.0f / 32768.0f)) / div;
+            float relZf = (float)sine((int16)pitch) * (float)viewRange * (1.0f / 32768.0f) / div;
             relX = roundToInt(relXf);
             relY = roundToInt(relYf);
             relZ = roundToInt(relZf);
@@ -331,73 +349,73 @@ void drawTargetView(int shapeId, int32 worldX, int32 worldY, int altitude, int o
             fracZ = roundToInt(((float)relZ - relZf) * 256.0f);
         }
     } else {
-        relX = (int)(dxFine >> 5) << 4;
-        relY = (int)(dyFine >> 5) << 4;
+        relX = (int)(dxFine >> WORLD_COORD_SHIFT) << 4;
+        relY = (int)(dyFine >> WORLD_COORD_SHIFT) << 4;
         relZ = (int)(dzFine >> 1);
-        g_trkBearing = g_ourHead;
-        g_trkPitch = g_extViewPitch;
-        g_trkRoll = g_ourRoll;
-        g_trkScale = 0x20;
-        g_extraScaleShift = 2;
+        trackBearing = ourHeading;
+        trackCamPitch = chaseViewPitch;
+        trackCamRollAngle = ourRoll;
+        trackZoom = 0x20;
+        extraScaleShift = 2;
     }
     if (mode == 1 || mode == 3) {
-        horizonY = (int16)((int32)g_trkScale * (int32)(g_trkPitch >> 2) >> 5) + 156;
-        if (horizonY < 128 || g_trkPitch < (int16)0xe800) {
-            horizonY = 128;
+        horizonY = (int16)((int32)trackZoom * (int32)(trackCamPitch >> 2) >> 5) + 156;
+        if (horizonY < TARGET_PANEL_Y1 || trackCamPitch < (int16)0xe800) {
+            horizonY = TARGET_PANEL_Y1;
         }
-        if (horizonY > 184 || g_trkPitch > 0x1800) {
-            horizonY = 184;
+        if (horizonY > TARGET_PANEL_Y2 || trackCamPitch > 0x1800) {
+            horizonY = TARGET_PANEL_Y2;
         }
-        *(g_targetViewParams + 2) = colorLut[3];
-        if (horizonY != 128) {
-            fillSpanRectImmediate(g_targetViewParams, 232, 128, 304, horizonY);
+        targetViewParams->color = colorLut[COLOR_CYAN];
+        if (horizonY != TARGET_PANEL_Y1) {
+            fillSpanRectImmediate(targetViewParams, TARGET_PANEL_X1, TARGET_PANEL_Y1, TARGET_PANEL_X2, horizonY);
         }
-        colorIdx = g_world3dData[0x2f];
-        category = (int16)(signed char)g_unitSideTable[shapeId & 0x7f];
-        if (category & 0x10) {
-            colorIdx = 8;
+        horizonColor = world3dData[GROUND_COLOR_OFFSET];
+        objGroup = (signed char)unitSideTable[shapeId & OBJECT_ID_MASK];
+        if (objGroup & UNITSIDE_PAVED) {
+            horizonColor = COLOR_DARKGRAY;
         }
-        categoryLow = (char)(category & 0xf);
-        if (categoryLow == 12 || categoryLow == 9 || categoryLow == 11) {
-            colorIdx = 1;
+        modelGroup = (char)(objGroup & UNITSIDE_KIND_MASK);
+        if (modelGroup == TARGETKIND_SHIP || modelGroup == TARGETKIND_OIL_RIG || modelGroup == TARGETKIND_SUB_PEN) {
+            horizonColor = COLOR_BLUE;
         }
-        *(g_targetViewParams + 2) = colorLut[colorIdx];
-        if (horizonY != 184) {
-            fillSpanRectImmediate(g_targetViewParams, 232, horizonY, 304, 184);
+        targetViewParams->color = colorLut[horizonColor];
+        if (horizonY != TARGET_PANEL_Y2) {
+            fillSpanRectImmediate(targetViewParams, TARGET_PANEL_X1, horizonY, TARGET_PANEL_X2, TARGET_PANEL_Y2);
         }
     }
 
-    g_offscreenRender = 1;
+    skipSharedVertices = 1;
     {
-        R3DScene scene = {g_targetViewParams, -g_trkBearing, g_trkPitch, g_trkRoll, 0, 0, 0, 0};
-        R3DSubmit obj = {g_world3dData + dataOff, -objYaw, objPitch, objRoll, relX, -relY, relZ};
+        R3DScene scene = {targetViewParams, -trackBearing, trackCamPitch, trackCamRollAngle, 0, 0, 0, 0};
+        R3DSubmit obj = {world3dData + modelOffset, -objYaw, objPitch, objRoll, relX, -relY, relZ};
         r3d_beginScene(&scene);
-        /* after beginScene: setup3DTransform's setViewPosition cleared the frac */
+        /* after beginScene: beginScene's setViewPosition cleared the frac */
         setViewPositionFrac(fracX, fracY, fracZ);
         r3d_submit(&obj);
         r3d_endScene();
     }
-    g_offscreenRender = 0;
+    skipSharedVertices = 0;
 
     if (mode == 1) {
         msgSet("BRG ");
         /* DOS `unsigned int` was 16-bit: a negative bearing wrapped into 0-359°.
          * Truncate to uint16 before the divide so the native 32-bit unsigned cast
          * doesn't blow a small negative up into millions. */
-        msgAddInt((uint16)g_trkBearing / 0xb6);
-        drawStringActivePage(strBuf, 248, 176, 0xf);
+        msgAddInt((uint16)trackBearing / 0xb6);
+        drawStringActivePage(stringBuffer, 248, 176, COLOR_WHITE);
     }
-    g_extraScaleShift = 0;
+    extraScaleShift = 0;
 }
 
 int shapeDataOffset(int shapeId) {
-    if (shapeId & 0x100) {
-        return buf3d3[shapeId & 0x7f];
+    if (shapeId & SHAPEF_REGION) {
+        return regionShapeOffsets[shapeId & OBJECT_ID_MASK];
     }
-    return (int)(&g_aircraftModels[((int16 *)flt15_buf1)[shapeId]] - g_world3dData);
+    return (int)(&aircraftModels[sharedShapeOffsets[shapeId]] - world3dData);
 }
 
-int16 clampRange(int16 value, int16 minVal, int16 maxVal) { /* Original: rng(x,a,b). Clamp value, preserving the <= -0x4000 wrap-to-max case. */
+int16 clampRange(int16 value, int16 minVal, int16 maxVal) {
     enum { RNG_WRAP_FLOOR = -0x4000 };
     /* Unlike a plain clamp, very negative wrapped angles select the high end. */
     if (value > maxVal) {
@@ -412,7 +430,7 @@ int16 clampRange(int16 value, int16 minVal, int16 maxVal) { /* Original: rng(x,a
     return minVal;
 }
 
-int egClampValue(int value, int minVal, int maxVal) { /* Original: rng2(x,a,b). Plain clamp between min and max. */
+int clampValue(int value, int minVal, int maxVal) {
     if (value > maxVal) {
         return maxVal;
     }
@@ -422,8 +440,9 @@ int egClampValue(int value, int minVal, int maxVal) { /* Original: rng2(x,a,b). 
     return value;
 }
 
-int rangeApprox(int deltaX, int deltaY) { /* Original: xydist(x,y). Fast 2D distance approximation capped at 0x7fff. */
-    enum { XYDIST_MAX = 0x7FFF };
+#define XYDIST_MAX 0x7FFF
+
+int rangeApprox(int deltaX, int deltaY) {
     long dist;
     deltaX = abs16Compat(deltaX);
     deltaY = abs16Compat(deltaY);
@@ -437,13 +456,13 @@ int rangeApprox(int deltaX, int deltaY) { /* Original: xydist(x,y). Fast 2D dist
 }
 
 int16 computeBearing(int16 deltaX, int16 deltaY) {
-    int angle, result;
-    int32 numer;
-    int denom, swapped;
+    int angle, bearing;
+    int32 scaled;
+    int larger, isSteep;
     int16 ratio;
 
     if (deltaX == 0) {
-        if (deltaY > 0) return 0;
+        if (deltaY > 0) return BEARING_NORTH;
         return (int16)BEARING_SOUTH;
     }
     if (deltaY == 0) {
@@ -451,36 +470,36 @@ int16 computeBearing(int16 deltaX, int16 deltaY) {
         return (int16)BEARING_WEST;
     }
     if (abs16Compat(deltaX) > abs16Compat(deltaY)) {
-        numer = (int32)abs16Compat(deltaY) << 0xe;
-        denom = abs16Compat(deltaX);
-        swapped = 1;
+        scaled = (int32)abs16Compat(deltaY) << 0xe;
+        larger = abs16Compat(deltaX);
+        isSteep = 1;
     } else {
-        numer = (int32)abs16Compat(deltaX) << 0xe;
-        denom = abs16Compat(deltaY);
-        swapped = 0;
+        scaled = (int32)abs16Compat(deltaX) << 0xe;
+        larger = abs16Compat(deltaY);
+        isSteep = 0;
     }
-    ratio = (int16)(numer / denom);
+    ratio = (int16)(scaled / larger);
     angle = ((0x2800 - ((abs(0x1333 - ratio) * 0xB00) >> 0xe)) * ratio) >> 0xe;
     if (deltaX > 0) {
         if (deltaY > 0)
-            result = swapped ? BEARING_EAST - angle : angle;
+            bearing = isSteep ? BEARING_EAST - angle : angle;
         else
-            result = swapped ? angle + BEARING_EAST : BEARING_SOUTH - angle;
+            bearing = isSteep ? angle + BEARING_EAST : BEARING_SOUTH - angle;
     } else {
         if (deltaY > 0)
-            result = swapped ? angle + BEARING_WEST : -angle;
+            bearing = isSteep ? angle + BEARING_WEST : -angle;
         else
-            result = swapped ? BEARING_WEST - angle : angle + BEARING_SOUTH;
+            bearing = isSteep ? BEARING_WEST - angle : angle + BEARING_SOUTH;
     }
-    return (int16)result;
+    return (int16)bearing;
 }
 
-int16 sinMul(int16 angle, int16 value) { /* Original: sinX(angle,x). Fixed-point sine lookup multiplied by value. */
-    /* Sine table values are fixed-point; fixedMulQ14 applies the scale. */
-    return (int16)fixedMulQ14(sine(angle), value);
+int16 sinMul(int16 angle, int16 value) {
+    /* Sine table values are fixed-point; fixedMulQ15Round applies the scale. */
+    return (int16)fixedMulQ15Round(sine(angle), value);
 }
 
-int16 cosMul(int16 angle, int16 value) { /* Original: cosX(angle,x). Cosine via sine phase shift. */
+int16 cosMul(int16 angle, int16 value) {
     enum { WORD_DEGREES_QUARTER_TURN = 0x4000 };
     return sinMul((int16)(angle + WORD_DEGREES_QUARTER_TURN), value);
 }
@@ -496,7 +515,7 @@ long cosMulQ8(int angle, int value) {
     return sinMulQ8(angle + 0x4000, value);
 }
 
-int16 signOf(int16 value) { /* Original: sgn(x). Return -1, 0, or 1. */
+int16 signOf(int16 value) {
     if (value == 0) {
         return 0;
     }
@@ -507,14 +526,16 @@ int16 signOf(int16 value) { /* Original: sgn(x). Return -1, 0, or 1. */
 }
 
 void seedRng(void) {
-    if (g_inputDisabled == 0) {
-        g_rngSeed = (int16)getTimeOfDay();
+    if (inputDisabled == 0) {
+        seedNumber = (int16)getTimeOfDay();
     }
-    srand(g_rngSeed);
+    srand(seedNumber);
 }
 
-int randomRange(int maxVal) { /* Original: rnd(Max). Deterministic ((long)Max * rand()) >> 15 range scaling. */
-    enum { RAND_SCALE_SHIFT = 15 };
+#define RAND_SCALE_SHIFT 15
+
+/* Random number from 0 up to, but not including, maxVal */
+int randomRange(int maxVal) {
     /* DOS rand() is 15-bit (RAND_MAX 0x7fff); mask to match so the >>15 scaling yields [0, maxVal). */
     return (int)(((long)(rand() & 0x7fff) * (long)maxVal) >> RAND_SCALE_SHIFT);
 }
@@ -526,13 +547,13 @@ int16 gunSpreadAngle(void) {
     return (int16)(randomRange(45) + randomRange(45) - 44);
 }
 
-int16 readAxisInput(int16 axisIdx) {
+int16 readButton(int16 button) {
     int16 value;
 
-    if (g_inputDisabled) {
+    if (inputDisabled) {
         value = 0;
     } else {
-        value = (int16)(((commData->setupUseJoy) ? misc_readJoystick(axisIdx) : 0) + g_axisInputAccum[axisIdx]);
+        value = (int16)(((commonInfo->setupUseJoy) ? misc_readJoyButton(button) : 0) + buttonKeys[button]);
     }
     return value;
 }

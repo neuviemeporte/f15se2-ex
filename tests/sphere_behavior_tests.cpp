@@ -5,7 +5,11 @@
 #include <cstring>
 #include <iostream>
 
-extern void drawProjectionSphere(int16 skyColor);
+extern void drawHorizonGradient(int16 skyColor);
+
+// Owned by egmath.c and eghudr.c, which would pull in the rasterizer that this test stubs.
+uint8 halfScaleRender = 0;
+uint8 extraScaleShift = 0;
 
 namespace {
 
@@ -55,26 +59,26 @@ void require(bool condition, const char *message) {
 }
 
 void resetSphereState() {
-    std::memset(g_sphereRingRadii, 0, sizeof(int16) * kSphereRingCount);
+    std::memset(horizonRadiuses, 0, sizeof(int16) * kSphereRingCount);
     std::memset(g_polygonCalls, 0, sizeof(g_polygonCalls));
     g_polygonCallCount = 0;
     g_flatHorizonCalls = 0;
     g_lastFlatSkyColor = -1;
-    g_detailLevel = kHighDetailLevel;
-    g_sphereRadius = kSphereRadius;
-    g_sphereDistZ = kSphereDistMin;
-    g_spherePitch = kSpherePitch;
-    g_sphereRoll = kSphereRoll;
-    g_extraScaleShift = 0;
-    g_halfScaleRender = 0;
-    g_viewCenterX = kViewCenterX;
-    g_viewCenterY = kViewCenterY;
-    g_viewPosZ = kViewPosZ;
+    graphicsDetails = kHighDetailLevel;
+    rotSinPitch = kSphereRadius;
+    rotCosPitch = kSphereDistMin;
+    rotSinRoll = kSpherePitch;
+    rotCosRoll = kSphereRoll;
+    extraScaleShift = 0;
+    halfScaleRender = 0;
+    viewCenterX = kViewCenterX;
+    viewCenterY = kViewCenterY;
+    viewPosZ = kViewPosZ;
 }
 
 } // namespace
 
-int fixedMulQ14(int a, int b) {
+int fixedMulQ15Round(int a, int b) {
     return static_cast<int>((static_cast<long>(a) * static_cast<long>(b)) >> 14);
 }
 
@@ -84,7 +88,7 @@ int far drawFlatHorizon(int skyColor) {
     return 0;
 }
 
-int far drawPolygonOutline(int pointCount, int *, int edgeColor) {
+int far fillPolygon(int pointCount, int *, int edgeColor) {
     require(g_polygonCallCount < kSpherePolygonCount,
             "drawProjectionSphere emits no more than the original 32 ring polygons");
     g_polygonCalls[g_polygonCallCount++] = {pointCount, edgeColor};
@@ -93,15 +97,15 @@ int far drawPolygonOutline(int pointCount, int *, int edgeColor) {
 
 int main() {
     resetSphereState();
-    g_detailLevel = kLowDetailLevel;
-    drawProjectionSphere(kSkyColor);
+    graphicsDetails = kLowDetailLevel;
+    drawHorizonGradient(kSkyColor);
     require(g_flatHorizonCalls == kExpectedOneCall &&
                 g_lastFlatSkyColor == kSkyColor &&
                 g_polygonCallCount == kExpectedNoCalls,
             "drawProjectionSphere falls back to the original flat horizon below detail level 3");
 
     resetSphereState();
-    drawProjectionSphere(kSkyColor);
+    drawHorizonGradient(kSkyColor);
     require(g_flatHorizonCalls == kExpectedNoCalls &&
                 g_polygonCallCount == kSpherePolygonCount,
             "drawProjectionSphere emits the original two 16-ring sphere bands at high detail");
@@ -118,9 +122,9 @@ int main() {
             "drawProjectionSphere preserves the original final ring edge colors");
 
     resetSphereState();
-    g_extraScaleShift = kExtraScaleShiftOne;
-    g_halfScaleRender = kHalfScaleEnabled;
-    drawProjectionSphere(kSkyColor);
+    extraScaleShift = kExtraScaleShiftOne;
+    halfScaleRender = kHalfScaleEnabled;
+    drawHorizonGradient(kSkyColor);
     require(g_flatHorizonCalls == kExpectedNoCalls &&
                 g_polygonCallCount == kSpherePolygonCount,
             "drawProjectionSphere preserves original high-detail output count when both scale flags are set");

@@ -647,7 +647,7 @@ static void gfx_plotGlyph(SDL_Surface *s, int x, int y, unsigned char c, Uint8 c
     Uint8 *px = (Uint8 *)s->pixels;
     int row, cx;
     if (c < 0x20 || c > 0x7f) return;
-    g = g_font1_bitmaps[c - 0x20];
+    g = font1_bitmaps[c - 0x20];
     for (row = 0; row < 8; row++) {
         int yy = y + row;
         if (yy < 0 || yy >= s->h) continue;
@@ -834,22 +834,8 @@ void gfx_repaint(void) {
     gfx_presentPage(0);
 }
 
-
-/* Row byte offset (y*320). */
-int FAR CDECL gfx_getRowOffset(int y) {
-    GfxState FAR *s = gfx_getState();
-    initRowOffsets();
-    if (y >= 0 && y < 200)
-        return (int)s->rowOffsets[y];
-    return (int)((uint16)y * 320);
-}
-
 int FAR CDECL gfx_getModecode(void) {
     return 3; /* MCGA mode code */
-}
-
-void FAR CDECL gfx_nop22(void) {
-    return; /* bare RETF in MGRAPHIC — does NOT reset blitOffset */
 }
 
 void FAR CDECL gfx_setBlitOffset(int offset) {
@@ -864,35 +850,30 @@ void FAR CDECL gfx_dirtyRect(int16 *spanBuf, int yMin, int yMax) {
     gfx_dirtyRect2(spanBuf, (uint16)yMin, (uint16)yMax);
 }
 
-
 /* ---- Font data ---- */
 
 static const uint8 *const g_fontWidthTables[8] = {
-    g_font0_widths, g_font1_widths, NULL, g_font3_widths,
-    g_font4_widths, g_font5_widths, NULL, NULL};
+    font0_widths, font1_widths, NULL, font3_widths,
+    font4_widths, font5_widths, NULL, NULL};
 static const uint8 g_fontHeightsArr[8] = {5, 8, 7, 6, 7, 6, 4, 0};
 static const uint8 g_fontMaxWidths[8] = {4, 8, 6, 6, 8, 6, 0, 0};
 
 /* Bitmap pointers per font index — NULL means no bitmap available */
 static uint8 *g_fontBitmapPtrs[8] = {
-    (uint8 *)g_font0_bitmaps, (uint8 *)g_font1_bitmaps, NULL, (uint8 *)g_font3_bitmaps,
-    (uint8 *)g_font4_bitmaps, (uint8 *)g_font5_bitmaps, NULL, NULL};
+    (uint8 *)font0_bitmaps, (uint8 *)font1_bitmaps, NULL, (uint8 *)font3_bitmaps,
+    (uint8 *)font4_bitmaps, (uint8 *)font5_bitmaps, NULL, NULL};
 static const uint8 g_fontBitmapRowSize[8] = {5, 8, 0, 6, 7, 6, 0, 0};
 
 /* ---- Shared glyph engine ----
  * MGRAPHIC has one core blitter that the string routines fall into
  * after running 0-3 clip stages. The clip stages cut partial glyphs at the
- * edges of a window whose bounds live in the param block:
- *   [bp+0xe]/word[7] = top Y     [bp+0x10]/word[8] = bottom Y
- *   [bp+0x12]/word[9] and [bp+0x14]/word[10] = the two X bounds
+ * edges of a window whose bounds are the clip fields of the page descriptor.
  * Rather than reproduce MGRAPHIC's char-count clip math (which divides by the
  * font width table — different data in this build), we render with our proven C
  * font path (same as gfx_drawString) and clip every glyph pixel to the
  * window rectangle. Edge glyphs are pixel-clipped; this confines each tape/label
- * to its sub-window exactly as the original clip chain does. The param-block
- * field mapping (page[0], color[2], x[4], y[5], font[6]) is shared with
- * gfx_drawString, so one core serves both. */
-static void drawStringCore(int16 *params, const char *string,
+ * to its sub-window exactly as the original clip chain does. */
+static void drawStringCore(struct PageDesc *params, const char *string,
                            int clipL, int clipR, int clipT, int clipB) {
     SDL_Surface *surf;
     uint8 *base;
@@ -912,10 +893,10 @@ static void drawStringCore(int16 *params, const char *string,
     /* The font tables are file-scope arrays in this module; in the merged
      * single-process build they are reached directly as native pointers (the
      * old DOS build had to re-base them on f15's DGROUP via far pointer). */
-    x = (int)params[4];
-    y = (int)params[5];
-    color = (int)params[2];
-    fontIdx = (uint16)params[6] & 7;
+    x = (int)params->x;
+    y = (int)params->y;
+    color = (int)params->color;
+    fontIdx = (uint16)params->font & 7;
     height = g_fontHeightsArr[fontIdx];
     rowSize = g_fontBitmapRowSize[fontIdx];
     bitmaps = g_fontBitmapPtrs[fontIdx];
@@ -928,7 +909,7 @@ static void drawStringCore(int16 *params, const char *string,
 
     /* The page is backed by an SDL surface (same buffer the pic decoder and
      * clearRect target); glyph pixels are written straight into it. */
-    surf = gfx_getPageSurface((int)params[0]);
+    surf = gfx_getPageSurface((int)params->page);
     if (!surf) return;
     base = (uint8 *)surf->pixels;
     pitch = surf->pitch;
@@ -973,8 +954,8 @@ static void drawStringCore(int16 *params, const char *string,
 
     /* Update x position and color in the param block (start/end's menu text
      * relies on the advanced x to chain successive draws). */
-    params[4] = (int16)x;
-    params[2] = (int16)color;
+    params->x = (int16)x;
+    params->color = (int16)color;
 }
 
 /* Rotated, sub-grid HUD label (GL native-res overlay only). Draws `string` in font
@@ -1031,25 +1012,25 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
     }
 }
 
-void FAR CDECL gfx_drawString(int16 *pageNum, const char *string) {
+void FAR CDECL gfx_drawString(struct PageDesc *pageNum, const char *string) {
     drawStringCore(pageNum, string, 0, 319, 0, 199);
     return;
 }
 
 /* Core of the clipped glyph variants. `mode` selects which
- * clip stages the variant ran: bit0 = horizontal window (params word 9/10),
- * bit1 = vertical window (params word 7/8). The two X (resp. Y) bounds are
+ * clip stages the variant ran: bit0 = horizontal window (clipLeft/clipRight),
+ * bit1 = vertical window (clipTop/clipBottom). The two X (resp. Y) bounds are
  * stored without a fixed min/max order across blocks, so normalise them. */
-void gfx_drawStringClipped_impl(int16 *params, const char *string, int mode) {
+void gfx_drawStringClipped_impl(struct PageDesc *params, const char *string, int mode) {
     int clipL = 0, clipR = 319, clipT = 0, clipB = 199;
     if (!params) return;
     if (mode & 1) { /* horizontal clip window */
-        int bound1 = (int)params[9], bound2 = (int)params[10];
+        int bound1 = (int)params->clipLeft, bound2 = (int)params->clipRight;
         clipL = bound1 < bound2 ? bound1 : bound2;
         clipR = bound1 < bound2 ? bound2 : bound1;
     }
     if (mode & 2) { /* vertical clip window */
-        int bound1 = (int)params[7], bound2 = (int)params[8];
+        int bound1 = (int)params->clipTop, bound2 = (int)params->clipBottom;
         clipT = bound1 < bound2 ? bound1 : bound2;
         clipB = bound1 < bound2 ? bound2 : bound1;
     }
@@ -1064,15 +1045,15 @@ void gfx_drawStringClipped_impl(int16 *params, const char *string, int mode) {
  * clip stages run (bit0 = horizontal window, bit1 = vertical window) and shares
  * the gfx_drawStringClipped_impl core. They take the param block + string as real
  * arguments. */
-void FAR CDECL gfx_fillDirty(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 2); }
-void FAR CDECL gfx_blitTransparent(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 1); }
-void FAR CDECL gfx_blitVariant(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 1); }
-void FAR CDECL gfx_copyBlock(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 0); }
-void FAR CDECL gfx_drawStringUnclipped(int16 *params, const char *string) { gfx_drawStringClipped_impl(params, string, 3); }
+void FAR CDECL gfx_fillDirty(struct PageDesc *params, const char *string) { gfx_drawStringClipped_impl(params, string, 2); }
+void FAR CDECL gfx_blitTransparent(struct PageDesc *params, const char *string) { gfx_drawStringClipped_impl(params, string, 1); }
+void FAR CDECL gfx_blitVariant(struct PageDesc *params, const char *string) { gfx_drawStringClipped_impl(params, string, 1); }
+void FAR CDECL gfx_copyBlock(struct PageDesc *params, const char *string) { gfx_drawStringClipped_impl(params, string, 0); }
+void FAR CDECL gfx_drawStringUnclipped(struct PageDesc *params, const char *string) { gfx_drawStringClipped_impl(params, string, 3); }
 
 /* The clipped glyph engine. The egame HUD selects the clip mode
  * by slot index; map each to the real glyph function. */
-void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot) {
+void FAR CDECL gfx_drawGlyphStr(struct PageDesc *desc, const char *str, int slot) {
     switch (slot) {
     case 0x01:
         gfx_fillDirty(desc, str);
@@ -1093,22 +1074,10 @@ void FAR CDECL gfx_drawGlyphStr(int16 *desc, const char *str, int slot) {
     }
 }
 
-/* Opaque copy of a width x height rect between two page surfaces (clipped to
- * each). The original streamed rows between DOS page segments via movedata;
- * natively both pages are SDL surfaces, copied by the shared r2d_blit. */
-void FAR CDECL gfx_copyRect(int srcPage, uint16 srcX, uint16 srcY,
-                            int dstPage, uint16 dstX, uint16 dstY,
-                            int width, int height) {
-    r2d_blit(ensurePage(srcPage), (int)srcX, (int)srcY,
-             ensurePage(dstPage), (int)dstX, (int)dstY,
-             width, height, -1);
-}
-
 /* ---- Off-buffer save/restore images ----
  * Bridge page indices to the r2d image API: gfx_captureToImage copies a page
  * region into an owned image (the save-under), gfx_restoreFromImage copies it
- * back. An image is a standalone 320x200 surface, not a page. Coordinates match
- * gfx_copyRect's so call sites map 1:1. */
+ * back. An image is a standalone 320x200 surface, not a page. */
 struct R2DImage *gfx_allocImage(int w, int h) { return r2d_registerImage(w, h); }
 void gfx_freeImage(struct R2DImage *img) { r2d_releaseImage(img); }
 
@@ -1137,9 +1106,9 @@ void gfx_drawSpriteOpaque(int handle, int srcX, int srcY, int dstPage,
     r2d_submitImage(gfx_spriteImage(handle), srcX, srcY, w, h, dstX, dstY, -1);
 }
 
-void FAR CDECL gfx_switchColor(int16 *pageDesc, int x1, int y1,
+void FAR CDECL gfx_switchColor(struct PageDesc *pageDesc, int x1, int y1,
                                int x2, int y2, int oldColor, int newColor) {
-    SDL_Surface *surf = gfx_getPageSurface((int)*pageDesc);
+    SDL_Surface *surf = gfx_getPageSurface((int)pageDesc->page);
     uint8 *base;
     int pitch, row, col;
 
@@ -1162,12 +1131,11 @@ void FAR CDECL gfx_switchColor(int16 *pageDesc, int x1, int y1,
 }
 
 /* clearRect - fill a rectangular region of a page with a solid colour.
- * Called with a PageDesc pointer: word 0 is the page index, word 3 the fill
- * colour. Writes straight into the page's backing SDL surface — the same buffer
+ * Writes straight into the page's backing SDL surface — the same buffer
  * the pic decoder and blitters target — so no DOS segment is involved. */
-void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
-    SDL_Surface *surf = gfx_getPageSurface((int)*pageNum);
-    uint8 color = (uint8)pageNum[3];
+void clearRect(struct PageDesc *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
+    SDL_Surface *surf = gfx_getPageSurface((int)pageNum->page);
+    uint8 color = (uint8)pageNum->bgColor;
     uint8 *base;
     int pitch, row;
 
@@ -1185,7 +1153,7 @@ void clearRect(int16 *pageNum, int16 x1, int16 y1, int16 x2, int16 y2) {
 }
 
 /* Palette data extracted from original MGRAPHIC.EXE overlay */
-static const uint8 g_palettes[5][48] = {
+static const uint8 palettes[5][48] = {
     /* Palette 0: standard VGA 16-color */
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x2a, 0x00, 0x2a, 0x00, 0x00, 0x2a, 0x2a,
      0x2a, 0x00, 0x00, 0x2a, 0x00, 0x2a, 0x2a, 0x15, 0x00, 0x2a, 0x2a, 0x2a,
@@ -1246,7 +1214,7 @@ void gfx_setDacRange(uint16 startReg, uint16 count, const uint8 *vgaTriples) {
 
 void FAR CDECL gfx_setDac(uint16 palIdx) {
     if (palIdx > 4) return;
-    gfx_setDacRange(0, 16, g_palettes[palIdx]);
+    gfx_setDacRange(0, 16, palettes[palIdx]);
     gfx_waitRetrace();
 }
 
@@ -1259,13 +1227,13 @@ void FAR CDECL gfx_setColor(int color) {
 /* Sprite blit. The original core is UNCONDITIONALLY transparent — `lodsb; or al,al; jz skip; mov [es:di],al`
  * over width*height — with NO flags test (flags lives at SpriteParams+0x18, past
  * the 8-word block the core reads). egame chooses transparent (gfx_blitSprite)
- * vs opaque (gfx_copyRect) at the call site, so this must always
+ * vs opaque (gfx_blitSpriteOpaque) at the call site, so this must always
  * skip zero bytes — a flags test here would copy the gun-sight's black background
  * as a square behind the reticle. */
 int FAR CDECL gfx_blitSprite(struct SpriteParams *p) {
     if (!p) return 0;
     if (p->page < 0 || p->page >= 16) return 0;
-    /* bufPtr is a 1-based sprite-buffer handle (F15.SPR via gfxBufPtr, the
+    /* bufPtr is a 1-based sprite-buffer handle (F15.SPR via gfxBufSeg, the
      * theater/menu sheets). Submit the sprite to the renderer; the realization
      * is the backend's (software page blit / GL quad). Unconditionally
      * transparent (skip index 0) — the gun-sight/symbol sprites rely on the
@@ -1410,13 +1378,12 @@ void FAR CDECL gfx_drawLine(uint16 ux1, uint16 uy1, uint16 ux2, uint16 uy2) {
      * for a crisp native-resolution replay. */
     r2d_submitLine(x1, y1, x2, y2, color);
 }
-/* drawLineWrapper - draw a line from the lineX1..lineY2 globals. gfx_drawLine
+/* drawClipLine - draw a line from the lineX1..lineY2 globals. gfx_drawLine
  * does the Cohen-Sutherland clipping itself, so this just marshals the globals
  * into its by-value args. */
-void drawLineWrapper(void) {
+void drawClipLine(void) {
     gfx_drawLine((uint16)lineX1, (uint16)lineY1, (uint16)lineX2, (uint16)lineY2);
 }
-void FAR CDECL gfx_nop23(void) { return; }
 /* Fill the per-row dirty spans. minBuf points at the per-row
  * dirtyMinBuf; the matching dirtyMaxBuf sits 0x1b8 bytes after it. For each row
  * y in [yMin..yMax] fill the span [minBuf[y]..maxBuf[y]] of the back buffer with
@@ -1455,7 +1422,7 @@ void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax)
     }
 }
 
-int FAR CDECL gfx_setFont(uint16 ch, uint16 fontIdx) {
+int FAR CDECL gfx_charWidth(uint16 ch, uint16 fontIdx) {
     /* Returns the pixel advance width of a single character. stringWidth()
      * sums this over a string to centre text, so it MUST agree with the
      * x-advance gfx_drawString uses (wt[ch-0x20]); otherwise centred text
@@ -1465,7 +1432,7 @@ int FAR CDECL gfx_setFont(uint16 ch, uint16 fontIdx) {
     const uint8 *wt;
     if (fontIdx >= 8) return 8;
     /* Chars >= 0x80 are inline color escapes - no glyph, no width */
-    if (ch >= 0x80) return 0;
+    if (ch >= TEXT_COLOR_CODE) return 0;
     wt = g_fontWidthTables[fontIdx];
     if (!wt || ch < 0x20) return 8;
     return wt[ch - 0x20];
@@ -1485,21 +1452,6 @@ int FAR CDECL gfx_calcRowAddr(int col, int row) {
     GfxState FAR *s = gfx_getState();
     if (!s->rowOffsetsReady) return (int)(row * 320 + col);
     return (int)(s->rowOffsets[row] + col);
-}
-/* MGRAPHIC stored the arg to absolute 0000:0x00CC / 0x00CE — a
- * 4-byte scratch (the unused INT 0x33 vector) the asm overlay's clip/draw paths
- * read back as the active clip rectangle. The native line drawer (gfx_drawLine)
- * clips to the page itself and folds blitOffset in as the viewport origin, so
- * nothing reads this scratch back; keep a real variable for the store so the
- * old physical address (near-null on a flat address space → SEGV) is gone. */
-static uint16 gfxOvlClipScratch[2];
-void FAR CDECL gfx_setOvlVal1(int val) {
-    gfxOvlClipScratch[0] = (uint16)val;
-    return;
-}
-void FAR CDECL gfx_setOvlVal2(int val) {
-    gfxOvlClipScratch[1] = (uint16)val;
-    return;
 }
 int FAR CDECL gfx_getPresetOffset1(void) {
     return 0x5580; /* baked constant — NOT live blitOffset (that is gfx_getBlitOffset) */
@@ -1560,9 +1512,9 @@ void FAR CDECL gfx_dacAnimate(void) {
  * (dacCounter, seeded by gfx_setDacAnimCount) is nonzero it also jitters
  * CRTC start-address-low (reg 0x0D) and decrements it, resetting it to 0 on the
  * final frame. */
-static const uint8 g_dacFirePalette[16][3] = {
+static const uint8 dacFirePalette[16][3] = {
     {0x00, 0x00, 0x00}, {0x00, 0x00, 0x2a}, {0x00, 0x2a, 0x00}, {0x00, 0x2a, 0x2a}, {0x2a, 0x00, 0x00}, {0x2a, 0x00, 0x2a}, {0x2a, 0x15, 0x00}, {0x2a, 0x2a, 0x2a}, {0x15, 0x15, 0x15}, {0x15, 0x15, 0x3f}, {0x15, 0x3f, 0x15}, {0x15, 0x3f, 0x3f}, {0x3f, 0x15, 0x15}, {0x3f, 0x15, 0x3f}, {0x3f, 0x3f, 0x15}, {0x3f, 0x3f, 0x3f}};
-static const uint8 g_dacFireIndex[4] = {0x0c, 0x04, 0x0c, 0x0e};
+static const uint8 dacFireIndex[4] = {0x0c, 0x04, 0x0c, 0x0e};
 
 void FAR CDECL gfx_dacCycle(void) {
     GfxState FAR *s = gfx_getState();
@@ -1578,11 +1530,11 @@ void FAR CDECL gfx_dacCycle(void) {
     /* Advance the phase counter (ax = ax*5 + 1) and pick the fire colour. */
     phase = (uint16)(s->dacPhase * 5u + 1u);
     s->dacPhase = phase;
-    idx = (uint8)(g_dacFireIndex[(uint8)phase & 3] & 0x0f);
+    idx = (uint8)(dacFireIndex[(uint8)phase & 3] & 0x0f);
     /* 6-bit VGA value -> 8-bit (shift left 2, replicate top 2 bits). */
-    r = g_dacFirePalette[idx][0] << 2;
-    g = g_dacFirePalette[idx][1] << 2;
-    b = g_dacFirePalette[idx][2] << 2;
+    r = dacFirePalette[idx][0] << 2;
+    g = dacFirePalette[idx][1] << 2;
+    b = dacFirePalette[idx][2] << 2;
     col.r = (uint8)(r | (r >> 6));
     col.g = (uint8)(g | (g >> 6));
     col.b = (uint8)(b | (b >> 6));

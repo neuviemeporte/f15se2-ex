@@ -24,7 +24,7 @@
  *                    else        -> line [mask, edgeIdx, color]
  *
  * `mask` is 2 bytes, or 4 when the face-normal count exceeds 16 (the original's
- * g_modelWideVtxFlag). Command byte-lengths are fully determined by the opcode +
+ * modelWidePlaneMasks). Command byte-lengths are fully determined by the opcode +
  * wide flag, independent of visibility.
  *
  * Note: the LOD skip offset is SIGNED and points to a sibling header (often far
@@ -212,7 +212,7 @@ int r3dmesh_decodeLod(const uint8 *body, const uint8 *limit,
     out->usedRle = 1;
     {
         const uint8 *q = p;    /* just past the 0xff byte */
-        int groups = nNormals; /* g_modelEdgeCount in the original */
+        int groups = nNormals; /* modelPlaneCount in the original */
         const uint8 *coord = q + groups * 2 + 1;
         const uint8 *cnts = coord + groups * 2;
         const uint8 *dataBase = cnts + groups;
@@ -233,7 +233,7 @@ int r3dmesh_decodeLod(const uint8 *body, const uint8 *limit,
 }
 
 int r3dmesh_decode(const uint8 *model, const uint8 *limit,
-                   const MeshVtxPools *pools, const uint8 *colorLut,
+                   const MeshVtxPools *pools, const int16 *lodDistances,
                    Mesh *out) {
     const uint8 *p = model;
     out->nLods = 0;
@@ -256,7 +256,7 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
     MeshLod *lod = &out->lods[0];
     int consumed = r3dmesh_decodeLod(p, limit, pools, lod);
     if (consumed < 0) return -1;
-    lod->gateDistance = (colorLut && bits >= 0) ? rdI16(colorLut + 0x10 + bits * 2) : -1;
+    lod->gateDistance = (lodDistances && bits >= 0) ? lodDistances[bits] : -1;
     out->nLods = 1;
     return consumed;
 }
@@ -265,9 +265,9 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
 
 /* The renderers trust the stream: their limits are fixed arrays. */
 enum {
-    MAX_RENDER_MODE = 7,   /* g_overlayCenterX/Y */
-    MAX_MODEL_VERTS = 120, /* g_vtxCamX; its last slot is the near-clip vertex */
-    MAX_MODEL_EDGES = 160, /* edge records in flt15_buf2 */
+    MAX_RENDER_MODE = 7,   /* curPaddingX/Y */
+    MAX_MODEL_VERTS = 120, /* vtxCamX; its last slot is the near-clip vertex */
+    MAX_MODEL_EDGES = 160, /* edge records in scratchBuf */
     MAX_LOD_DEPTH = 8
 };
 
@@ -417,16 +417,16 @@ bool r3dmesh_check(const uint8 *data, int size, int offset, int nRefs) {
 static Mesh s_meshScratch; /* large; keep off the stack */
 
 void r3dmesh_gamePools(MeshVtxPools *pools) {
-    pools->idxX = buf3d3_1;
-    pools->idxY = buf3d3_2;
-    pools->idxZ = buf3d3_3;
-    pools->coordX = g_replayLog.vertexX;
-    pools->coordY = (const int16 *)g_modelVertY;
-    pools->coordZ = (const int16 *)g_modelVertZ;
-    pools->nRefs = (int)size3d3_3;
-    pools->nX = (int)size3d3_4;
-    pools->nY = (int)size3d3_5;
-    pools->nZ = (int)size3d3_6;
+    pools->idxX = objectPointXSlots;
+    pools->idxY = objectPointYSlots;
+    pools->idxZ = objectPointZSlots;
+    pools->coordX = pointVertPoolOfX;
+    pools->coordY = pointVertPoolOfY;
+    pools->coordZ = (const int16 *)pointVertPoolOfZ;
+    pools->nRefs = (int)sharedVertexCount;
+    pools->nX = (int)coordCountX;
+    pools->nY = (int)coordCountY;
+    pools->nZ = (int)coordCountZ;
 }
 
 int r3dmesh_boundRadius(const uint8 *model, const uint8 *limit) {
@@ -449,24 +449,24 @@ int r3dmesh_selfTest(void) {
     MeshVtxPools pools;
     r3dmesh_gamePools(&pools);
 
-    const uint8 *base = (const uint8 *)g_world3dData;
+    const uint8 *base = (const uint8 *)world3dData;
     const uint8 *limit = base + AIRCRAFT_MODELS_OFFSET; /* main + appended photo models */
-    int shapes = (int)size3d3;
+    int shapes = (int)regionShapeCount;
 
     int failed = 0, badIndex = 0, badAnchor = 0;
     int pointShapes = 0, edgerunShapes = 0, modelShapes = 0, rleShapes = 0;
     int totalVerts = 0, totalFaces = 0, totalLines = 0;
 
     for (int s = 0; s < shapes; s++) {
-        const uint8 *model = base + buf3d3[s];
+        const uint8 *model = base + regionShapeOffsets[s];
         if (model < base || model >= limit) {
             LogWarn(("r3dmesh: shape %d offset %u out of region (size %u)",
-                     s, (unsigned)buf3d3[s], (unsigned)size3d3_2));
+                     s, (unsigned)regionShapeOffsets[s], (unsigned)shapeDataSize));
             failed++;
             continue;
         }
-        if (r3dmesh_decode(model, limit, &pools, colorLut, &s_meshScratch) < 0) {
-            LogWarn(("r3dmesh: shape %d (off %u) decode error", s, (unsigned)buf3d3[s]));
+        if (r3dmesh_decode(model, limit, &pools, lodDistances, &s_meshScratch) < 0) {
+            LogWarn(("r3dmesh: shape %d (off %u) decode error", s, (unsigned)regionShapeOffsets[s]));
             failed++;
             continue;
         }
@@ -507,8 +507,8 @@ int r3dmesh_selfTest(void) {
         while (bp < limit && (bp[0] & 0x80)) bp += 3; /* descend to body start */
         const uint8 *end = bp + l->consumed;
         int anchorOk;
-        if (s + 1 < shapes && buf3d3[s + 1] > buf3d3[s]) {
-            const uint8 *nextShape = base + buf3d3[s + 1];
+        if (s + 1 < shapes && regionShapeOffsets[s + 1] > regionShapeOffsets[s]) {
+            const uint8 *nextShape = base + regionShapeOffsets[s + 1];
             anchorOk = (end < limit && (end[0] & 0x80))             /* a LOD header */
                        || end == nextShape || end + 1 == nextShape; /* shape boundary (+pad) */
             if (!anchorOk)

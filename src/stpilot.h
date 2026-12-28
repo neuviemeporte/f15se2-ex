@@ -3,7 +3,7 @@
 /* pilot roster (stpilot.c) */
 #include "inttype.h"
 
-void pilotSelect(int16 missionFlown);
+void selectPilot(int16 missionFlown);
 void blinkPilot();
 
 #endif /* F15_SE2_STPILOT */

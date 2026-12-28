@@ -1,3 +1,4 @@
+/* egkeys.c - handling the keys, sounds, and the speed of the game */
 #include "egcode.h"
 #include "egcombat.h"
 #include "egdata.h"
@@ -5,9 +6,9 @@
 #include "egkeys.h"
 #include "egmath.h"
 #include "egmsg.h"
+#include "egdraw.h"
 #include "egtacmap.h"
 #include "egtypes.h"
-#include "offsets.h"
 #include "log.h"
 #include "gfx.h"
 #include "slot.h"
@@ -20,310 +21,321 @@
 #include <string.h>
 
 /* Private helpers for this translation unit. */
-void selectMissile();
+void showSelectedWeapon();
 
-void keyDispatch(uint16 scanCode) {
+/* How far the keys move the stick, 0 to 2 */
+int16 kbdSensitivity = 2;
+int16 fireCooldown = 0;
+/* A key pressed in place of joystick button 0 or 1, see readButton(). */
+int16 buttonKeys[2] = {0, 0};
+/* How far the sound is turned down, 0 to 3. */
+int16 soundReduction = 0;
 
-    g_axisInputAccum[0] = g_axisInputAccum[1] = 0;
+void handleControls(uint16 scanCode) {
+    buttonKeys[0] = buttonKeys[1] = 0;
 
-    if (scanCode == 0)
-        goto end_dispatch;
-
-    switch (scanCode) {
-    case SCAN_R:
-        g_radarScopeRange++;
-        if (g_radarScopeRange > 2)
-            g_radarScopeRange = 0;
-        switch (g_radarScopeRange) {
-        case 0:
-            msgSet("Long");
-            break;
-        case 1:
-            msgSet("Medium");
-            break;
-        case 2:
-            msgSet("Short");
-            break;
-        }
-        msgAdd(" range radar");
-        hudMessage(strBuf);
-        break;
-    case SCAN_Z:
-        zoomIn();
-        break;
-    case SCAN_X:
-        zoomOut();
-        break;
-    case SCAN_F:
-        countermeasures(DECOY_FLARE);
-        break;
-    case SCAN_C:
-        countermeasures(DECOY_CHAFF);
-        break;
-    case SCAN_L:
-        if (g_playerViewAlt != g_groundAltitude) {
-            *(char *)&g_playerPlaneFlags ^= PLAYERF_GEAR_UP;
-            g_gearDownArmed = 0;
-            makeSound(SOUND_GEAR, 2);
-        }
-        if (!(*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP)) {
-            exitSlowMotion();
-        }
-        break;
-    case SCAN_ALT_D:
-        g_detailLevel--;
-        if (g_detailLevel < DETAIL_LOW) {
-            /* Level 4 is the modern "extended" detail: full LOD detail plus the
-               long-range terrain/object draw distance (eg3dproj dense walk). */
-            g_detailLevel = gfx_getModecode() == 3 ? 4 : 2;
-        }
-        msgSet("Detail Level ");
-        msgAddInt(g_detailLevel);
-        hudMessage(strBuf);
-        setupLodDistances();
-        break;
-    case SCAN_ALT_K:
-        g_kbdSensitivity++;
-        if (g_kbdSensitivity > 2)
-            g_kbdSensitivity = 0;
-        msgSet("Kybd Sensitivity");
-        msgAddInt(g_kbdSensitivity + 1);
-        hudMessage(strBuf);
-        break;
-    case SCAN_ALT_M:
-        msgSet("Memory Available:");
-        msgAddInt(allocSize);
-        hudMessage(strBuf);
-        break;
-    case SCAN_ALT_F:
-        msgSet("Jiffies/Frame ");
-        msgAddInt(g_jiffiesPerFrame);
-        hudMessage(strBuf);
-        break;
-    case SCAN_ALT_A:
-        /* ALT+A: toggle ACCEL (the "ACCEL" HUD tag, egtacmap.c). Originally this
-         * halved g_frameRateScaling so each render-locked frame covered ~2x the
-         * game-time. Render/sim decoupled (egsys.c): g_frameRateScaling is now
-         * fixed physics precision, so ACCEL instead doubles the wall-clock sim
-         * step rate via g_slowMotionMode in simStepNsNow(). */
-        if (g_slowMotionMode == 1) {
-            g_slowMotionMode = 2;
-        } else {
-            exitSlowMotion();
-        }
-        break;
-    case SCAN_ALT_V:
-        /* Original pre-increments in place (`inc [mem]`); the well-defined
-         * equivalent stores the same final value, (old+1)&3. */
-        g_axisInputAccum[2] = (g_axisInputAccum[2] + 1) & 3;
-        msgSet("Sounds ");
-        msgAddInt(3 - g_axisInputAccum[2]);
-        hudMessage(strBuf);
-        updateEngineSound();
-        break;
-    case SCAN_ALT_N:
-        *(char *)&g_nightMode ^= 1;
-        if (g_dacSupported != 0)
-            setupDac();
-        break;
-    case SCAN_ALT_T:
-        g_playerPlaneFlags ^= PLAYERF_TRAINING;
-        commData->trainingFlag = (g_playerPlaneFlags & PLAYERF_TRAINING) ? 1 : 0;
-        break;
-    case SCAN_S:
-        missileSpecIndex = 0;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
-            g_lockedTargetKilled = 0;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
-        selectMissile();
-        break;
-    case SCAN_M:
-        missileSpecIndex = 1;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_AIR)
-            g_lockedTargetKilled = 0;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_AIR;
-        selectMissile();
-        break;
-    case SCAN_G:
-        missileSpecIndex = 2;
-        if (g_currentWeaponType != WEAPONTYPE_AIR_TO_GROUND)
-            g_lockedTargetKilled = 0;
-        g_currentWeaponType = WEAPONTYPE_AIR_TO_GROUND;
-        selectMissile();
-        break;
-    case SCAN_D:
-        g_directorMode++;
-        if (g_directorMode > 2)
-            g_directorMode = 0;
-        msgSet("Director ");
-        if (g_directorMode != 0) {
-            msgAddInt(g_directorMode);
-        } else {
-            msgAdd("off");
-        }
-        hudMessage(strBuf);
-        break;
-    case SCAN_W:
-        waypointIndex++;
-        if (waypointIndex > 3)
-            waypointIndex = 1;
-        switch (waypointIndex) {
-        case 1:
-            hudMessage("Waypoint: Primary Target");
-            break;
-        case 2:
-            hudMessage("Waypoint: Secondary Target");
-            break;
-        case 3:
-            hudMessage("Waypoint: Friendly Airbase");
-            g_targetSlots[1].viewIndex = g_landingBaseIndex;
-            break;
-        }
-        break;
-    case SCAN_P:
-        if (g_autopilotAltitude != 0) {
-            g_autopilotAltitude = 0;
-            hudMessage("Autopilot off");
-        } else {
-            g_autopilotAltitude = g_playerViewAlt < 1000 ? 1000 : g_playerViewAlt;
-            hudMessage("Autopilot on");
-        }
-        break;
-    case SCAN_T:
-        /* T designates the next target: air targets when an A2A missile is
-           selected, ground/map targets otherwise. */
-        if (g_currentWeaponType == WEAPONTYPE_AIR_TO_AIR)
-            *(char *)&g_airTargetLock = (char)(g_airTargetLock | 0x80);
-        else
-            *(char *)&g_groundTargetLock = (char)(g_groundTargetLock | 0x80);
-        break;
-    case SCAN_BACKSPACE:
-        g_axisInputAccum[0] = 1;
-        break;
-    case SCAN_ENTER:
-        g_axisInputAccum[1] = 1;
-        break;
-    case SCAN_SPACEBAR:
-        g_viewMode = VIEW_COCKPIT;
-        break;
-    case SCAN_F1:
-        g_viewMode = VIEW_FORWARD;
-        break;
-    case SCAN_F2:
-        g_viewMode = VIEW_LEFT;
-        break;
-    case SCAN_F3:
-        g_viewMode = VIEW_RIGHT;
-        break;
-    case SCAN_F4:
-        g_viewMode = VIEW_REAR;
-        break;
-    case SCAN_F5:
-        g_viewMode = VIEW_EXT_FOLLOW;
-        break;
-    case SCAN_F6:
-        g_viewMode = VIEW_EXT_DYNAMIC;
-        break;
-    case SCAN_F7:
-        g_viewMode = VIEW_EXT_SIDE;
-        break;
-    case SCAN_F8:
-        g_viewMode = VIEW_MISSILE;
-        break;
-    case SCAN_F9:
-        g_viewMode = VIEW_EXT_TARGET;
-        break;
-    case SCAN_F10:
-        g_viewMode = VIEW_TARGET;
-        break;
-    case SCAN_ESCAPE:
-        // First escape hit enables ejection, 2nd performs it - prevent accidental ejects
-        if (!g_ejectPending) {
-            hudMessage("Eject -- Eject");
-            g_ejectPending = 1;
-            break;
-        }
-        if (g_ejectState == 0) {
-            makeSound(SOUND_EXPLOSION, 2);
-            makeSound(SOUND_EJECT, 2);
-            if ((abs((int16)g_ourRoll) >> 5) + (abs(g_ourPitch) >> 5) + g_knots > randomRange(500) + 500) {
-                finalizeMission(6);
-            } else {
-                commData->landingType = 2;
-            }
-            g_ejectState = 1;
-            g_crashCamX = g_playerMapX;
-            g_crashCamY = g_playerMapY;
-            g_crashCamZ = g_playerViewAlt + 8;
-        }
-        break;
-    }
-
-    if (g_playerPlaneFlags & PLAYERF_TRAINING) {
+    if (scanCode != 0) {
         switch (scanCode) {
-        case SCAN_ALT_R:
-            initWeaponLoadout();
+        case SCAN_R:
+            radarScopeRange++;
+            if (radarScopeRange > 2)
+                radarScopeRange = 0;
+            switch (radarScopeRange) {
+            case 0:
+                msgSet("Long");
+                break;
+            case 1:
+                msgSet("Medium");
+                break;
+            case 2:
+                msgSet("Short");
+                break;
+            }
+            msgAdd(" range radar");
+            showTopMessage(stringBuffer);
             break;
-        case SCAN_ALT_S:
-            g_playerWorldY = (int32)(g_playerWorldY + (0x20000L >> g_mapZoomLevel));
+        case SCAN_Z:
+            zoomIn();
             break;
-        case SCAN_ALT_X:
-            g_playerWorldY = (int32)(g_playerWorldY - (0x20000L >> g_mapZoomLevel));
+        case SCAN_X:
+            zoomOut();
             break;
-        case SCAN_ALT_Z:
-            g_playerWorldX = (int32)(g_playerWorldX - (0x20000L >> g_mapZoomLevel));
+        case SCAN_F:
+            releaseDecoy(DECOY_FLARE);
             break;
-        case SCAN_ALT_C:
-            g_playerWorldX = (int32)(g_playerWorldX + (0x20000L >> g_mapZoomLevel));
+        case SCAN_C:
+            releaseDecoy(DECOY_CHAFF);
             break;
+        case SCAN_L:
+            if (scaledAltitude != surfaceGroundHeight) {
+                ownAircraftFlags ^= PLAYERF_GEAR_UP;
+                gearAutoRaiseArmed = 0;
+                makeSound(SOUND_GEAR, 2);
+            }
+            if (!(ownAircraftFlags & PLAYERF_GEAR_UP)) {
+                exitTimeAccel();
+            }
+            break;
+        case SCAN_ALT_D:
+            graphicsDetails--;
+            if (graphicsDetails < DETAIL_LOW) {
+                /* Level 4 is the modern "extended" detail: full LOD detail plus the
+                   long-range terrain/object draw distance (eg3dproj dense walk). */
+                graphicsDetails = gfx_getModecode() == GFX_MODE_VGA ? 4 : DETAIL_HIGH;
+            }
+            msgSet("Detail Level ");
+            msgAddInt(graphicsDetails);
+            showTopMessage(stringBuffer);
+            setupLodDistances();
+            break;
+        case SCAN_ALT_K:
+            kbdSensitivity++;
+            if (kbdSensitivity > 2)
+                kbdSensitivity = 0;
+            msgSet("Kybd Sensitivity");
+            msgAddInt(kbdSensitivity + 1);
+            showTopMessage(stringBuffer);
+            break;
+        case SCAN_ALT_M:
+            msgSet("Memory Available:");
+            msgAddInt(allocSize);
+            showTopMessage(stringBuffer);
+            break;
+        case SCAN_ALT_F:
+            msgSet("Jiffies/Frame ");
+            msgAddInt(ticksOfFrame);
+            showTopMessage(stringBuffer);
+            break;
+        case SCAN_ALT_A:
+            /* ALT+A: toggle ACCEL (the "ACCEL" HUD tag, egtacmap.c). Originally this
+             * halved framesPerSecond so each render-locked frame covered ~2x the
+             * game-time. Render/sim decoupled (egsys.c): framesPerSecond is now
+             * fixed physics precision, so ACCEL instead doubles the wall-clock sim
+             * step rate via timeAccelMode in simStepNsNow(). */
+            if (timeAccelMode == 1) {
+                timeAccelMode = 2;
+            } else {
+                exitTimeAccel();
+            }
+            break;
+        case SCAN_ALT_V:
+            /* Original pre-increments in place (`inc [mem]`); the well-defined
+             * equivalent stores the same final value, (old+1)&3. */
+            soundReduction = (soundReduction + 1) & 3;
+            msgSet("Sounds ");
+            msgAddInt(3 - soundReduction);
+            showTopMessage(stringBuffer);
+            updateEngineSound();
+            break;
+        case SCAN_ALT_N:
+            nightMode ^= 1;
+            if (dacSupported != 0)
+                setupDac();
+            break;
+        case SCAN_ALT_T:
+            ownAircraftFlags ^= PLAYERF_TRAINING;
+            if (ownAircraftFlags & PLAYERF_TRAINING) {
+                commonInfo->trainingFlag |= 1;
+            }
+            break;
+        case SCAN_S:
+            weaponSlotIndex = 0;
+            if (curCombatMode != WEAPONTYPE_AIR_TO_AIR)
+                trackedTargetIsKilled = 0;
+            curCombatMode = WEAPONTYPE_AIR_TO_AIR;
+            showSelectedWeapon();
+            break;
+        case SCAN_M:
+            weaponSlotIndex = 1;
+            if (curCombatMode != WEAPONTYPE_AIR_TO_AIR)
+                trackedTargetIsKilled = 0;
+            curCombatMode = WEAPONTYPE_AIR_TO_AIR;
+            showSelectedWeapon();
+            break;
+        case SCAN_G:
+            weaponSlotIndex = 2;
+            if (curCombatMode != WEAPONTYPE_AIR_TO_GROUND)
+                trackedTargetIsKilled = 0;
+            curCombatMode = WEAPONTYPE_AIR_TO_GROUND;
+            showSelectedWeapon();
+            break;
+        case SCAN_D:
+            directorMode++;
+            if (directorMode > 2)
+                directorMode = 0;
+            msgSet("Director ");
+            if (directorMode != 0) {
+                msgAddInt(directorMode);
+            } else {
+                msgAdd("off");
+            }
+            showTopMessage(stringBuffer);
+            break;
+        case SCAN_W:
+            waypointIndex++;
+            if (waypointIndex > WAYPT_BASE)
+                waypointIndex = WAYPT_PRIMARY;
+            switch (waypointIndex) {
+            case WAYPT_PRIMARY:
+                showTopMessage("Waypoint: Primary Target");
+                break;
+            case WAYPT_SECONDARY:
+                showTopMessage("Waypoint: Secondary Target");
+                break;
+            case WAYPT_BASE:
+                showTopMessage("Waypoint: Friendly Airbase");
+                targetData[1].baseIdx = landingBaseIndex;
+                break;
+            }
+            break;
+        case SCAN_P:
+            if (autopilotAltitude != 0) {
+                autopilotAltitude = 0;
+                showTopMessage("Autopilot off");
+            } else {
+                autopilotAltitude = scaledAltitude < 1000 ? 1000 : scaledAltitude;
+                showTopMessage("Autopilot on");
+            }
+            break;
+        case SCAN_T:
+            /* T designates the next target: air targets when an A2A missile is
+               selected, ground/map targets otherwise. */
+            if (curCombatMode == WEAPONTYPE_AIR_TO_AIR)
+                airTargetLock |= TARGETLOCK_NEXT;
+            else
+                groundTargetLock |= TARGETLOCK_NEXT;
+            break;
+        case SCAN_BACKSPACE:
+            buttonKeys[0] = 1;
+            break;
+        case SCAN_ENTER:
+            buttonKeys[1] = 1;
+            break;
+        case SCAN_SPACEBAR:
+            curViewNo = VIEW_COCKPIT;
+            break;
+        case SCAN_F1:
+            curViewNo = VIEW_FORWARD;
+            break;
+        case SCAN_F2:
+            curViewNo = VIEW_LEFT;
+            break;
+        case SCAN_F3:
+            curViewNo = VIEW_RIGHT;
+            break;
+        case SCAN_F4:
+            curViewNo = VIEW_REAR;
+            break;
+        case SCAN_F5:
+            curViewNo = VIEW_EXT_FOLLOW;
+            break;
+        case SCAN_F6:
+            curViewNo = VIEW_EXT_DYNAMIC;
+            break;
+        case SCAN_F7:
+            curViewNo = VIEW_EXT_SIDE;
+            break;
+        case SCAN_F8:
+            curViewNo = VIEW_MISSILE;
+            break;
+        case SCAN_F9:
+            curViewNo = VIEW_EXT_TARGET;
+            break;
+        case SCAN_F10:
+            curViewNo = VIEW_TARGET;
+            break;
+        case SCAN_ESCAPE:
+            // First escape hit enables ejection, 2nd performs it - prevent accidental ejects
+            if (!g_ejectPending) {
+                showTopMessage("Eject -- Eject");
+                g_ejectPending = 1;
+                break;
+            }
+            if (ejected == 0) {
+                makeSound(SOUND_EXPLOSION, 2);
+                makeSound(SOUND_EJECT, 2);
+                if ((abs(ourRoll) >> 5) + (abs(ourPitch) >> 5) + currentSpeedKnots > randomRange(500) + 500) {
+                    /* landingType becomes LANDING_CRASHED, so the debriefing says "Crashed" and can never show its
+                     * "Bailed & Died". */
+                    finalizeMission(OUTCOME_EJECTION_FATAL);
+                } else {
+                    commonInfo->landingType = LANDING_EJECTED;
+                }
+                ejected = 1;
+                pilotViewXMap = jetCoarsePosX;
+                pilotViewYMap = jetCoarsePosY;
+                pilotViewZMap = scaledAltitude + 8;
+            }
+            break;
+        }
+
+        if (ownAircraftFlags & PLAYERF_TRAINING) {
+            switch (scanCode) {
+            case SCAN_ALT_R:
+                resupplyAircraft();
+                break;
+            case SCAN_ALT_S:
+                playerJetFinePosY = (int32)(playerJetFinePosY + (0x20000L >> mapZoomLevel));
+                break;
+            case SCAN_ALT_X:
+                playerJetFinePosY = (int32)(playerJetFinePosY - (0x20000L >> mapZoomLevel));
+                break;
+            case SCAN_ALT_Z:
+                playerJetFinePosX = (int32)(playerJetFinePosX - (0x20000L >> mapZoomLevel));
+                break;
+            case SCAN_ALT_C:
+                playerJetFinePosX = (int32)(playerJetFinePosX + (0x20000L >> mapZoomLevel));
+                break;
+            }
+        }
+
+        if (ejected != 0) {
+            curViewNo = VIEW_EJECT;
         }
     }
 
-    if (g_ejectState != 0) {
-        g_viewMode = VIEW_EJECT;
+    if (fireCooldown > 0)
+        fireCooldown--;
+
+    if (readButton(1) != 0 && fireCooldown == 0) {
+        fireWeapon();
+        fireCooldown = 4;
     }
 
-end_dispatch:
-    if (g_fireCooldown > 0)
-        g_fireCooldown--;
+    switchIndicatorColor(LAMP_GEAR, (ownAircraftFlags & PLAYERF_GEAR_UP) ? COLOR_RED
+                                    : (currentSpeedKnots < 250 || (frameTick & 1))   ? COLOR_GREEN
+                                    : COLOR_LIGHTGREEN);
 
-    if (readAxisInput(1) != 0 && g_fireCooldown == 0) {
-        fireMissile();
-        g_fireCooldown = 4;
-    }
-
-    switchIndicatorColor(3, (*(char *)&g_playerPlaneFlags & PLAYERF_GEAR_UP) ? 4
-                            : (g_knots < 250 || (*(char *)&frameTick & 1))   ? 2
-                                                                             : 10);
-
-    switchIndicatorColor(2, (*(char *)&g_playerPlaneFlags & PLAYERF_BRAKES) ? 14 : 2);
+    switchIndicatorColor(LAMP_BRAKES, (ownAircraftFlags & PLAYERF_BRAKES) ? COLOR_YELLOW : COLOR_GREEN);
 }
 
-void selectMissile() {
-    msgSet(missiles[missleSpec[missileSpecIndex].weaponIdx].longName);
-    msgAdd(missleSpec[missileSpecIndex].ammo == 0 ? " not available" : " armed");
-    drawWeaponSelectMarker(missileSpecIndex);
-    hudMessage(strBuf);
+/* By VOICECUE_*: voiceDataSize has to be larger than this for the cue to be played. The original has three entries, so
+ * VOICECUE_SAFE_LANDING reads past the end; its 0 here always enables that cue. */
+extern const int16 voiceCueThresholds[5] = {0x31F3, 0x4796, 0x5C92, 0, 0};
+
+void showSelectedWeapon() {
+    msgSet(playerWeapons[weaponSlots[weaponSlotIndex].weaponIdx].longName);
+    msgAdd(weaponSlots[weaponSlotIndex].ammo == 0 ? " not available" : " armed");
+    drawWeaponSelectMarker(weaponSlotIndex);
+    showTopMessage(stringBuffer);
 }
 
 void makeSound(int soundId, int priority) {
-    if (priority >= g_axisInputAccum[2]) {
-        if (g_ejectState == 0 || priority > 1) {
-            audio_playSound(soundId);
-        }
+    if (priority >= soundReduction && (ejected == 0 || priority > 1)) {
+        audio_playSound(soundId);
     }
     updateEngineSound();
 }
 
-void playVoiceCue(int weaponIdx) {
-    if (g_axisInputAccum[2] < 2 && g_ejectState == 0 &&
-        (unsigned)voiceCueThresholds[weaponIdx] < (unsigned)f15DgtlResult) {
-        audio_playSample(weaponIdx);
+void playVoiceCue(int cue) {
+    if (soundReduction < 2 && ejected == 0 &&
+        (unsigned)voiceCueThresholds[cue] < (unsigned)voiceDataSize) {
+        audio_playSample(cue);
     }
 }
 
 void updateEngineSound(void) {
-    if (g_axisInputAccum[2] != 0 || g_ejectState != 0) {
+    if (soundReduction != 0 || ejected != 0) {
         audio_engineDroneOff();
     } else {
         audio_engineDroneOn();
@@ -331,15 +343,10 @@ void updateEngineSound(void) {
 }
 
 void recalcTimeScale(void) {
-    if (g_frameRateScaling > 15) {
-        g_frameSyncWait = clampRange((int16)((-(120 / g_frameRateScaling - 9)) >> 1), 1, 4);
-    } else {
-        g_frameSyncWait = 0;
-    }
-    g_frameRateScaling = clampRange(g_frameRateScaling, 4 - g_slowMotionMode, 15);
-    g_bulletTrackCount = clampRange((int16)(g_frameRateScaling << 1), 3, 16);
-    g_threatTimerInit = 250 * g_frameRateScaling;
-    g_threatDisplayTtl = 200 * g_frameRateScaling;
+    framesPerSecond = clampRange(framesPerSecond, 4 - timeAccelMode, 15);
+    bulletEntryCount = clampRange((int16)(framesPerSecond << 1), 3, 16);
+    alertStateFrames = 250 * framesPerSecond;
+    escortsAlertTimerFloor = 200 * framesPerSecond;
 }
 
 void setupLodDistances(void) {
@@ -347,23 +354,23 @@ void setupLodDistances(void) {
     /* Detail level 4 ("extended"): every object keeps its finest model and is
        never distance-culled, so the long-range terrain still resolves fully.
        Levels 0-3 use the original per-LOD distance thresholds. */
-    int extended = g_detailLevel >= 4;
+    int extended = graphicsDetails >= 4;
     for (lod = 0; lod < 6; lod++) {
-        ((int16 *)(colorLut + 0x10))[lod] =
-            (int16)(extended ? 0x7fff : (0x20 << ((char)lod + (char)(g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel))));
+        lodDistances[lod] =
+            (int16)(extended ? 0x7fff : (0x20 << ((char)lod + (char)(graphicsDetails > DETAIL_HIGH ? DETAIL_HIGH : graphicsDetails))));
     }
-    g_lodDistNear = g_lodDistScale + g_lodDistBase;
-    g_lodDistFar = clampRange((int16)(g_lodDistScale << 1), 0x1000, 9999);
+    lodDistances[6] = (int16)(extended ? 0x7fff : lodDistances[5] + lodDistances[4]);
+    lodDistances[7] = (int16)(extended ? 0x7fff : clampRange((int16)(lodDistances[5] << 1), 0x1000, 9999));
     /* Object-cull distance: how far an object is drawn at all (eg3drast.c
        transformAndCullObject). Level 4 lifts it together with the LOD table —
        otherwise distant planes/buildings/mountains are culled before the LOD
        pick runs, so the long-range terrain detail would have no visible effect. */
-    *(int16 *)(colorLut + 0x20) =
-        (int16)(extended ? 0x7fff : ((g_detailLevel > DETAIL_HIGH ? 2 : g_detailLevel) * 0xD05 + 0xD05));
+    cullDistances[0] =
+        (int16)(extended ? 0x7fff : ((graphicsDetails > DETAIL_HIGH ? DETAIL_HIGH : graphicsDetails) * 3333 + 3333));
 }
 
-void exitSlowMotion() {
-    if (g_slowMotionMode == 2) {
-        g_slowMotionMode = 1;
+void exitTimeAccel() {
+    if (timeAccelMode == 2) {
+        timeAccelMode = 1;
     }
 }
