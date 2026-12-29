@@ -20,6 +20,10 @@ extern bool loadAircraftModels(void);
 char aRegn_xxx[] = "regn.xxx";
 char *regionFileName = aRegn_xxx;
 
+int16 buttonKeys[2] = {};
+uint8 halfScaleRender = 0;
+struct PageDesc *targetViewParams = nullptr;
+
 namespace {
 
 // Behavior-sensitive constants are named here or explained at the use site.

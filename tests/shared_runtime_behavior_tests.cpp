@@ -59,7 +59,7 @@ void far misc_clearKeyFlags(void) {
     ++g_clearKeyFlagsCalls;
 }
 
-int FAR CDECL gfx_charWidth(int, int) { return 0; }
+int FAR CDECL gfx_charWidth(uint16, uint16) { return 0; }
 
 int getTimeOfDay(void) { return kTimeOfDay; }
 
