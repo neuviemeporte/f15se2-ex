@@ -32,7 +32,7 @@ struct GameComm {
 #define LANDING_EJECTED 2
 #define LANDING_SAFE 3
 
-/* Values of missionOutcome, from finalizeMission(). end only checks for OUTCOME_SURVIVED. */
+/* Values of missionOutcome, from finalizeMission(). end only checks for OUTCOME_SURVIVED and OUTCOME_EJECTION_FATAL. */
 #define OUTCOME_SURVIVED 0       /* landed at a base, or came down by parachute */
 #define OUTCOME_CRASHED 1        /* flew into the ground, or quit */
 #define OUTCOME_COLLISION 2      /* flew into an object */

@@ -461,7 +461,7 @@ void drawDebriefPanel(const MenuItem *items, unsigned int index, struct PageDesc
                 strcpy(reportString, "Mission end:\n");
                 switch (commonInfo->landingType) {
                 case LANDING_CRASHED:
-                    strcat(reportString, "Crashed");
+                    strcat(reportString, commonInfo->missionOutcome == OUTCOME_EJECTION_FATAL ? "Bailed & Died" : "Crashed");
                     break;
                 case LANDING_EJECTED:
                     if (commonInfo->missionOutcome == OUTCOME_SURVIVED && endSide != 0) {
@@ -814,10 +814,7 @@ long calcMissionScore(int lastRecord) {
             } else if (missionTrackRecords[recordIdx].type & STATUS_SECONDARY_HIT) {
                 secondaryGoalBombed = 1;
                 enemyTargetBombedTotal++;
-                // BUGFIX: unitId is an index into targetObjectTable here, but unitSideTable goes by kind of object, so
-                // the side of an unrelated object decides if the target is friendly. The index should be
-                // targetObjectTable[unitId].objectIdx & OBJECT_ID_MASK.
-            } else if (unitSideTable[unitId & UNIT_ID_MASK] & UNITSIDE_FRIENDLY) {
+            } else if (unitSideTable[targetObjectTable[unitId & UNIT_ID_MASK].objectIdx & OBJECT_ID_MASK] & UNITSIDE_FRIENDLY) {
                 ownTargetBombedTotal++;
             } else if (!(targetObjectTable[unitId & UNIT_ID_MASK].flags & (TARGETF_NEUTRAL | TARGETF_FRIENDLY))) {
                 enemyTargetBombedTotal++;

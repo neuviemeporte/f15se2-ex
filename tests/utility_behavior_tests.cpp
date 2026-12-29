@@ -217,7 +217,8 @@ int main() {
     missionTrackRecords[2].arg = 4;
     missionTrackRecords[3].type = EVENT_UNARMED_TARGET_DESTROYED;
     missionTrackRecords[3].arg = 5;
-    unitSideTable[5] = 0x40;
+    targetObjectTable[5].objectIdx = 9;
+    unitSideTable[9] = 0x40;
     missionTrackRecords[4].type = EVENT_AIRCRAFT_SHOT_DOWN;
     missionTrackRecords[4].arg = 6;
     aircraftTypes[6].radarType = -1;
@@ -248,7 +249,8 @@ int main() {
     comm.landingType = LANDING_CRASHED;
     missionTrackRecords[0].type = EVENT_TARGET_DESTROYED;
     missionTrackRecords[0].arg = 3;
-    unitSideTable[3] = 0x40;
+    targetObjectTable[3].objectIdx = 9;
+    unitSideTable[9] = 0x40;
     missionTrackRecords[1].type = EVENT_MISSION_START_END;
     require(calcMissionScore(1) == 0, "calcMissionScore floors negative ejected scores before crash penalty");
 

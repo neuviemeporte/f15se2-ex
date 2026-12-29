@@ -254,6 +254,7 @@ struct Projectile {
      * flight doesn't stair-step. Wraps at 21 bits to mirror the uint16 map wrap. */
     int32 fineX; // +0x18
     int32 fineY; // +0x1C
+    int16 bombTarget; /* ground target locked when it was dropped (-1 = none); a near miss destroys it */
 };
 
 /* projectedViewpoint: the world-space origin (x,y,z) drawTerrainObjects() projects the 3D scene

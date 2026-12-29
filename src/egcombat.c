@@ -65,9 +65,7 @@ static void trackPlayer(int16 rocketNo, int16 quarryPosX, int16 quarryPosY, stru
             seekerLocked = (int16)projectileCanTrack(rocketNo, decoys[scan].mapX,
                                              decoys[scan].mapY, scaledAltitude, t->mode);
             if (seekerLocked != 0) {
-                /* This stores the 1 of "can track" instead of seekerTargetBearing. The missile isn't steered with it,
-                 * as locked is 0, but the check for the next chaff above uses it. */
-                t->newBearing = seekerLocked;
+                t->newBearing = seekerTargetBearing;
                 t->locked = 0;
             }
         }
@@ -247,7 +245,7 @@ static void moveMissile(int16 rocketNo, const struct MissileTrack *t) {
 
 /* Hit the ground or an object. Bombs still destroy a target close enough to the impact. */
 static void missileGroundImpact(int16 rocketNo, const struct MissileTrack *t) {
-    int16 siteX, siteY, groundNum;
+    int16 siteX, siteY, groundNum, bombTarget;
     uint16 impactDist;
 
     recentBlastSiteXPos = projectiles[rocketNo].mapX;
@@ -263,13 +261,11 @@ static void missileGroundImpact(int16 rocketNo, const struct MissileTrack *t) {
         setDirectorView(VIEW_COCKPIT, 1);
         makeSound(SOUND_EXPLOSION, 2);
         msgAdd(" misses ");
-        /* bombTargetIdx is only set for free-fall bombs, the other two are compared with the target of the last one of
-         * those, or with entry 0. If that was dropped without a lock it is -1, which reads in front of
-         * targetObjectTable. */
-        impactDist = (uint16)rangeApprox(recentBlastSiteXPos - targetObjectTable[bombTargetIdx].mapX,
-                                   recentBlastSiteYPos - targetObjectTable[bombTargetIdx].mapY);
-        if (impactDist < (uint16)(0x100 / (difficulty + 1))) {
-            destroyGroundTarget(bombTargetIdx);
+        bombTarget = projectiles[rocketNo].bombTarget;
+        if (bombTarget != -1 &&
+            (uint16)rangeApprox(recentBlastSiteXPos - targetObjectTable[bombTarget].mapX,
+                                recentBlastSiteYPos - targetObjectTable[bombTarget].mapY) < (uint16)(0x100 / (difficulty + 1))) {
+            destroyGroundTarget(bombTarget);
             msgAdd(" destroyed by ");
             msgAdd(playerWeapons[projectiles[rocketNo].weaponIdx].longName);
             detonationAnimTimer = 8;
@@ -608,21 +604,6 @@ void fireWeapon() {
 
     if (spec == 0 || spec == -1) return;
 
-    /* The round is spent before looking for a free slot, so with four missiles already in flight it is lost without
-     * being fired. */
-    weaponSlots[weaponSlotIndex].ammo--;
-
-    if (cockpitVisible != 0) {
-        setDrawColor(COLOR_BLACK);
-        n = ammoCountX2[weaponSlotIndex];
-        fillRectBoth(n - 1, 190, n + 2, 194);
-        drawNumber(weaponSlots[weaponSlotIndex].ammo, n, 190, COLOR_LIGHTRED);
-        msgSet(playerWeapons[weaponIdx].longName);
-        msgAdd(":");
-        msgAddInt(weaponSlots[weaponSlotIndex].ammo);
-        showBottomMessage(stringBuffer);
-    }
-
     newIdx = -1;
     for (n = PROJECTILE_ENEMY_COUNT; n < PROJECTILE_COUNT; n++) {
         if (projectiles[n].ttl == 0) {
@@ -631,6 +612,19 @@ void fireWeapon() {
     }
 
     if (newIdx != -1) {
+        weaponSlots[weaponSlotIndex].ammo--;
+
+        if (cockpitVisible != 0) {
+            setDrawColor(COLOR_BLACK);
+            n = ammoCountX2[weaponSlotIndex];
+            fillRectBoth(n - 1, 190, n + 2, 194);
+            drawNumber(weaponSlots[weaponSlotIndex].ammo, n, 190, COLOR_LIGHTRED);
+            msgSet(playerWeapons[weaponIdx].longName);
+            msgAdd(":");
+            msgAddInt(weaponSlots[weaponSlotIndex].ammo);
+            showBottomMessage(stringBuffer);
+        }
+
         projectiles[newIdx].mapX = jetCoarsePosX;
         projectiles[newIdx].mapY = jetCoarsePosY;
         /* Seed the fine position with the player's sub-map-unit remainder so the
@@ -654,12 +648,12 @@ void fireWeapon() {
         projectiles[newIdx].specIdx = spec;
         projectiles[newIdx].weaponIdx = weaponIdx;
         projectiles[newIdx].targetLock = -1;
+        projectiles[newIdx].bombTarget = (groundTargetLock & TARGETLOCK_NEXT) ? -1 : groundTargetLock;
 
         if (spec != WEAPONSPEC_FFBOMB) {
             projectiles[newIdx].pitch -= 0x1000;
         } else {
             projectiles[newIdx].targetRef = computeBombFallPitch() - 0x400;
-            bombTargetIdx = groundTargetLock;
         }
 
         if (groundTargetLock >= 0 && weaponSpecs[spec].weaponClass == WCLASS_AIR_TO_GROUND) {

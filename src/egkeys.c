@@ -255,8 +255,6 @@ void handleControls(uint16 scanCode) {
                 makeSound(SOUND_EXPLOSION, 2);
                 makeSound(SOUND_EJECT, 2);
                 if ((abs(ourRoll) >> 5) + (abs(ourPitch) >> 5) + currentSpeedKnots > randomRange(500) + 500) {
-                    /* landingType becomes LANDING_CRASHED, so the debriefing says "Crashed" and can never show its
-                     * "Bailed & Died". */
                     finalizeMission(OUTCOME_EJECTION_FATAL);
                 } else {
                     commonInfo->landingType = LANDING_EJECTED;

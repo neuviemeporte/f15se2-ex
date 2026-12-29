@@ -26,6 +26,7 @@ extern void updateProjectiles(void);
 extern void destroyAircraft(int16 objIdx);
 extern void destroyGroundTarget(int16 targetIdx);
 extern void damagePlayer(void);
+extern void releaseDecoy(int16 decoyType);
 extern void updateSiteTracking(int16 targetIdx);
 extern void updateThreatSites();
 extern void updateAircraft(void);
@@ -44,6 +45,7 @@ const int SAM_FREEFALL = 30;
 // missiles[] indices
 const int WPN_SIDEWINDER = 0;
 const int WPN_MAVERICK = 5;
+const int WPN_PAVEWAY = 6;
 const int WPN_ROCKEYE = 7;
 const int WPN_SLICK = 9;
 
@@ -110,7 +112,6 @@ void resetCombatState() {
     airTargetLock = groundTargetLock = escortAircraftSlot = -1;
     curCombatMode = 0;
     trackedTargetIsKilled = 0;
-    bombTargetIdx = 0;
     mapPlanesNumber = 0;
     mapObjTotal = 0;
     firstBaseIndex = 0;
@@ -223,6 +224,16 @@ void testLaunch() {
     require(projectiles[LAST_PLAYER_SLOT - 2].ttl == 0 && weaponSlots[0].ammo == 0,
             "an empty station does not launch");
     require(std::strcmp(hudMsgShown, "Sidewinder:0") == 0, "an empty station is reported");
+
+    resetCombatState();
+    loadWeapon(WPN_SIDEWINDER, 6);
+    for (int i = 0; i < 5; ++i) fireWeapon();
+    require(weaponSlots[0].ammo == 2, "no round is spent while four are in flight");
+
+    resetCombatState();
+    decoyCount[DECOY_CHAFF] = 5;
+    for (int i = 0; i < 4; ++i) releaseDecoy(DECOY_CHAFF);
+    require(decoyCount[DECOY_CHAFF] == 2, "no decoy is spent while three are out");
 
     // --- inhibits ------------------------------------------------------------
     resetCombatState();
@@ -347,7 +358,7 @@ void testAirToGround() {
     placeProjectile(FIRST_PLAYER_SLOT, SAM_FREEFALL, 0x4000, 0x4000, 10, 10, 0);
     projectiles[FIRST_PLAYER_SLOT].pitch = projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
     projectiles[FIRST_PLAYER_SLOT].weaponIdx = WPN_SLICK;
-    bombTargetIdx = 1;
+    projectiles[FIRST_PLAYER_SLOT].bombTarget = 1;
     require(flyOut(FIRST_PLAYER_SLOT), "the bomb lands");
     require((targetObjectTable[1].flags & GROUND_DESTROYED) != 0 && detonationAnimTimer == 8,
             "a bomb landing inside the blast radius destroys its target");
@@ -359,10 +370,24 @@ void testAirToGround() {
     placeProjectile(FIRST_PLAYER_SLOT, SAM_FREEFALL, 0x4000, 0x4000, 10, 10, 0);
     projectiles[FIRST_PLAYER_SLOT].pitch = projectiles[FIRST_PLAYER_SLOT].targetRef = -0x3000;
     projectiles[FIRST_PLAYER_SLOT].weaponIdx = WPN_SLICK;
-    bombTargetIdx = 1;
+    projectiles[FIRST_PLAYER_SLOT].bombTarget = 1;
     require(flyOut(FIRST_PLAYER_SLOT), "the wide bomb lands");
     require((targetObjectTable[1].flags & GROUND_DESTROYED) == 0 && detonationAnimTimer == -3,
             "a bomb landing outside the blast radius only makes a short burst");
+
+    // Every kind of bomb goes by the target that was locked when it was dropped.
+    static const int bombs[] = {WPN_SLICK, WPN_ROCKEYE, WPN_PAVEWAY};
+    for (int weapon : bombs) {
+        resetCombatState();
+        placeGroundTarget(1, 0x4000, 0x4000);
+        loadWeapon(weapon, 2);
+        groundTargetLock = 1;
+        fireWeapon();
+        groundTargetLock = -1;
+        fireWeapon();
+        require(projectiles[LAST_PLAYER_SLOT].bombTarget == 1 && projectiles[LAST_PLAYER_SLOT - 1].bombTarget == -1,
+                "a bomb remembers its own target");
+    }
 }
 
 void setupIncomingSam() {
@@ -823,6 +848,8 @@ void testGunHits() {
             require((mapPlaneList[0].flags & OBJ_DESTROYED) != 0 && aircraftTypes[0].killCount == 1,
                     "a round hits an aircraft in any view and direction");
             require(tracerTrailList[0].posX == 0, "a round that kills is spent");
+            require(detonationAnimTimer == 8 && recentBlastSiteXPos == 0x4000 && recentBlastSiteYPos == y,
+                    "a gun kill starts the long burst where the aircraft was hit");
             require(shotDownPlaneX == 0x4000 && shotDownPlaneY == y && shotDownPlaneHeight == 5000,
                     "a gun kill leaves a wreck where the aircraft was hit");
             require(std::strcmp(viewMessageText, "MIG-23 destroyed by gunfire") == 0, "a gun kill is announced");

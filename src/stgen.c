@@ -158,9 +158,8 @@ pickTargets:
         for (retryCount = 0; retryCount < 2; retryCount++) {
             candCount = 0;
             for (subIdx = 0; subIdx < 56; subIdx++) {
-                // BUGFIX: placeNames goes by kind of object, not by target, so this never finds "POW Camp" and one can be
-                // picked as a target to destroy or photograph. The index should be the same as for objTargetKind.
-                if (objTargetKind[targetObjectTable[targetData[item].targetIdx].objectIdx & OBJECT_ID_MASK] == missionTable[subIdx].objectKind && strcmp(placeNames[targetData[item].targetIdx], "POW Camp") != 0) {
+                tmp = targetObjectTable[targetData[item].targetIdx].objectIdx & OBJECT_ID_MASK;
+                if (objTargetKind[tmp] == missionTable[subIdx].objectKind && strcmp(placeNames[tmp], "POW Camp") != 0) {
                     if ((retryCount != 0) && (candCount == randChoice)) {
                         targetData[item].missionType = missionTable[subIdx].missionType;
                         targetData[item].missionNum = subIdx;

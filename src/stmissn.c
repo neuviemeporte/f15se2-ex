@@ -86,8 +86,7 @@ const char *missTypeDesc[] = {"Reenact history", "The core of the Air Campaign",
 const char *missHistorical1Names[] = {"Saddam's Eyes", "Command and Control", "Scud Busting", "No Nukes", "more historical missions"};
 const char *missHistorical1Desc[] = {"Iraq's Early Warning Radar", "Iraqi Defense Nerve Center", "Stop Saddam's Terror Weapon", "Nuclear Research Facility", ""};
 const char *missHistorical2Names[] = {"'Baby Milk Factory'", "Stop the Spill", "Bridges to Nowhere", "Republican Guards", "more historical missions"};
-// BUGFIX: the texts of "Bridges to Nowhere" and "Republican Guards" are swapped.
-const char *missHistorical2Desc[] = {"Chemical/Biological Weapons Plant", "Sever the Oil Pumping Manifold", "Saddam's Elite Armored Units", "Cut the Supply Lines", ""};
+const char *missHistorical2Desc[] = {"Chemical/Biological Weapons Plant", "Sever the Oil Pumping Manifold", "Cut the Supply Lines", "Saddam's Elite Armored Units", ""};
 const char *missionStr = "MISSION";
 
 /* Arm animation sprite tables (8 entries each) */

@@ -119,7 +119,6 @@ std::vector<MissionGlobal> g_missionGlobals = {
     MISSION_GLOBAL(debrisClimbRate),
     MISSION_GLOBAL(firedMissileSlot),
     MISSION_GLOBAL(lastProjectileHitTimeLeft),
-    MISSION_GLOBAL(bombTargetIdx),
     MISSION_GLOBAL(missionFrameTick),
     MISSION_GLOBAL(lastSpawnTick),
     MISSION_GLOBAL(pursuerCount),

@@ -120,7 +120,6 @@ struct WorldEffectState {
     int16 debrisClimbRate = 0;
     int16 firedMissileSlot = 0;
     int16 lastProjectileHitTimeLeft = 0;
-    int16 bombTargetIdx = 0;
     int16 destroyedCueDeadline = 0;
 };
 extern struct WorldEffectState g_worldEffects;
@@ -139,7 +138,6 @@ inline constexpr int16 &shotDownPlaneHeight = g_worldEffects.shotDownPlaneHeight
 inline constexpr int16 &debrisClimbRate = g_worldEffects.debrisClimbRate;
 inline constexpr int16 &firedMissileSlot = g_worldEffects.firedMissileSlot;
 inline constexpr int16 &lastProjectileHitTimeLeft = g_worldEffects.lastProjectileHitTimeLeft;
-inline constexpr int16 &bombTargetIdx = g_worldEffects.bombTargetIdx;
 inline constexpr int16 &destroyedCueDeadline = g_worldEffects.destroyedCueDeadline;
 
 /* Threats and the threat scope. */

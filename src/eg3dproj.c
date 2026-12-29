@@ -28,7 +28,7 @@ static const int16 dirGridOffsets[8][9] = {
     {-2, -1, -2, 0, -2, -1, 0, -1, 0},
     {-2, -2, -2, -1, -1, -1, 0, 0, 0},
     {-2, -2, -1, -2, 0, -1, -1, 0, 0}};
-/* The same for the 15 cells of the high detail loop. See dirGridOffsetHigh(). */
+/* The same for the 15 cells of the high detail loop. */
 static const int16 dirGridOffsetsHigh[8][15] = {
     {-2, 2, -1, 1, 0, -2, 2, -1, 1, 0, -2, 2, -1, 1, 0},
     {2, 1, 2, 0, 2, 1, -1, 2, 0, 1, -2, 2, -1, 1, 0},
@@ -37,8 +37,7 @@ static const int16 dirGridOffsetsHigh[8][15] = {
     {2, -2, 1, -1, 0, 2, -2, 1, -1, 0, 2, -2, 1, -1, 0},
     {-2, -1, -2, 0, -2, -1, 1, -2, 0, -1, 2, -2, 1, -1, 0},
     {-2, -2, -2, -2, -2, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0},
-    /* The 10th value, a 0, is missing, so those after it are one place too early and the last one is filled with 0 */
-    {-2, -2, -1, -2, 0, -1, -2, 1, -1, -2, 2, -1, 1, 0, 0}};
+    {-2, -2, -1, -2, 0, -1, -2, 1, -1, 0, -2, 2, -1, 1, 0}};
 
 /* The cell itself, which is the last one, and its neighbours */
 extern const int16 neighborX[9] = {-1, 1, 1, -1, 0, 1, 0, -1, 0};
@@ -46,17 +45,6 @@ extern const int16 neighborY[9] = {1, 1, -1, -1, 1, 0, -1, 0, 0};
 /* lodEnabled: per-LOD enable flag for the secondary 3D grid, indexed by LOD
    level (0..4); every level is enabled. */
 static const int16 lodEnabled[5] = {1, 1, 1, 1, 1};
-
-/* The offset that the high detail loop uses for a cell. It walks 15 cells but reads dirGridOffsets, which has 9 for
-   each direction, so the last 6 are those of the next direction. The last direction runs on into
-   dirGridOffsetsHigh. */
-static int dirGridOffsetHigh(int facingOctant, int ringIdx) {
-    if (ringIdx >= 9) {
-        facingOctant++;
-        ringIdx -= 9;
-    }
-    return facingOctant < 8 ? dirGridOffsets[facingOctant][ringIdx] : dirGridOffsetsHigh[0][ringIdx];
-}
 
 /* Q8 sub-LOD-unit remainder scaleCoordToLod discards (signed, around its
  * round-to-nearest bias). Without it the viewer position feeding the terrain
@@ -192,8 +180,8 @@ void drawTerrainObjects(int16 heading, int16 pitch, int32 worldX, int32 worldY, 
                         if (ringIdx == 15) {
                             break;
                         }
-                        ofsX = dirGridOffsetHigh(facingOctant, ringIdx);
-                        ofsY = dirGridOffsetHigh((facingOctant + 2) & 7, ringIdx);
+                        ofsX = dirGridOffsetsHigh[facingOctant][ringIdx];
+                        ofsY = dirGridOffsetsHigh[(facingOctant + 2) & 7][ringIdx];
                         objLocalX = (int16)(fracX - (ofsX << 12) - 0x800);
                         objLocalY = (int16)(fracY - (ofsY << 12) - 0x800);
                         objSizeClass = 7;

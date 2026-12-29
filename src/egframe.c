@@ -494,10 +494,7 @@ void releaseDecoy(int16 decoyType) {
     int16 decoyIdx, i;
 
     decoyIdx = -1;
-    /* The decoy is spent before looking for a free slot, so with three already out it is lost without being
-     * released. */
-    if ((decoyCount[decoyType])-- <= 0) {
-        decoyCount[decoyType] = 0;
+    if (decoyCount[decoyType] <= 0) {
         showTopMessage("Stores exhausted");
     } else {
         for (i = 1; i < 4; i++) {
@@ -505,6 +502,7 @@ void releaseDecoy(int16 decoyType) {
                 decoyIdx = i;
         }
         if (decoyIdx != -1) {
+            decoyCount[decoyType]--;
             decoys[decoyIdx].mapX = jetCoarsePosX;
             decoys[decoyIdx].mapY = jetCoarsePosY;
             decoys[decoyIdx].type = decoyType;
@@ -525,8 +523,8 @@ void releaseDecoy(int16 decoyType) {
             msgAdd(":");
             msgAddInt(decoyCount[decoyType]);
             showBottomMessage(stringBuffer);
+            makeSound(SOUND_DECOY, 2);
         }
-        makeSound(SOUND_DECOY, 2);
     }
 }
 

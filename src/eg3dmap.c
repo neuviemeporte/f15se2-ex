@@ -150,9 +150,7 @@ void testInsideNearestObject(uint32 worldX, uint32 worldY, uint32 worldZ) {
     viewPosY = fracY - 0x800;
     tileNum = lookupGridCell(lodIdx, nearTileX, nearTileY);
     if (tileNum != -1) {
-        nextTileObj = terrainTileStarts[lodIdx][tileNum];
-        /* This counts from 1 but starts at the first object, so the last one is never tested. The first is the ground,
-         * but in most tiles with mountains the last is one of them, and can be flown through. */
+        nextTileObj = terrainTileStarts[lodIdx][tileNum] + 1; /* the first object is the ground */
         for (objNum = 1; objNum < tileObjectCounts[lodIdx][tileNum]; objNum++) {
             relX = nextTileObj->x + offsetX;
             relY = nextTileObj->y + yOff;

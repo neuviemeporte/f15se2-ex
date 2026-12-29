@@ -218,8 +218,7 @@ static void pickPatrolTarget(int16 planeIdx) {
     viewBearing = computeBearing((int16)(jetCoarsePosX - mapPlaneList[planeIdx].mapX),
                                  (int16)(mapPlaneList[planeIdx].mapY - jetCoarsePosY));
     for (siteNum = 0; siteNum < 8; siteNum++) {
-        /* This can give mapObjTotal, one past the last target. */
-        tgtIdx = (int16)(randomRange(mapObjTotal) + 1);
+        tgtIdx = (int16)(randomRange(mapObjTotal - 1) + 1);
         if (!(targetObjectTable[tgtIdx].flags & TARGETF_FRIENDLY)) {
             baseBearing = computeBearing((int16)(targetObjectTable[tgtIdx].mapX - mapPlaneList[planeIdx].mapX),
                                          (int16)(mapPlaneList[planeIdx].mapY - targetObjectTable[tgtIdx].mapY));
@@ -254,9 +253,7 @@ static int16 chooseDestination(int16 planeIdx, struct Destination *dest) {
             offsetX = (int16)(mapPlaneList[planeIdx].mapX - dest->x);
             dest->y = targetObjectTable[tgtIdx].mapY;
             dest->x = (int16)(dest->x - offsetX * 2);
-            /* The distance is added to the flags before the test, so an aircraft can get the height for a carrier at an
-             * airbase, and the other way around. */
-            dest->z = ((targetObjectTable[tgtIdx].flags + abs(offsetX)) & TARGETF_CARRIER)
+            dest->z = (targetObjectTable[tgtIdx].flags & TARGETF_CARRIER)
                           ? CARRIER_DECK_ALTITUDE + 12
                           : 12;
         } else {

@@ -43,6 +43,7 @@ extern void screenToTileIndex(int16 screenX, int16 screenY, int16 *outCol, int16
 extern void computeTileBounds(int16 *minTileX, int16 *maxTileX, int16 *minTileY, int16 *maxTileY);
 extern void setViewPosition(int16 viewX, int16 viewY, int16 viewZ);
 extern struct TileObject *findNearestTileObject(uint32 worldX, uint32 worldY);
+extern void testInsideNearestObject(uint32 worldX, uint32 worldY, uint32 worldZ);
 extern int weaponEffectOnTarget(int weaponType, int objIdx);
 extern void projectScopePoint(int mapX, int mapY);
 extern void showTopMessage(const char *src);
@@ -365,6 +366,23 @@ int main() {
     require(readButton(0) == 0,
             "readButton preserves original disabled-input zero return");
     inputDisabled = 0;
+
+    // --- testInsideNearestObject skips the ground (eg3dmap) -----------------
+    {
+        struct TileSceneObject tile[3] = {};
+        zeroTileGridBuffers();
+        std::memset(tileObjectCounts, 0, sizeof(tileObjectCounts));
+        std::memset(terrainTileStarts, 0, sizeof(terrainTileStarts));
+        std::memset(regionShapeOffsets, 0, sizeof(uint16) * kShapeOffsetTableEntries);
+        std::memset(world3dData, 0, kWorld3dClearBytes);
+        tileObjectCounts[4][0] = 3;
+        terrainTileStarts[4][0] = tile;
+        tile[1].x = 0x700;
+        tile[2].x = 0x100;
+        testInsideNearestObject(0x800 << 6, 0x800 << 6, 0);
+        require(hitTileObject.entry == &tile[2] && hitTileObject.dist == 0x100,
+                "testInsideNearestObject tests the last object of a tile and not the ground");
+    }
 
     // --- findNearestTileObject target-model selection (eg3dmap) -------------
     {

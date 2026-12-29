@@ -153,8 +153,8 @@ static void drawWorldObjectCore(int16 shapeId, int isShadow,
         vfy = efy;
         vfz = efz;
     }
-    if ((long)(int16)labs(relX) < (long)0x7FFF) {
-        if ((long)(int16)labs(relY) < (long)0x7FFF) {
+    if (labs(relX) < 0x7FFFL) {
+        if (labs(relY) < 0x7FFFL) {
             setViewPosition(0, 0, (int16)-relHeight);
             setViewPositionFrac(vfx, vfy, vfz);
             mapDetailLevel = 1;
@@ -203,8 +203,8 @@ static int worldPointToCamera(long worldX, long worldY, int altitude,
     shiftLongRightInPlace(rightShift, &relX);
     shiftLongRightInPlace(rightShift, &relY);
     relHeight >>= (char)rightShift;
-    if ((long)(int16)labs(relX) >= (long)0x7FFF) return 1;
-    if ((long)(int16)labs(relY) >= (long)0x7FFF) return 1;
+    if (labs(relX) >= 0x7FFFL) return 1;
+    if (labs(relY) >= 0x7FFFL) return 1;
     /* Matches drawOrQueueObject's inputs after setViewPosition(0,0,-relHeight):
      * objRelX = (int16)relX, objRelY = -(int16)relY, objTransform[0] = relHeight
      * (+1 when altitude != 0, from posZ). */

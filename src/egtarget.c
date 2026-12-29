@@ -428,9 +428,18 @@ static long roundToTargetDist2(int trackNo, int planeSlot) {
     return cx * cx + cy * cy + cz * cz;
 }
 
+/* Start a burst at a round. The short one of a mere hit (-1) doesn't cut off that of a kill. */
+static void startGunBurst(int16 bx, int16 by, int alt, int timer) {
+    if (timer < 0 && detonationAnimTimer > 0) return;
+    recentBlastSiteXPos = bx;
+    recentBlastSiteYPos = by;
+    recentBlastSiteZPos = (int16)alt;
+    detonationAnimTimer = timer;
+}
+
 /* Test a round against an aircraft; nonzero when it hits. Only a hit near the
  * center brings the aircraft down. */
-static int hitAircraft(int trackNo, int planeSlot) {
+static int hitAircraft(int trackNo, int planeSlot, int16 bx, int16 by) {
     int rFine = aircraftGunRadiusFine(mapPlaneList[planeSlot].spec);
     long d2 = roundToTargetDist2(trackNo, planeSlot);
     long r2 = (long)rFine * rFine;
@@ -438,13 +447,12 @@ static int hitAircraft(int trackNo, int planeSlot) {
     if (d2 >= r2) return 0;
 
     mapPlaneList[planeSlot].flags |= AIRCRAFTF_NEAR_MISS;
-    detonationAnimTimer = 1;
 
     if (d2 * 4 < r2) {
         destroyAircraft((int16)planeSlot);
         msgAdd(" destroyed by gunfire");
         showTopMessage(stringBuffer);
-        detonationAnimTimer = 8;
+        startGunBurst(bx, by, tracerTrailList[trackNo].alt, 8);
         tracerTrailList[trackNo].posX = 0;
     }
     return 1;
@@ -463,23 +471,22 @@ static int hitPlayer(int trackNo, int16 bx, int16 by) {
     return 1;
 }
 
-/* A round reaching the ground at recentBlastSiteXPos/recentBlastSiteYPos. */
-static void hitGround(void) {
+/* A round reaching the ground at bx/by. */
+static void hitGround(int16 bx, int16 by) {
     int pointX, pointY, featureIdx;
 
-    featureIdx = findOrPlaceTarget(recentBlastSiteXPos, recentBlastSiteYPos);
+    featureIdx = findOrPlaceTarget(bx, by);
     if (featureIdx != -1 && !(targetObjectTable[featureIdx].flags & TARGETF_DESTROYED)) {
         pointX = (int16)(placedTileResult->x >> WORLD_COORD_SHIFT);
         pointY = MAP_SIZE - (int16)(placedTileResult->y >> WORLD_COORD_SHIFT);
 
-        if (rangeApprox(recentBlastSiteXPos - pointX, recentBlastSiteYPos - pointY) <
+        if (rangeApprox(bx - pointX, by - pointY) <
                 groundHitRadiusMap(targetObjectTable[featureIdx].objectIdx) &&
             (targetObjectTable[featureIdx].objectIdx & OBJECT_ID_MASK) != groundWreckageObjectShape[0]) {
             destroyGroundTarget((int16)featureIdx);
             msgAdd(" destroyed by gunfire");
             showTopMessage(stringBuffer);
-            detonationAnimTimer = 8;
-            recentBlastSiteZPos = 0;
+            startGunBurst(bx, by, 0, 8);
         }
     }
 }
@@ -510,7 +517,7 @@ void checkBulletHits(void) {
                      * targets within the old generous radius are worth the precise
                      * swept-path test against the model-sized box. */
                     if (dist < gunSize / (difficulty + 1)) {
-                        isHit |= hitAircraft(trackNo, planeSlot);
+                        isHit |= hitAircraft(trackNo, planeSlot, bx, by);
                     }
                 }
             }
@@ -519,21 +526,13 @@ void checkBulletHits(void) {
         }
 
         if (isHit) {
-            recentBlastSiteXPos = bx;
-            recentBlastSiteYPos = by;
-            recentBlastSiteZPos = (int16)tracerTrailList[trackNo].alt;
-            detonationAnimTimer = -1;
+            startGunBurst(bx, by, tracerTrailList[trackNo].alt, -1);
         }
 
         if (tracerTrailList[trackNo].alt < 0) {
-            if (detonationAnimTimer <= 0) {
-                recentBlastSiteXPos = bx;
-                recentBlastSiteYPos = by;
-                recentBlastSiteZPos = (int16)tracerTrailList[trackNo].alt;
-                detonationAnimTimer = -1;
-            }
+            startGunBurst(bx, by, tracerTrailList[trackNo].alt, -1);
             tracerTrailList[trackNo].posX = 0;
-            hitGround();
+            hitGround(bx, by);
         }
     }
 }

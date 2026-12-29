@@ -41,6 +41,19 @@ the original DOS game (v451.03). Downloads are on the
 - Missions where one of the targets has no friendly base in range.
 - Starting with `--nointro` no longer overwrites a pilot.
 - Damaged or incomplete game files give an error message instead of a crash.
+- Mountains that could be flown through are solid.
+- All bombs, not just free-fall ones, count a near miss on the target that was locked when they were
+  dropped.
+- Firing with four weapons in flight, or releasing a decoy with three out, no longer wastes one.
+- The explosion of an aircraft shot down with the gun lasts as long as it should.
+- Dying in an ejection is reported as "Bailed & Died" in the debriefing instead of "Crashed".
+- The debriefing no longer mixes up friendly and enemy targets when scoring what was destroyed.
+- POW camps are no longer picked as targets to destroy or photograph.
+- The descriptions of the "Bridges to Nowhere" and "Republican Guards" missions were swapped.
+- Aircraft landing at an airbase no longer come in at the height of a carrier deck, or the other way
+  around.
+- Below the highest detail level, distant terrain to the sides is no longer missing.
+- Objects too far away to be seen are no longer drawn in the wrong place.
 
 ## v0.9.8 - 2026-10-21
 
