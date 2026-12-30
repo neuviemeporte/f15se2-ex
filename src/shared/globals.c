@@ -35,6 +35,7 @@ int16 landingStripHalfSizeX;
 int16 landingStripHalfSizeY;
 int16 currentViewBank;
 
+uint16 spriteBitmapSegment;
 int16 mapFormatNumber;
 int16 stEscortAircraftSlot;
 int16 escortStartSiteIndex;

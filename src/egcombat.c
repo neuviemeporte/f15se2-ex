@@ -522,9 +522,9 @@ void destroyGroundTarget(int16 targetIdx) {
             symbol = getTargetShape(targetIdx);
         } else {
             if (isTargetOverWater(targetIdx) != 0) {
-                symbol = (int16)(char)waterWreckShape[0];
+                symbol = (int16)(char)waterWreckShape;
             } else {
-                symbol = (int16)(char)groundWreckageObjectShape[0];
+                symbol = (int16)(char)groundWreckageObjectShape;
             }
             if (symbol != placedTileResult->id) {
                 worldUnitFlags[placedTileResult->id]++;

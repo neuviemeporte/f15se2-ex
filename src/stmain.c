@@ -129,7 +129,7 @@ int start_main(void) {
     if (commonInfo->setupUseJoy != 1) {
         joyAxes[0] = joyAxes[1] = JOY_CENTER;
     }
-    menuSpritesSeg = (uint16)gfx_allocSpriteBuf();
+    spriteBitmapSegment = (uint16)gfx_allocSpriteBuf();
     selectPilot(missionFlown);
 selectMission:
     missionPick = HISTORICAL_NONE;
@@ -162,8 +162,8 @@ selectMission:
         commonInfo->trainingFlag = 0;
     }
     briefingSceneEnd(); /* briefing board is done; stop the HD scene recorder + hook */
-    gfx_freeSpriteBuf(menuSpritesSeg);
-    menuSpritesSeg = 0;
+    gfx_freeSpriteBuf(spriteBitmapSegment);
+    spriteBitmapSegment = 0;
     misc_clearKeyFlags();
     clearRect(bufPtr, 0, 0, SCREEN_MAXX, SCREEN_MAXY);
     return exitCode;

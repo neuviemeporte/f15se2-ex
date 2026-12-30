@@ -12,8 +12,8 @@
 #include "input.h"
 #include <dos.h> /* kbhit() prototype */
 
-uint8 joyRawX = 0; /* keyboard virtual-stick raw pitch axis */
-uint8 joyRawY = 0; /* keyboard virtual-stick raw roll axis */
+uint8 joyRawX = 0; /* keyboard virtual-stick raw roll axis */
+uint8 joyRawY = 0; /* keyboard virtual-stick raw pitch axis */
 
 /* Blocking read, scan code in AH and ASCII in AL (INT 16h function 0). */
 int egReadKey(void) {

@@ -21,8 +21,6 @@ struct R2DImage *g_stBacking;
 
 int16 stNightMode = 0;
 
-uint16 menuSpritesSeg;
-
 uint8 joyAxes[8] = {0};
 
 /* Set by Ctrl+Break and Alt-Q */

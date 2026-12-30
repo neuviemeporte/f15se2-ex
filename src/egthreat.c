@@ -26,7 +26,7 @@ void updateAircraftTracking(int16 objIdx);
 int16 planeSpec = 0;
 
 void updateThreatSites() {
-    int16 arcRange, siteIdx;
+    int16 sweepRange, siteIdx;
 
     if (scopeSweepTimer == 0 && cockpitVisible != 0 && leftScreenDisplayState == MAPMODE_MAP) {
         restoreMapPanelBothPages();
@@ -59,15 +59,15 @@ void updateThreatSites() {
     if (leftScreenDisplayState == MAPMODE_MAP && scopeSweepTimer > 0 && cockpitVisible != 0 && scopePingDist > 1) {
         if (graphicsDetails != DETAIL_LOW) {
             restoreMapPanelActivePage();
-            arcRange = (int16)((int16)((int32)clampRange(framesPerSecond - scopeSweepTimer, 1, framesPerSecond) * (int32)scopePingDist / (int32)framesPerSecond) << 6);
+            sweepRange = (int16)((int16)((int32)clampRange(framesPerSecond - scopeSweepTimer, 1, framesPerSecond) * (int32)scopePingDist / (int32)framesPerSecond) << 6);
         } else {
-            arcRange = (int16)(scopePingDist << 6);
+            sweepRange = (int16)(scopePingDist << 6);
             scopePingDist = 0;
         }
         if (arcLabelTarget >= 0) {
             drawMapRangeArc(targetObjectTable[arcLabelTarget].mapX,
                             targetObjectTable[arcLabelTarget].mapY,
-                            arcRange, arcLineColor, siteIsRadar,
+                            sweepRange, arcLineColor, siteIsRadar,
                             scopeArcStartEdge, scopeArcEndsAt);
         }
     }
@@ -76,13 +76,13 @@ void updateThreatSites() {
 }
 
 void updateSiteTracking(int16 targetIdx) {
-    int16 sectorHeading[11];
-    uint16 siteRange[4];
+    int16 sectorHeading;
+    uint16 siteRange;
     int16 clampedRange, threatType;
     int16 score, missileIdx;
 
     threatType = targetObjectTable[targetIdx].threatType;
-    score = computeDetectionRange(targetObjectTable[targetIdx].mapX, targetObjectTable[targetIdx].mapY, 0, threatType, sectorHeading, (int16 *)siteRange);
+    score = (int16)computeDetectionRange(targetObjectTable[targetIdx].mapX, targetObjectTable[targetIdx].mapY, 0, threatType, &sectorHeading, &siteRange);
     radarPingColor = COLOR_BLACK;
     if (score > 0) {
         clampedRange = score;
@@ -101,15 +101,15 @@ void updateSiteTracking(int16 targetIdx) {
         arcLabelTarget = targetIdx;
         siteIsRadar = threatTypes[threatType].flags & 1;
         if (targetObjectTable[targetIdx].alertLevel != 0) {
-            scopeArcStartEdge = (sectorHeading[0] >> 8) - 0x20;
-            scopeArcEndsAt = (sectorHeading[0] >> 8) + 0x20;
+            scopeArcStartEdge = (sectorHeading >> 8) - 0x20;
+            scopeArcEndsAt = (sectorHeading >> 8) + 0x20;
         }
         arcLineColor = radarPingColor;
         if (!(targetObjectTable[targetIdx].flags & TARGETF_UNUSED_REACHED)) {
             targetObjectTable[targetIdx].flags |= TARGETF_UNUSED_REACHED;
         }
     }
-    if ((unsigned)score > siteRange[0]) {
+    if ((unsigned)score > siteRange) {
         targetObjectTable[targetIdx].alertLevel = (int16)(targetObjectTable[targetIdx].alertLevel + ((difficultyTier + difficulty) * 32 + 32));
         if (targetObjectTable[targetIdx].alertLevel > ALERT_MAX) {
             targetObjectTable[targetIdx].alertLevel = ALERT_MAX;
@@ -122,10 +122,10 @@ void updateSiteTracking(int16 targetIdx) {
             targetObjectTable[targetIdx].alertLevel > ALERT_FIRE &&
             threatType != THREATTYPE_OTH &&
             nearestBaseRangeFound > 0x500 &&
-            (uint16)(20 - difficulty * 3) < siteRange[0]) {
+            (uint16)(20 - difficulty * 3) < siteRange) {
             if (targetObjectTable[targetIdx].alertLevel >= 250) {
                 missileIdx = (int16)((difficulty != 0) ? targetIdx % difficulty : 0);
-                if (projectiles[missileIdx].ttl == 0 && weaponSpecs[threatType].lockRange > siteRange[0]) {
+                if (projectiles[missileIdx].ttl == 0 && weaponSpecs[threatType].lockRange > siteRange) {
                     projectiles[missileIdx].mapX = targetObjectTable[targetIdx].mapX + 8;
                     projectiles[missileIdx].mapY = targetObjectTable[targetIdx].mapY;
                     /* Seed the fine (mapX<<5) position so the first
@@ -135,7 +135,7 @@ void updateSiteTracking(int16 targetIdx) {
                     projectiles[missileIdx].fineY = ((int32)(uint16)projectiles[missileIdx].mapY << WORLD_COORD_SHIFT) & 0x1FFFFF;
                     projectiles[missileIdx].alt = 0;
                     projectiles[missileIdx].speed = 1;
-                    projectiles[missileIdx].heading = sectorHeading[0];
+                    projectiles[missileIdx].heading = sectorHeading;
                     projectiles[missileIdx].pitch = 0x4000;
                     projectiles[missileIdx].ttl = (int16)((((int32)weaponSpecs[threatType].lockRange << 3) * (int32)framesPerSecond) / (int32)(weaponSpecs[threatType].maxSpeed >> 6));
                     projectiles[missileIdx].specIdx = threatType;
@@ -160,17 +160,17 @@ void updateSiteTracking(int16 targetIdx) {
     }
 }
 
-int16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange) {
-    int16 threatBearing, deltaX, mapDist, deltaY;
-    uint16 score;
+uint16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, uint16 *outRange) {
+    int16 threatBearing, relX, relY;
+    uint16 mapDist, score;
 
     if (threatType == 0 || threatType == -1) {
         return 0;
     }
-    deltaX = jetCoarsePosX - threatX;
-    deltaY = jetCoarsePosY - threatY;
-    mapDist = (uint16)rangeApprox(deltaX, deltaY) >> 6;
-    threatBearing = computeBearing(deltaX, (int16)(-deltaY));
+    relX = jetCoarsePosX - threatX;
+    relY = jetCoarsePosY - threatY;
+    mapDist = (uint16)rangeApprox(relX, relY) >> 6;
+    threatBearing = computeBearing(relX, (int16)(-relY));
     score = (uint16)((threatTypes[threatType].dangerTier + difficulty * 2 + 3) * threatTypes[threatType].lethality / 16);
     score = (uint16)(score * (((uint16)scaledAltitude >> 6) + 0x40) >> 7);
     *outBearing = threatBearing;
@@ -619,20 +619,21 @@ void updateAircraft(void) {
 void updateAircraftTracking(int16 objIdx) {
     int16 threatBearing;
     uint16 acqRange;
-    int16 idx, missileSlot, range;
+    int16 threatType, missileIdx;
+    uint16 score;
 
-    idx = aircraftTypes[planeSpec].radarType;
+    threatType = aircraftTypes[planeSpec].radarType;
 
-    range = computeDetectionRange(
+    score = computeDetectionRange(
         mapPlaneList[objIdx].mapX,
         mapPlaneList[objIdx].mapY,
         mapPlaneList[objIdx].alt,
-        idx,
-        &threatBearing, (int16 *)&acqRange);
+        threatType,
+        &threatBearing, &acqRange);
 
     radarPingColor = COLOR_RED;
 
-    if ((uint16)range > acqRange) {
+    if (score > acqRange) {
         /* close enough — increment heat */
         mapPlaneList[objIdx].lockLevel = (int16)(mapPlaneList[objIdx].lockLevel + (((difficultyTier + difficulty) * 16 + 0x20) >> ((ownAircraftFlags & 0x10) ? 1 : 0)));
 
@@ -640,38 +641,38 @@ void updateAircraftTracking(int16 objIdx) {
             mapPlaneList[objIdx].flags |= AIRCRAFTF_DETECTED_PLAYER;
             raiseAlert();
 
-            missileSlot = (int16)(objIdx % (difficulty + 1));
+            missileIdx = (int16)(objIdx % (difficulty + 1));
 
             if (difficulty * 2 >= pursuersNear &&
-                projectiles[missileSlot].ttl == 0 &&
+                projectiles[missileIdx].ttl == 0 &&
                 acqRange > 8 &&
                 abs16Compat((int16)(threatBearing - mapPlaneList[objIdx].heading)) < 0x1800) {
 
-                idx = mapPlaneList[objIdx].weaponType;
+                threatType = mapPlaneList[objIdx].weaponType;
 
-                if ((unsigned)weaponSpecs[idx].lockRange > (unsigned)(acqRange >> 1) &&
+                if ((unsigned)weaponSpecs[threatType].lockRange > (unsigned)(acqRange >> 1) &&
                     (uint16)(0x10 - difficulty * 3) < acqRange &&
                     acqRange < 0x1000 &&
-                    idx != 0) {
+                    threatType != 0) {
                     /* launch the missile */
-                    projectiles[missileSlot].mapX = mapPlaneList[objIdx].mapX;
-                    projectiles[missileSlot].mapY = mapPlaneList[objIdx].mapY;
+                    projectiles[missileIdx].mapX = mapPlaneList[objIdx].mapX;
+                    projectiles[missileIdx].mapY = mapPlaneList[objIdx].mapY;
                     /* seed the fine position from the launcher's fine
                      * coords (posX/Y are worldX/Y>>5, so fine>>5 == map) */
-                    projectiles[missileSlot].fineX = mapPlaneList[objIdx].worldX & 0x1FFFFF;
-                    projectiles[missileSlot].fineY = mapPlaneList[objIdx].worldY & 0x1FFFFF;
-                    projectiles[missileSlot].alt = mapPlaneList[objIdx].alt - 25;
-                    projectiles[missileSlot].speed = weaponSpecs[idx].maxSpeed >> 6;
-                    projectiles[missileSlot].heading = mapPlaneList[objIdx].heading;
-                    projectiles[missileSlot].pitch = mapPlaneList[objIdx].pitch - 0x400;
-                    projectiles[missileSlot].bank = mapPlaneList[objIdx].bank;
+                    projectiles[missileIdx].fineX = mapPlaneList[objIdx].worldX & 0x1FFFFF;
+                    projectiles[missileIdx].fineY = mapPlaneList[objIdx].worldY & 0x1FFFFF;
+                    projectiles[missileIdx].alt = mapPlaneList[objIdx].alt - 25;
+                    projectiles[missileIdx].speed = weaponSpecs[threatType].maxSpeed >> 6;
+                    projectiles[missileIdx].heading = mapPlaneList[objIdx].heading;
+                    projectiles[missileIdx].pitch = mapPlaneList[objIdx].pitch - 0x400;
+                    projectiles[missileIdx].bank = mapPlaneList[objIdx].bank;
 
-                    projectiles[missileSlot].ttl = (int16)((((int32)weaponSpecs[idx].lockRange << 3) * (int32)framesPerSecond) / (int32)projectiles[missileSlot].speed);
+                    projectiles[missileIdx].ttl = (int16)((((int32)weaponSpecs[threatType].lockRange << 3) * (int32)framesPerSecond) / (int32)projectiles[missileIdx].speed);
 
-                    projectiles[missileSlot].specIdx = idx;
-                    projectiles[missileSlot].targetRef = (int16)(-objIdx);
+                    projectiles[missileIdx].specIdx = threatType;
+                    projectiles[missileIdx].targetRef = (int16)(-objIdx);
 
-                    msgSet(weaponSpecs[idx].name);
+                    msgSet(weaponSpecs[threatType].name);
                     msgAdd(" fired by ");
                     msgAdd(aircraftTypes[planeSpec].name);
                     showTopMessage(stringBuffer);

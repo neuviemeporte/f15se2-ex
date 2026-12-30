@@ -131,29 +131,29 @@ int16 findReplacedTileObject(int16 lod, int16 subIndex, int16 tileX, int16 tileY
 }
 
 void testInsideNearestObject(uint32 worldX, uint32 worldY, uint32 worldZ) {
-    int16 lodIdx, fracX, yOff, fracY, relX, objNum, relY, nearTileX, nearTileY, tileNum, offsetX;
+    int16 lodIdx, fracX, offsetY, fracY, relX, entryIdx, relY, tileCol, gridRow, tileNum, offsetX;
     uint32 scaledPos;
 
     insideObjectCount = 0;
     hitTileObject.dist = 0x7fff;
     lodIdx = 4;
     scaledPos = scaleCoordToLod(lodIdx, worldX);
-    nearTileX = (int16)(scaledPos >> 12);
+    tileCol = (int16)(scaledPos >> 12);
     fracX = scaledPos & 0xfff;
     scaledPos = scaleCoordToLod(lodIdx, worldY);
-    nearTileY = (int16)(scaledPos >> 12);
+    gridRow = (int16)(scaledPos >> 12);
     fracY = scaledPos & 0xfff;
     viewPosZ = (int16)scaleCoordToLod(lodIdx, worldZ);
     offsetX = 0x800 - fracX;
-    yOff = 0x800 - fracY;
+    offsetY = 0x800 - fracY;
     viewPosX = fracX - 0x800;
     viewPosY = fracY - 0x800;
-    tileNum = lookupGridCell(lodIdx, nearTileX, nearTileY);
+    tileNum = lookupGridCell(lodIdx, tileCol, gridRow);
     if (tileNum != -1) {
         nextTileObj = terrainTileStarts[lodIdx][tileNum] + 1; /* the first object is the ground */
-        for (objNum = 1; objNum < tileObjectCounts[lodIdx][tileNum]; objNum++) {
+        for (entryIdx = 1; entryIdx < tileObjectCounts[lodIdx][tileNum]; entryIdx++) {
             relX = nextTileObj->x + offsetX;
-            relY = nextTileObj->y + yOff;
+            relY = nextTileObj->y + offsetY;
             objDistance = (int16)(abs(relX) + abs(relY));
             if (hitTileObject.dist > objDistance) {
                 hitTileObject.entry = nextTileObj;

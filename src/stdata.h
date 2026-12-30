@@ -28,7 +28,6 @@ struct R2DImage;
 extern struct R2DImage *g_stBacking;
 extern uint8 stGridResWorld[];
 extern char objTargetKind[];
-extern uint16 menuSpritesSeg;
 extern int16 stNightMode;
 extern int16 exitCode;
 

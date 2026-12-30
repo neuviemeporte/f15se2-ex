@@ -778,7 +778,7 @@ static void drawPitchLadder(void) {
     hudRotateLadder(di);
 
     /* draw the rotated segments (unless the high-G blackout is active) */
-    if (pitchLadderVisible[0] != 0) {
+    if (pitchLadderVisible != 0) {
         int16 savedMaxX = clipMaxX;
         int16 savedMaxY = clipMaxY;
         setFill(COLOR_LIGHTGRAY);

@@ -1468,8 +1468,24 @@ void FAR CDECL gfx_setDacAnimCount(uint16 count) {
 void FAR CDECL gfx_commitPage(void) {
     gfx_presentPage(0);
 }
-void FAR CDECL gfx_blitSpriteClipped(int16 *ptr) { gfx_blitSprite((struct SpriteParams *)ptr); }
-void FAR CDECL gfx_blitSpriteOpaque(int16 *ptr) { gfx_blitSprite((struct SpriteParams *)ptr); }
+/* The same as gfx_blitSprite, but only what is inside the sprite's clip window. */
+void FAR CDECL gfx_blitSpriteClipped(const struct SpriteParams *sprite) {
+    struct SpriteParams visible = *sprite;
+    int left = SDL_max((int)sprite->dstX, (int)sprite->clipLeft);
+    int top = SDL_max((int)sprite->dstY, (int)sprite->clipTop);
+    int right = SDL_min(sprite->dstX + sprite->width - 1, (int)sprite->clipRight);
+    int bottom = SDL_min(sprite->dstY + sprite->height - 1, (int)sprite->clipBottom);
+
+    if (left > right || top > bottom) return;
+    visible.srcX = (int16)(sprite->srcX + left - sprite->dstX);
+    visible.srcY = (int16)(sprite->srcY + top - sprite->dstY);
+    visible.dstX = (int16)left;
+    visible.dstY = (int16)top;
+    visible.width = (int16)(right - left + 1);
+    visible.height = (int16)(bottom - top + 1);
+    gfx_blitSprite(&visible);
+}
+void FAR CDECL gfx_blitSpriteOpaque(struct SpriteParams *sprite) { gfx_blitSprite(sprite); }
 
 void FAR CDECL gfx_setBlitOffset2(void) {
     GfxState FAR *s = gfx_getState();

@@ -482,7 +482,7 @@ static void hitGround(int16 bx, int16 by) {
 
         if (rangeApprox(bx - pointX, by - pointY) <
                 groundHitRadiusMap(targetObjectTable[featureIdx].objectIdx) &&
-            (targetObjectTable[featureIdx].objectIdx & OBJECT_ID_MASK) != groundWreckageObjectShape[0]) {
+            (targetObjectTable[featureIdx].objectIdx & OBJECT_ID_MASK) != groundWreckageObjectShape) {
             destroyGroundTarget((int16)featureIdx);
             msgAdd(" destroyed by gunfire");
             showTopMessage(stringBuffer);
@@ -1201,7 +1201,7 @@ int16 computeBombFallPitch() {
 
 int16 getTargetShape(int16 targetIdx) {
     if (targetObjectTable[targetIdx].flags & TARGETF_DESTROYED) {
-        return (isTargetOverWater(targetIdx) ? (int16)(char)waterWreckShape[0] : (int16)(char)groundWreckageObjectShape[0]) + SHAPEF_REGION;
+        return (isTargetOverWater(targetIdx) ? (int16)(char)waterWreckShape : (int16)(char)groundWreckageObjectShape) + SHAPEF_REGION;
     } else {
         return targetObjectTable[targetIdx].objectIdx;
     }

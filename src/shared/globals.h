@@ -66,6 +66,8 @@ extern int16 landingStripHalfSizeY;
 /* Only egame uses it */
 extern int16 currentViewBank;
 
+/* The picture that start and end copy their sprites from, a sprite buffer handle */
+extern uint16 spriteBitmapSegment;
 /* The first word of the .wld file, only passed on. For egame it is groundWreckageObjectShape and waterWreckShape */
 extern int16 mapFormatNumber;
 /* Which of mapPlaneList the escorts keep formation with, always -1 (none). egame has its own escortAircraftSlot */

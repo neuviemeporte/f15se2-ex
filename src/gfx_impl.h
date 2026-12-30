@@ -102,19 +102,4 @@ typedef struct {
     int16 maxX[220]; /* 0x1B8: per-row maximum dirty X */
 } DirtyRectBuf;
 
-/* Sprite blit parameter block.
- * gfx_blitSpriteClipped and gfx_blitSpriteOpaque take it as an int16* pointer.
- */
-typedef struct {
-    int16 page;   /* [0] destination page index */
-    int16 srcX;   /* [1] source X in sprite sheet */
-    int16 srcY;   /* [2] source Y in sprite sheet */
-    int16 bufPtr; /* [3] sprite buffer segment */
-    int16 dstX;   /* [4] destination X on page */
-    int16 dstY;   /* [5] destination Y on page */
-    int16 width;  /* [6] sprite width in pixels */
-    int16 height; /* [7] sprite height in pixels */
-    int16 flags;  /* [8] blit flags (0x10 = transparent) */
-} SpriteBlitParams;
-
 #endif /* GFX_IMPL_H */

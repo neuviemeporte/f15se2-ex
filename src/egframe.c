@@ -674,7 +674,7 @@ void finalizeMission(int outcome) {
     if (ejected != 0 && outcome != OUTCOME_SURVIVED) {
         return;
     }
-    missionDoneSignal[0] = 1;
+    missionDoneSignal = 1;
     commonInfo->missionOutcome = (int16)outcome;
     /* Landing type the debrief reads (1=crashed, 2=ejected, 3=landed). START
      * defaults it to 3, so crash/eject must be set or the debrief reports a landing. */
@@ -771,8 +771,8 @@ void buildTargetLabel(int16 targetIdx) {
 
 void loadMissionWorld() {
     int16 nameIdx, i;
-    groundWreckageObjectShape[0] = (uint8)mapFormatNumber;
-    waterWreckShape[0] = (uint8)((uint16)mapFormatNumber >> 8);
+    groundWreckageObjectShape = (uint8)mapFormatNumber;
+    waterWreckShape = (uint8)((uint16)mapFormatNumber >> 8);
     escortAircraftSlot = stEscortAircraftSlot;
     placeNames[0] = worldStrBuf;
     nameIdx = 1;

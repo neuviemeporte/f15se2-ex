@@ -13,7 +13,6 @@ int endSide;
 /* The next event to show is the first one again */
 char doReplayRestart;
 int32 totalPoints;
-int spriteSheetBufPtr;
 int16 enNightMode;
 
 /* What debriefPresent() draws, see endata.h */

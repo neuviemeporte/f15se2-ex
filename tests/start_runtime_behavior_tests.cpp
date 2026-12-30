@@ -23,9 +23,8 @@ enum StartRuntimeOriginalConstant : int {
     kSpriteWidth = 66,
     kSpriteHeight = 77,
     kSpriteFlags = 0x10,
-    kSpriteByte12 = 0x6D,
-    kSpriteByte16 = 0x3F,
-    kSpriteByte17 = 0x01,
+    kSpriteClipBottom = 109,
+    kSpriteClipRight = 319,
     kExpectedOneCall = 1,
     kTestFailureExitCode = 1,
 };
@@ -43,7 +42,7 @@ void require(bool condition, const char *message) {
 void resetRuntimeState() {
     g_blitCalls = 0;
     g_lastSpriteParams = nullptr;
-    menuSpritesSeg = kMenuSpriteHandle;
+    spriteBitmapSegment = kMenuSpriteHandle;
 }
 
 } // namespace
@@ -70,10 +69,9 @@ int main() {
                 spriteParams.height == kSpriteHeight &&
                 spriteParams.flags == kSpriteFlags,
             "showSprite fills the original sprite descriptor fields");
-    require(spriteParams.byte12 == kSpriteByte12 &&
-                spriteParams.byte16 == kSpriteByte16 &&
-                spriteParams.byte17 == kSpriteByte17,
-            "showSprite preserves original sprite descriptor constant bytes");
+    require(spriteParams.clipTop == 0 && spriteParams.clipBottom == kSpriteClipBottom &&
+                spriteParams.clipLeft == 0 && spriteParams.clipRight == kSpriteClipRight,
+            "showSprite leaves the clip window of the descriptor alone");
 
     std::cout << "start_runtime_behavior_tests passed\n";
     return 0;

@@ -683,8 +683,8 @@ int main() {
             "computeBombFallPitch matches original unsigned divide formula");
 
     // --- isTargetOverWater / getTargetShape category remap (egtgt2) --------
-    waterWreckShape[0] = kWaterTargetSymbol;
-    groundWreckageObjectShape[0] = kLandTargetSymbol;
+    waterWreckShape = kWaterTargetSymbol;
+    groundWreckageObjectShape = kLandTargetSymbol;
     targetObjectTable[kMapRangeTargetIdx].flags = kTargetIdentifiedFlag;
     targetObjectTable[kMapRangeTargetIdx].objectIdx = 2;
     unitSideTable[2] = kWaterTargetCategory;

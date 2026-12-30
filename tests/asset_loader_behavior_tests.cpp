@@ -461,7 +461,7 @@ void testRegion() {
     writeFile("ts.3dt", tileFile(3));
     writeFile("ts.3d3", objectFile(2, MODEL, 0, 0, 0, 0));
     writeFile("photo.3d3", photoFile());
-    groundWreckageObjectShape[0] = waterWreckShape[0] = 1;
+    groundWreckageObjectShape = waterWreckShape = 1;
     mapObjTotal = 2;
     targetObjectTable[1].objectIdx = 1;
     mapPlanesNumber = 1;
@@ -469,12 +469,12 @@ void testRegion() {
     require(load(), "a region that fits together loads");
 
     refuseWord("ts.3dt", tileFile(3), 14 + 2 * 8 + 6, 2, "a missing shape", load);
-    groundWreckageObjectShape[0] = 2;
+    groundWreckageObjectShape = 2;
     refuse("a missing wreck shape on land");
-    groundWreckageObjectShape[0] = 1;
-    waterWreckShape[0] = 2;
+    groundWreckageObjectShape = 1;
+    waterWreckShape = 2;
     refuse("a missing wreck shape at sea");
-    waterWreckShape[0] = 1;
+    waterWreckShape = 1;
     targetObjectTable[1].objectIdx = 2;
     refuse("a missing target shape");
     targetObjectTable[1].objectIdx = 1;

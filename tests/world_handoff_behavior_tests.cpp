@@ -183,7 +183,7 @@ void egameStart(const World &planned) {
     resetMissionRuntimeState();
     loadMissionWorld();
     requireSame(planned, snapshot(), "when the flight starts");
-    require(groundWreckageObjectShape[0] == WRECK_ON_LAND && waterWreckShape[0] == WRECK_AT_SEA,
+    require(groundWreckageObjectShape == WRECK_ON_LAND && waterWreckShape == WRECK_AT_SEA,
             "the first word of the file has the wreck shapes");
     require(escortAircraftSlot == -1, "EGAME has no escort leader");
     const struct MapTarget &base = targetObjectTable[targetData[0].baseIdx];

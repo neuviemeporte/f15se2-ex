@@ -19,8 +19,8 @@
 #include <string>
 #include <vector>
 
-extern int16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType,
-                                     int16 *outBearing, int16 *outRange);
+extern uint16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType,
+                                     int16 *outBearing, uint16 *outRange);
 extern int16 computeThreatScore(void);
 extern void raiseAlert(void);
 extern int projectileCanTrack(int slot, int targetX, int targetY, int targetAlt, int mode);
@@ -77,7 +77,7 @@ void resetGameplayState() {
     viewTargetRef = 0;
     frameTick = 0;
     ejected = 0;
-    missionDoneSignal[0] = 0;
+    missionDoneSignal = 0;
     playerDamageMask = 0;
     gunDamageTally = 0;
     enemyThreatRating = 0;
@@ -247,7 +247,7 @@ int main() {
     const struct Game expectedGame = handoffGame;
 
     gameStartup = 2;
-    missionDoneSignal[0] = missionDoneSignal[1] = 1;
+    missionDoneSignal = 1;
     eventCount = 9;
     ejected = 1;
     g_ejectPending = 1;
@@ -286,7 +286,7 @@ int main() {
     require(timeAccelMode == 1 && ownAircraftFlags == 0 &&
                 demoMode == 0 && autopilotAltitude == 0,
             "mission reset clears acceleration, training, and autopilot state");
-    require(missionDoneSignal[0] == 0 && missionDoneSignal[1] == 0 &&
+    require(missionDoneSignal == 0 &&
                 curViewNo == VIEW_COCKPIT && directorMode == 0 &&
                 directorEventDeadline == -1,
             "mission reset starts the next sortie in the cockpit");
@@ -308,7 +308,7 @@ int main() {
     scaledAltitude = 0x1000;
     difficulty = 1;
     int16 bearing = 0;
-    int16 range = 0;
+    uint16 range = 0;
     const int threatType = 4; // SA-10: lethality 320, dangerTier 7
     const int score = computeDetectionRange(0x1C00, 0x3400, 123, threatType, &bearing, &range);
     require(range == (rangeApprox(0x0400, -0x0400) >> 6),
@@ -510,7 +510,7 @@ int main() {
     enemyThreatRating = 77;
     resupplyCount = 5;
     finalizeMission(0);
-    require(missionDoneSignal[0] == 1 && comm.missionOutcome == 0 && comm.landingType == 3,
+    require(missionDoneSignal == 1 && comm.missionOutcome == 0 && comm.landingType == 3,
             "finalizeMission records a safe-landing outcome");
     require(comm.mapX == (uint16)jetCoarsePosX && comm.mapY == (uint16)jetCoarsePosY,
             "finalizeMission preserves the player end position for the debrief grid");
@@ -536,7 +536,7 @@ int main() {
     comm = {};
     ejected = 1;
     finalizeMission(1);
-    require(missionDoneSignal[0] == 0 && comm.landingType == 0 && eventCount == 0,
+    require(missionDoneSignal == 0 && comm.landingType == 0 && eventCount == 0,
             "finalizeMission ignores nonzero outcomes after ejection started");
 
     // --- buildRangeString km fraction (egtarget) ----------------------------

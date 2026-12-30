@@ -115,8 +115,8 @@ void FAR CDECL gfx_setDac(uint16 palIdx);                                     /*
 void gfx_setDacRange(uint16 startReg, uint16 count, const uint8 *vgaTriples); /* native INT 10h AX=1012h: load DAC register block */
 void FAR CDECL gfx_waitRetrace();                                             /* wait for vblank */
 void FAR CDECL gfx_flipPage();                                                /* vblank + flip to VGA */
-void FAR CDECL gfx_blitSpriteClipped(int16 *ptr);                             /* sprite variant */
-void FAR CDECL gfx_blitSpriteOpaque(int16 *ptr);                              /* sprite blit (=0x11) */
+void FAR CDECL gfx_blitSpriteClipped(const struct SpriteParams *sprite);      /* only what is inside its clip window */
+void FAR CDECL gfx_blitSpriteOpaque(struct SpriteParams *sprite);             /* sprite blit (=0x11) */
 int FAR CDECL gfx_getModeFlag();
 void FAR CDECL gfx_setDacAnimCount(uint16 count);
 void FAR CDECL gfx_commitPage();

@@ -17,7 +17,7 @@
 /* Mission progress and pacing. */
 struct MissionState {
     int16 gameStartup = 0;
-    uint8 missionDoneSignal[2] = {};
+    uint8 missionDoneSignal = 0;
     int16 eventCount = 0;
     int16 missionFrameTick = 0;
     uint16 frameRateAccum = 0;
@@ -25,7 +25,7 @@ struct MissionState {
 };
 extern struct MissionState g_mission;
 inline constexpr int16 &gameStartup = g_mission.gameStartup;
-inline constexpr uint8 (&missionDoneSignal)[2] = g_mission.missionDoneSignal;
+inline constexpr uint8 &missionDoneSignal = g_mission.missionDoneSignal;
 inline constexpr int16 &eventCount = g_mission.eventCount;
 inline constexpr int16 &missionFrameTick = g_mission.missionFrameTick;
 inline constexpr uint16 &frameRateAccum = g_mission.frameRateAccum;

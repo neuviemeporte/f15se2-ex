@@ -33,6 +33,8 @@ the original DOS game (v451.03). Downloads are on the
 - The aircraft no longer flips or loses its attitude when pointing almost straight up or down.
 - Wrong angles in some directions, which affected missile warnings and enemy aim, among others.
 - The bearing (`BRG`) on the target screen no longer gets stuck on one value.
+- With the software renderer, models that reach behind the camera no longer lose parts of their
+  faces or get stray horizontal lines.
 - With the software renderer, buildings and other models follow the detail setting: simpler ones up
   close at low detail, and always the finest ones at the highest.
 - Leftovers from the previous mission, such as missiles, target locks and damage to buildings,
@@ -54,6 +56,7 @@ the original DOS game (v451.03). Downloads are on the
   around.
 - Below the highest detail level, distant terrain to the sides is no longer missing.
 - Objects too far away to be seen are no longer drawn in the wrong place.
+- The aiming reticle no longer covers the cockpit when it is at the bottom of the view.
 
 ## v0.9.8 - 2026-10-21
 

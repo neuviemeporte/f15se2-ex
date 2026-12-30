@@ -1651,7 +1651,7 @@ void gameMainLoop(void) {
             objCapture(simNext, projNext); /* next = live = this step's result */
             carryLaunchedMissiles(projPrev, projNext, &camPrev, &camNext);
             simStepNs = simStepNsNow(); /* slow-motion changes the sim rate */
-            if (missionDoneSignal[0] != 0) {
+            if (missionDoneSignal != 0) {
                 accumNs = 0;
                 break;
             }
@@ -1676,7 +1676,7 @@ void gameMainLoop(void) {
         gfx_dacAnimate();
         camRestore(&camNext); /* restore authoritative sim state for the next step */
         objRestore(simNext, projNext);
-    } while (missionDoneSignal[0] == 0);
+    } while (missionDoneSignal == 0);
 }
 
 void runGameLoop(void) {

@@ -4,7 +4,7 @@
 /* public interface of egthreat.c */
 
 void updateThreatSites();
-int16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, int16 *outRange);
+uint16 computeDetectionRange(int16 threatX, int16 threatY, int16 threatAlt, int16 threatType, int16 *outBearing, uint16 *outRange);
 void raiseAlert();
 int16 computeThreatScore();
 void updateAircraft(void);

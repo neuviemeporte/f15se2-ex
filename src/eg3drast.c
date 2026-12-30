@@ -58,28 +58,28 @@ static const uint16 planeBit[16] = {
 #define EDGE_SIDE1 0x20    /* the first end was clipped to another row */
 #define EDGE_SIDE2 0x10    /* the second end was */
 
-/* A projected and clipped edge of the current model, laid over scratchBuf (stride 0x1a). */
-struct EdgeRec {
-    int16 x1, x1h, y1, y1h; /* +00 P1 (32-bit lo/hi pre-clip, 16-bit post-clip) */
-    int16 x2, x2h, y2, y2h; /* +08 P2 */
-    int16 cv[4];            /* +10 near-clip replacement coords */
-    uint8 flags;            /* +18 EDGE_* */
-    uint8 pad;              /* +19 */
+/* A point on the screen. 32 bits, as points near the viewer project far away. */
+struct ClipPoint {
+    int32 x, y;
 };
-/* scratchBuf holds 160 edge records. An index past the end goes to a trash
- * record, so a bad model can't corrupt the data behind the buffer. */
-#define EREC_COUNT (0x1040 / 0x1a)
-static struct EdgeRec g_erecTrash;
 
-static struct EdgeRec *erec(int i) {
-    if ((unsigned)i >= (unsigned)EREC_COUNT)
-        return &g_erecTrash;
-    return (struct EdgeRec *)(scratchBuf + i * 0x1a);
+/* A projected and clipped edge of the current model. */
+struct Edge {
+    int16 x1, y1, x2, y2;       /* the part inside the window */
+    int16 outsideY1, outsideY2; /* rows of the ends before clipping, limited to the window */
+    struct ClipPoint nearCut;   /* EDGE_NEAR_CUT: where it crosses the near plane */
+    uint8 flags;                /* EDGE_* */
+};
+
+/* The edges of the current model. An index past the end goes to a trash record,
+ * so a bad model can't corrupt the data behind the array. */
+#define MAX_EDGES 160
+static struct Edge edges[MAX_EDGES];
+static struct Edge trashEdge;
+
+static struct Edge *edgeAt(int i) {
+    return (unsigned)i < MAX_EDGES ? &edges[i] : &trashEdge;
 }
-#define EREC(i) erec(i)
-
-/* The line that closes a face with two edges that were cut at the near plane. */
-static struct EdgeRec g_clipVtx;
 
 /* ===================================================================== */
 /* 32/16 divides.                                                        */
@@ -318,12 +318,20 @@ static void projectVertexToScreen(int vtx) {
     }
 }
 
+/* Where a vertex is on the screen. */
+static struct ClipPoint screenPoint(int vtx) {
+    struct ClipPoint p;
+    p.x = vtxScratch.vproj.x.v[vtx];
+    p.y = vtxScratch.vproj.y.v[vtx];
+    return p;
+}
+
 /* ===================================================================== */
 /* cutAtNearPlane: intersect an edge with the near                    */
-/* plane (front vertex depth>=1, behind vertex depth<1) and write the    */
-/* clipped P1 + cv into the edge record. Flight-path only.               */
+/* plane (front vertex depth>=1, behind vertex depth<1) and project the  */
+/* cut, at a depth of 1, into NEAR_CUT_VTX. Flight-path only.            */
 /* ===================================================================== */
-static void cutAtNearPlane(struct EdgeRec *rec, int behind, int front) {
+static void cutAtNearPlane(int behind, int front) {
     int fraction;
     long t;
     long fc, bc, delta, prod;
@@ -336,7 +344,6 @@ static void cutAtNearPlane(struct EdgeRec *rec, int behind, int front) {
          * divide: udiv32by16 would limit it to 0x7f00 and move the cut. */
         fraction = (int)(udiv32by16_full(num, div) >> 1);
     }
-    /* The cut, at a depth of 1, is left in NEAR_CUT_VTX. */
     fc = vtxCamX[front];
     bc = vtxCamX[behind];
     delta = fc - bc;
@@ -352,22 +359,11 @@ static void cutAtNearPlane(struct EdgeRec *rec, int behind, int front) {
     vtxScratch.vproj.in[NEAR_CUT_VTX].num = 0;
     vtxScratch.vproj.in[NEAR_CUT_VTX].div = 1;
     projectVertexToScreen(NEAR_CUT_VTX);
-    rec->x1 = (int16)vtxScratch.vproj.x.v[NEAR_CUT_VTX];
-    rec->x1h = HI16(vtxScratch.vproj.x.v[NEAR_CUT_VTX]);
-    rec->cv[0] = rec->x1;
-    rec->cv[1] = rec->x1h;
-    rec->y1 = (int16)vtxScratch.vproj.y.v[NEAR_CUT_VTX];
-    rec->y1h = HI16(vtxScratch.vproj.y.v[NEAR_CUT_VTX]);
-    rec->cv[2] = rec->y1;
-    rec->cv[3] = rec->y1h;
-    rec->flags |= EDGE_NEAR_CUT;
 }
 
 /* ===================================================================== */
-/* Cohen-Sutherland edge clip to [0,clipMaxX] x [0,clipMaxY], 32-bit fixed */
-/* coords with recursive midpoint subdivision.                             */
-/* The working endpoint is carried as (wx,wy) longs; the partner endpoint  */
-/* and midpoint targets live in the clip* globals.                         */
+/* Clip the edges of models to the window, [0, clipMaxX] x [0, clipMaxY]:  */
+/* the crossings are found by bisection.                                   */
 /* ===================================================================== */
 
 #define OUT_RIGHT 1
@@ -375,403 +371,125 @@ static void cutAtNearPlane(struct EdgeRec *rec, int behind, int front) {
 #define OUT_TOP 4
 #define OUT_LEFT 8
 
-/* outcode of (wx,wy) relative to the clip rect. */
-static int clipComputeOutcode(long wx, long wy) {
-    int al = OUT_LEFT | OUT_TOP;
-    if (!(wx < 0)) {
-        al ^= OUT_LEFT | OUT_RIGHT;
-        if (!(wx > clipMaxX)) al ^= OUT_RIGHT;
-    }
-    if (!(wy < 0)) {
-        al ^= OUT_TOP | OUT_BOTTOM;
-        if (!(wy > clipMaxY)) al ^= OUT_BOTTOM;
-    }
-    return al & 0xff;
+static int windowOutcode(int32 x, int32 y) {
+    int outcode = 0;
+    if (x < 0)
+        outcode = OUT_LEFT;
+    else if (x > clipMaxX)
+        outcode = OUT_RIGHT;
+    if (y < 0)
+        outcode |= OUT_TOP;
+    else if (y > clipMaxY)
+        outcode |= OUT_BOTTOM;
+    return outcode;
 }
 
-/* computeClipOutcode (16-bit variant used in subdivide). */
-static int computeClipOutcode(int bx, int si) {
-    int al = OUT_LEFT | OUT_TOP;
-    if (!(bx < 0)) {
-        al ^= OUT_LEFT | OUT_RIGHT;
-        if (!(bx > clipMaxX)) al ^= OUT_RIGHT;
-    }
-    if (!(si < 0)) {
-        al ^= OUT_TOP | OUT_BOTTOM;
-        if (!(si > clipMaxY)) al ^= OUT_BOTTOM;
-    }
-    return al & 0xff;
+/* The original bisects lines with such a point in 32 bits, with more steps. */
+static int isFarPoint(struct ClipPoint p) {
+    return p.x < -0x4000 || p.x >= 0x4000 || p.y < -0x4000 || p.y >= 0x4000;
 }
 
-/* clipPointInside: is the 32-bit point a usable boundary point?
- * x = (xhi:xlo), y = (yhi:ylo). */
-static int clipPointInside(int xlo, int xhi, int ylo, int yhi) {
-    if (xhi == 0 && (xlo == 0 || xlo == clipMaxX)) {
-        if (yhi != 0) return 0;
-        if ((uint16)ylo > (uint16)clipMaxY) return 0;
-        return 1;
-    }
-    if (yhi == 0 && (ylo == 0 || ylo == clipMaxY)) {
-        if (xhi != 0) return 0;
-        if ((uint16)xlo > (uint16)clipMaxX) return 0;
-        return 1;
-    }
+static int pointOnWindowBorder(int32 x, int32 y) {
+    if (x == 0 || x == clipMaxX) return y >= 0 && y <= clipMaxY;
+    if (y == 0 || y == clipMaxY) return x >= 0 && x <= clipMaxX;
     return 0;
 }
 
-/* pointOnClipEdge (16-bit). */
-static int pointOnClipEdge(int bx, int si) {
-    if (bx == 0 || bx == clipMaxX) {
-        if (si < 0 || si > clipMaxY) return 0;
-        return 1;
-    }
-    if (si == 0 || si == clipMaxY) {
-        if (bx < 0 || bx > clipMaxX) return 0;
-        return 1;
-    }
-    return 0;
-}
-
-/* clampToClipEdge: clamp (wx,wy) to the boundary selected                   */
-/* by outcode `al`; returns clamped X, *outY = clamped Y; ORs clipNeedsSubdiv*/
-/* when the source coords are large (need recursive subdivision).            */
-static int clampToClipEdge(int al, long wx, long wy, int *outY) {
-    int needsSub = 1;
-    /* The high words tell if the coordinate fits in the +/-1 range a direct
-     * clamp can handle. */
-    int xhi = HI16(wx), xlo = (int)wx;
-    int yhi = HI16(wy), ylo = (int)wy;
-    if ((unsigned)(xhi + 1) <= 1) {
-        int t = (xhi >> 1) ^ xlo;
-        if ((t & 0xc000) == 0) {
-            if ((unsigned)(yhi + 1) <= 1) {
-                int u = (yhi >> 1) ^ ylo;
-                if ((u & 0xc000) == 0) needsSub = 0;
-            }
-        }
-    }
-    clipNeedsSubdiv |= (uint8)needsSub;
-    {
-        int bp = ylo;
-        if (al & OUT_TOP) bp = 0;
-        if (al & OUT_BOTTOM) bp = clipMaxY;
-        *outY = bp;
-    }
-    if (al & OUT_LEFT) return 0;
-    if (al & OUT_RIGHT) return clipMaxX;
-    return xlo;
-}
-
-/* forward decls for the mutually-recursive subdivide helpers */
-static int clipMidpointSubdivide(int *bx, int *cx, int *si, int *dx);
-static int clipLineMidpoint(int *bx, int *cx, int *si, int *dx);
-
-/* clipMidpointSubdivide: walk from (bx,si) toward the saved */
-/* midpoint target, halving, until a usable interior point is found.         */
-/* Returns the final point via bxp/cxp/sip/dxp, and what clipPointInside said. */
-static int clipMidpointSubdivide(int *bxp, int *cxp, int *sip, int *dxp) {
-    int bx = *bxp, cx = *cxp, si = *sip, dx = *dxp;
-    int bp;
-    int al;
-    if (clipNeedsSubdiv == 0) {
-        /* bisection toward midpoint using pointOnClipEdge */
-        int mcx = clipMidxLo, mdx = clipMidyLo;
-        int di, esv;
-        bp = 16;
-        for (;;) {
-            di = bx;
-            esv = si;
-            for (;;) {
-                bx = (bx + mcx) >> 1;
-                si = (si + mdx) >> 1;
-                if (pointOnClipEdge(bx, si)) {
-                    *bxp = bx;
-                    *cxp = cx;
-                    *sip = si;
-                    *dxp = dx;
-                    return 0;
-                }
-                if (--bp == 0) {
-                    *bxp = mcx;
-                    *sip = mdx;
-                    *cxp = cx;
-                    *dxp = dx;
-                    return 0;
-                }
-                al = computeClipOutcode(bx, si);
-                if (al != 0) break; /* avg outside: re-save & continue */
-                mcx = bx;
-                mdx = si;
-                bx = di;
-                si = esv; /* avg inside: target=avg, restore */
-            }
-        }
-    }
-    bp = 32;
+/* Find where the line from an outside point to an inside one crosses the border */
+/* of the window.                                                                 */
+static struct ClipPoint findBorderCrossing(struct ClipPoint outside, struct ClipPoint inside, int steps) {
+    struct ClipPoint mid;
     for (;;) {
-        clipSavedxLo = (int16)bx;
-        clipSavedxHi = (int16)cx;
-        clipSavedyLo = (int16)si;
-        clipSavedyHi = (int16)dx;
-        for (;;) {
-            long nx = JOIN32(bx, cx) + JOIN32(clipMidxLo, clipMidxHi);
-            long ny = JOIN32(si, dx) + JOIN32(clipMidyLo, clipMidyHi);
-            nx >>= 1;
-            ny >>= 1;
-            bx = (int)nx;
-            cx = HI16(nx);
-            si = (int)ny;
-            dx = HI16(ny);
-            al = clipPointInside(bx, cx, si, dx);
-            if (al) {
-                *bxp = bx;
-                *cxp = cx;
-                *sip = si;
-                *dxp = dx;
-                return al;
-            }
-            if (--bp == 0) {
-                *bxp = clipMidxLo;
-                *cxp = clipMidxHi;
-                *sip = clipMidyLo;
-                *dxp = clipMidyHi;
-                return 0;
-            }
-            al = clipComputeOutcode(JOIN32(bx, cx), JOIN32(si, dx));
-            if (al != 0) break; /* re-save and continue */
-            clipMidxLo = (int16)bx;
-            clipMidxHi = (int16)cx;
-            clipMidyLo = (int16)si;
-            clipMidyHi = (int16)dx;
-            bx = clipSavedxLo;
-            cx = clipSavedxHi;
-            si = clipSavedyLo;
-            dx = clipSavedyHi;
-        }
+        mid.x = (outside.x + inside.x) >> 1;
+        mid.y = (outside.y + inside.y) >> 1;
+        if (pointOnWindowBorder(mid.x, mid.y)) return mid;
+        if (--steps == 0) return inside;
+        if (windowOutcode(mid.x, mid.y))
+            outside = mid;
+        else
+            inside = mid;
     }
 }
 
-/* clipLineMidpoint: like the above but bisects against both */
-/* endpoints' outcodes (clipOutcode1/2). Returns AL (0 => settled inside). */
-static int clipLineMidpoint(int *bxp, int *cxp, int *sip, int *dxp) {
-    int bx = *bxp, cx = *cxp, si = *sip, dx = *dxp;
-    int bp, al;
-    if (clipNeedsSubdiv == 0) {
-        /* bisection with computeClipOutcode against outcode1/2 */
-        int mcx = clipMidxLo, mdx = clipMidyLo;
-        int di, esv;
-        bp = 16;
-        for (;;) {
-            di = bx;
-            esv = si;
-            for (;;) {
-                bx = (bx + mcx) >> 1;
-                si = (si + mdx) >> 1;
-                al = computeClipOutcode(bx, si);
-                if (al == 0) {
-                    *bxp = bx;
-                    *cxp = cx;
-                    *sip = si;
-                    *dxp = dx;
-                    return 0;
-                }
-                if (--bp == 0) {
-                    *bxp = bx;
-                    *cxp = cx;
-                    *sip = si;
-                    *dxp = dx;
-                    return al;
-                }
-                if ((clipOutcode1 & al) == 0) break; /* restart outer */
-                if ((clipOutcode2 & al) != 0) {
-                    *bxp = bx;
-                    *cxp = cx;
-                    *sip = si;
-                    *dxp = dx;
-                    return al;
-                }
-                mcx = bx;
-                mdx = si;
-                bx = di;
-                si = esv;
-            }
-        }
-    }
-    bp = 32;
+/* Both ends are outside: look for a point of the line that is inside. Returns 0 */
+/* when there is one, else the outcode of the last point tried.                  */
+static int findInsidePoint(struct ClipPoint p1, int outcode1, struct ClipPoint p2, int outcode2,
+                           int steps, struct ClipPoint *mid) {
     for (;;) {
-        clipSavedxLo = (int16)bx;
-        clipSavedxHi = (int16)cx;
-        clipSavedyLo = (int16)si;
-        clipSavedyHi = (int16)dx;
-        for (;;) {
-            long nx = JOIN32(bx, cx) + JOIN32(clipMidxLo, clipMidxHi);
-            long ny = JOIN32(si, dx) + JOIN32(clipMidyLo, clipMidyHi);
-            nx >>= 1;
-            ny >>= 1;
-            bx = (int)nx;
-            cx = HI16(nx);
-            si = (int)ny;
-            dx = HI16(ny);
-            al = clipComputeOutcode(JOIN32(bx, cx), JOIN32(si, dx));
-            if (al == 0) {
-                *bxp = bx;
-                *cxp = cx;
-                *sip = si;
-                *dxp = dx;
-                return 0;
-            }
-            if (--bp == 0) {
-                *bxp = bx;
-                *cxp = cx;
-                *sip = si;
-                *dxp = dx;
-                return al;
-            }
-            if ((clipOutcode1 & al) == 0) break;
-            if ((clipOutcode2 & al) != 0) {
-                *bxp = bx;
-                *cxp = cx;
-                *sip = si;
-                *dxp = dx;
-                return al;
-            }
-            clipMidxLo = (int16)bx;
-            clipMidxHi = (int16)cx;
-            clipMidyLo = (int16)si;
-            clipMidyHi = (int16)dx;
-            bx = clipSavedxLo;
-            cx = clipSavedxHi;
-            si = clipSavedyLo;
-            dx = clipSavedyHi;
+        int outcode;
+        mid->x = (p1.x + p2.x) >> 1;
+        mid->y = (p1.y + p2.y) >> 1;
+        outcode = windowOutcode(mid->x, mid->y);
+        if (outcode == 0 || --steps == 0) return outcode;
+        if ((outcode1 & outcode) == 0)
+            p2 = *mid;
+        else if ((outcode2 & outcode) == 0)
+            p1 = *mid;
+        else
+            return outcode;
+    }
+}
+
+/* The row of a point, moved to the window if it is above or below. */
+static int16 limitRow(int outcode, int32 y) {
+    if (outcode & OUT_TOP) return 0;
+    if (outcode & OUT_BOTTOM) return clipMaxY;
+    return (int16)y;
+}
+
+static void setEdgeEnds(struct Edge *edge, struct ClipPoint p1, struct ClipPoint p2) {
+    edge->x1 = (int16)p1.x;
+    edge->y1 = (int16)p1.y;
+    edge->x2 = (int16)p2.x;
+    edge->y2 = (int16)p2.y;
+}
+
+/* Clip the line p1-p2 into the edge. Only adds to its flags. */
+static void clipEdge(struct Edge *edge, struct ClipPoint p1, struct ClipPoint p2) {
+    int outcode1 = windowOutcode(p1.x, p1.y);
+    int outcode2 = windowOutcode(p2.x, p2.y);
+    int outcode, steps = 16;
+    struct ClipPoint inside1 = p2, inside2 = p1;
+
+    setEdgeEnds(edge, p1, p2);
+    if ((outcode1 | outcode2) == 0) return;
+
+    if (outcode1) edge->outsideY1 = limitRow(outcode1, p1.y);
+    if (outcode2) edge->outsideY2 = limitRow(outcode2, p2.y);
+
+    outcode = outcode1 & outcode2;
+    if (outcode) {
+        outcode = outcode2;
+    } else {
+        if (isFarPoint(p1) || isFarPoint(p2)) steps = 32;
+        if (outcode1 && outcode2) {
+            struct ClipPoint between;
+            outcode = findInsidePoint(p1, outcode1, p2, outcode2, steps, &between);
+            inside1 = inside2 = between;
         }
     }
-}
-
-/* writeClippedStart: emit the clipped P1 into the record. */
-static void writeClippedStart(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
-    int rx, rcx, rsi, rdx;
-    clipMidxLo = (int16)bx;
-    clipMidxHi = (int16)cx;
-    clipMidyLo = (int16)si;
-    clipMidyHi = (int16)dx;
-    rx = clipP1xLo;
-    rcx = clipP1xHi;
-    rsi = clipP1yLo;
-    rdx = clipP1yHi;
-    clipMidpointSubdivide(&rx, &rcx, &rsi, &rdx);
-    rec->x1 = (int16)rx;
-    rec->y1 = (int16)rsi;
-    if (rec->y1 != rec->y1h) rec->flags |= EDGE_SIDE1;
-}
-
-/* writeClippedEnd: emit the clipped P2 into the record. */
-static void writeClippedEnd(struct EdgeRec *rec, int bx, int cx, int si, int dx) {
-    int rx, rcx, rsi, rdx;
-    clipMidxLo = (int16)bx;
-    clipMidxHi = (int16)cx;
-    clipMidyLo = (int16)si;
-    clipMidyHi = (int16)dx;
-    rx = clipP2xLo;
-    rcx = clipP2xHi;
-    rsi = clipP2yLo;
-    rdx = clipP2yHi;
-    clipMidpointSubdivide(&rx, &rcx, &rsi, &rdx);
-    rec->x2 = (int16)rx;
-    rec->y2 = (int16)rsi;
-    if (rec->y2 != rec->y2h) rec->flags |= EDGE_SIDE2;
-}
-
-/* rejectClippedLine: both endpoints share an outside half- */
-/* plane: only its extent along a side of the window is left.                */
-static void rejectClippedLine(struct EdgeRec *rec, int al) {
-    int cl = rec->flags | EDGE_HIDDEN;
-    rec->y1 = rec->y2h;
-    if (al & (OUT_LEFT | OUT_RIGHT)) {
-        int dx = 0;
-        if (!(al & OUT_LEFT)) dx = clipMaxX;
-        rec->x1 = (int16)dx;
-        if (rec->y1 != rec->y1h) cl |= EDGE_SIDE1;
-    }
-    rec->flags = (uint8)cl;
-}
-
-/* clipLineSubdivP1Outside */
-static void clipLineSubdivP1Outside(struct EdgeRec *rec) {
-    int bx = clipP2xLo, cx = clipP2xHi, si = clipP2yLo, dx = clipP2yHi;
-    int al;
-    clipMidxLo = clipP1xLo;
-    clipMidxHi = clipP1xHi;
-    clipMidyLo = clipP1yLo;
-    clipMidyHi = clipP1yHi;
-    al = clipLineMidpoint(&bx, &cx, &si, &dx);
-    if (al != 0) {
-        rec->y1 = rec->y2h;
-        rejectClippedLine(rec, al);
+    if (outcode) {
+        /* misses the window: only its extent along a side is left */
+        edge->flags |= EDGE_HIDDEN;
+        edge->y1 = edge->outsideY2;
+        if (outcode & (OUT_LEFT | OUT_RIGHT)) {
+            edge->x1 = (outcode & OUT_LEFT) ? 0 : clipMaxX;
+            if (edge->y1 != edge->outsideY1) edge->flags |= EDGE_SIDE1;
+        }
         return;
     }
-    clipSaved2xLo = (int16)bx;
-    clipSaved2xHi = (int16)cx;
-    clipSaved2yLo = (int16)si;
-    clipSaved2yHi = (int16)dx;
-    writeClippedStart(rec, bx, cx, si, dx);
-    bx = clipSaved2xLo;
-    cx = clipSaved2xHi;
-    si = clipSaved2yLo;
-    dx = clipSaved2yHi;
-    writeClippedEnd(rec, bx, cx, si, dx);
-}
-
-/* clipLineSegment: clip a 32-bit edge record in place. */
-static void clipLineSegment(struct EdgeRec *rec) {
-    long x1 = JOIN32(rec->x1, rec->x1h);
-    long y1 = JOIN32(rec->y1, rec->y1h);
-    long x2 = JOIN32(rec->x2, rec->x2h);
-    long y2 = JOIN32(rec->y2, rec->y2h);
-    int al;
-
-    /* trivial accept: both endpoints inside the clip rect */
-    if ((uint32)x1 <= (uint32)clipMaxX && (uint32)x2 <= (uint32)clipMaxX &&
-        (uint32)y1 <= (uint32)clipMaxY && (uint32)y2 <= (uint32)clipMaxY) {
-        return;
+    if (outcode1) {
+        struct ClipPoint cross = findBorderCrossing(p1, inside1, steps);
+        edge->x1 = (int16)cross.x;
+        edge->y1 = (int16)cross.y;
+        if (edge->y1 != edge->outsideY1) edge->flags |= EDGE_SIDE1;
     }
-
-    clipNeedsSubdiv = 0;
-    clipP1xLo = rec->x1;
-    clipP1xHi = rec->x1h;
-    clipP1yLo = rec->y1;
-    clipP1yHi = rec->y1h;
-    clipOutcode1 = (uint8)clipComputeOutcode(x1, y1);
-    if (clipOutcode1) {
-        int oy;
-        rec->x1h = (int16)clampToClipEdge(clipOutcode1, x1, y1, &oy);
-        rec->y1h = (int16)oy;
+    if (outcode2) {
+        struct ClipPoint cross = findBorderCrossing(p2, inside2, steps);
+        edge->x2 = (int16)cross.x;
+        edge->y2 = (int16)cross.y;
+        if (edge->y2 != edge->outsideY2) edge->flags |= EDGE_SIDE2;
     }
-    clipP2xLo = rec->x2;
-    clipP2xHi = rec->x2h;
-    clipP2yLo = rec->y2;
-    clipP2yHi = rec->y2h;
-    clipOutcode2 = (uint8)clipComputeOutcode(x2, y2);
-    if (clipOutcode2) {
-        int oy;
-        rec->x2h = (int16)clampToClipEdge(clipOutcode2, x2, y2, &oy);
-        rec->y2h = (int16)oy;
-    }
-
-    al = clipOutcode2;
-    if (clipOutcode1 & clipOutcode2) { /* share an outside region */
-        rejectClippedLine(rec, al);
-        return;
-    }
-    if (clipOutcode2 == 0) { /* P2 inside -> clip P1 toward P2 */
-        writeClippedStart(rec, clipP2xLo, clipP2xHi, clipP2yLo, clipP2yHi);
-        return;
-    }
-    if (clipOutcode1 == 0) { /* P1 inside -> clip P2 toward P1 */
-        writeClippedEnd(rec, clipP1xLo, clipP1xHi, clipP1yLo, clipP1yHi);
-        return;
-    }
-    /* both endpoints outside (non-overlapping regions) */
-    clipLineSubdivP1Outside(rec);
 }
 
 /* ===================================================================== */
@@ -907,19 +625,19 @@ static void rasterizeEdge(void) {
 }
 
 /* ===================================================================== */
-/* drawPrimitiveEdges: rasterize one edge record into the                  */
-/* span buffers, plus the boundary vertical-fill for clipped endpoints.    */
+/* addEdgeToSpans: rasterize one edge into the span buffers, and fill along */
+/* the sides of the window where it was cut off.                            */
 /* ===================================================================== */
-static void drawPrimitiveEdges(struct EdgeRec *rec) {
-    if (!(rec->flags & EDGE_HIDDEN)) {
-        lineX1 = rec->x1;
-        lineY1 = rec->y1;
-        lineX2 = rec->x2;
-        lineY2 = rec->y2;
+static void addEdgeToSpans(const struct Edge *edge) {
+    if (!(edge->flags & EDGE_HIDDEN)) {
+        lineX1 = edge->x1;
+        lineY1 = edge->y1;
+        lineX2 = edge->x2;
+        lineY2 = edge->y2;
         rasterizeEdge();
     }
-    if (rec->flags & EDGE_SIDE1) clampScanlineSpan(rec->x1, rec->y1, rec->y1h);
-    if (rec->flags & EDGE_SIDE2) clampScanlineSpan(rec->x2, rec->y2, rec->y2h);
+    if (edge->flags & EDGE_SIDE1) clampScanlineSpan(edge->x1, edge->y1, edge->outsideY1);
+    if (edge->flags & EDGE_SIDE2) clampScanlineSpan(edge->x2, edge->y2, edge->outsideY2);
 }
 
 /* ===================================================================== */
@@ -1016,7 +734,6 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
             *pp = p;
             return;
         }
-        faceVtxCount = (uint8)countByte;
         {
             int colorByte = p[countByte];
             if (colorByte == 0xff) {
@@ -1043,12 +760,12 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
             if (r2d_vectorActive()) {
                 struct { short ax, ay, bx, by; uint8 used; } eg[64];
                 short ring[64 * 2];
-                int ne = 0, nv = 0, kk, cnt = faceVtxCount;
+                int ne = 0, nv = 0, kk, cnt = countByte;
                 int bo = gfx_getBlitOffset();
                 int vx = (int)((uint16)bo % 320u), vy = (int)((uint16)bo / 320u);
                 unsigned char far *rp = p;
                 for (kk = 0; kk < cnt; kk++) {
-                    struct EdgeRec *rec = EREC(*rp++);
+                    const struct Edge *rec = edgeAt(*rp++);
                     if (rec->flags & EDGE_HIDDEN) continue; /* rejected edge */
                     if (ne < 64) {
                         eg[ne].ax = (short)(rec->x1 + vx); eg[ne].ay = (short)(rec->y1 + vy);
@@ -1090,31 +807,23 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
             }
         }
         resetScanlineSpansImpl();
-        vtxSlotPhase = 0;
-        do {
-            int vi = *p++;
-            struct EdgeRec *rec = EREC(vi);
-            if (rec->flags & EDGE_NEAR_CUT) {
-                if (vtxSlotPhase == 0) {
-                    g_clipVtx.x1 = rec->cv[0];
-                    g_clipVtx.x1h = rec->cv[1];
-                    g_clipVtx.y1 = rec->cv[2];
-                    g_clipVtx.y1h = rec->cv[3];
-                } else {
-                    g_clipVtx.x2 = rec->cv[0];
-                    g_clipVtx.x2h = rec->cv[1];
-                    g_clipVtx.y2 = rec->cv[2];
-                    g_clipVtx.y2h = rec->cv[3];
-                }
-                vtxSlotPhase++;
+        {
+            struct ClipPoint cuts[2];
+            int cutCount = 0;
+            while (countByte-- > 0) {
+                const struct Edge *edge = edgeAt(*p++);
+                /* a face that is partly behind the viewer has two edges that are cut */
+                if (edge->flags & EDGE_NEAR_CUT) cuts[cutCount++ != 0] = edge->nearCut;
+                addEdgeToSpans(edge);
             }
-            drawPrimitiveEdges(rec);
-        } while (--faceVtxCount != 0);
-        p++;
-        /* a face that is partly behind the viewer has two edges that are cut: close it with a line between the cuts */
-        if (vtxSlotPhase >= 2) {
-            clipLineSegment(&g_clipVtx);
-            drawPrimitiveEdges(&g_clipVtx);
+            p++;
+            if (cutCount >= 2) {
+                /* close it with a line between the cuts */
+                struct Edge closing;
+                closing.flags = 0;
+                clipEdge(&closing, cuts[0], cuts[1]);
+                addEdgeToSpans(&closing);
+            }
         }
         gfx_dirtyRect(spanBuf.minX,
                       dirtyRectMinY, dirtyRectMaxY);
@@ -1130,7 +839,7 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
     } /* skip index+colour */
     {
         int vi = *p++;
-        struct EdgeRec *rec = EREC(vi);
+        const struct Edge *rec = edgeAt(vi);
         int colorByte;
         if (rec->flags & EDGE_HIDDEN) {
             p++;
@@ -1200,44 +909,39 @@ int far drawModelDisplayList(void) {
 }
 
 /* ===================================================================== */
-/* projectModelEdges: build clipped 2D edge records from                    */
+/* projectModelEdges: build the clipped 2D edges from                       */
 /* the projected vertex arrays (vproj.x/y), near-clipping behind vertices.  */
 /* ===================================================================== */
 static void projectModelEdges(unsigned char far **pp) {
     unsigned char far *p = *pp;
     int count = *p++;
     int i;
-    struct EdgeRec *rec = (struct EdgeRec *)scratchBuf;
-    if (count == 0) {
-        *pp = p;
-        return;
-    }
     for (i = 0; i < count; i++) {
         if (!testVisibilityMask(&p)) {
             p += 2;
         } else {
             int va = *p++;
             int vb = *p++;
-            rec->flags = 0;
-            if (vtxScratch.vproj.in[va].div < 1) {
-                if (vtxScratch.vproj.in[vb].div < 1) {
-                    rec->flags |= EDGE_HIDDEN; /* both behind */
-                    goto next;
+            struct Edge *edge = edgeAt(i);
+            struct ClipPoint p1, p2;
+            edge->flags = 0;
+            if (vtxScratch.vproj.in[va].div < 1 || vtxScratch.vproj.in[vb].div < 1) {
+                if (vtxScratch.vproj.in[va].div < 1) {
+                    if (vtxScratch.vproj.in[vb].div < 1) {
+                        edge->flags = EDGE_HIDDEN; /* both behind */
+                        continue;
+                    }
+                    cutAtNearPlane(va, vb);
+                } else {
+                    cutAtNearPlane(vb, va);
+                    vb = va; /* P2 = the front vertex */
                 }
-                cutAtNearPlane(rec, va, vb); /* va behind */
-            } else if (vtxScratch.vproj.in[vb].div < 1) {
-                cutAtNearPlane(rec, vb, va); /* vb behind (swapped) */
-                vb = va;                        /* P2 = the front vertex */
-            } else {
-                rec->x1 = (int16)vtxScratch.vproj.x.v[va];
-                rec->x1h = HI16(vtxScratch.vproj.x.v[va]);
-                rec->y1 = (int16)vtxScratch.vproj.y.v[va];
-                rec->y1h = HI16(vtxScratch.vproj.y.v[va]);
+                va = NEAR_CUT_VTX;
+                edge->flags = EDGE_NEAR_CUT;
+                edge->nearCut = screenPoint(NEAR_CUT_VTX);
             }
-            rec->x2 = (int16)vtxScratch.vproj.x.v[vb];
-            rec->x2h = HI16(vtxScratch.vproj.x.v[vb]);
-            rec->y2 = (int16)vtxScratch.vproj.y.v[vb];
-            rec->y2h = HI16(vtxScratch.vproj.y.v[vb]);
+            p1 = screenPoint(va);
+            p2 = screenPoint(vb);
             /* On a GL vector frame leave edges UNCLIPPED: the fill path (map tiles)
              * rebuilds the polygon ring from these endpoints and needs adjacent
              * edges to share the exact same outside-vertex — rect clipping would
@@ -1246,10 +950,11 @@ static void projectModelEdges(unsigned char far **pp) {
              * instead clipped to the MFD by a GL scissor at replay; the line path
              * re-clips in drawClipLineGlobal, so lines are unaffected. Software
              * still clips here (it span-fills to the viewport boundary directly). */
-            if (!r2d_vectorActive()) clipLineSegment(rec);
+            if (r2d_vectorActive())
+                setEdgeEnds(edge, p1, p2);
+            else
+                clipEdge(edge, p1, p2);
         }
-    next:
-        rec = (struct EdgeRec *)((char *)rec + 0x1a);
     }
     *pp = p;
 }
@@ -1266,19 +971,6 @@ int far projectModelEdgesFar(void) {
 /* clip rect, then rasterizeEdge, filling the boundary span columns for */
 /* endpoints that land on the left/right edge. Used by fillPolygon.         */
 /* ===================================================================== */
-static int windowOutcode(int x, int y) {
-    int outcode = 0;
-    if (x < 0)
-        outcode |= OUT_LEFT;
-    else if (x > clipMaxX)
-        outcode |= OUT_RIGHT;
-    if (y < 0)
-        outcode |= OUT_TOP;
-    else if (y > clipMaxY)
-        outcode |= OUT_BOTTOM;
-    return outcode;
-}
-
 /* The same for whichever side x is outside of, if any. */
 static void fillOutsideColumn(int x, int y1, int y2) {
     if (x < 0)
@@ -2233,9 +1925,9 @@ static void drawSortedObject(struct QueuedObject *r) {
  * model edge) and rasterize the clipped line — the same drawClipLineGlobal the
  * model "line" primitive uses. Colour is the raw palette index. */
 static void drawSortedLine(struct LineRec *ln) {
-    struct EdgeRec rec;
+    struct Edge edge;
+    struct ClipPoint p1, p2;
     int dA, dB;
-    long x1, y1, x2, y2;
 
     /* Index the vertex arrays directly — VCAMX/VCAMY take a BYTE offset
      * (vtx*4), so VCAMX(1) would alias vertex 0 and leave vertex 1 holding the
@@ -2255,42 +1947,29 @@ static void drawSortedLine(struct LineRec *ln) {
      * the 32-bit rect clip like projectModelEdges does; truncating to int16 first
      * would alias off-screen endpoints back into view as bogus screen-crossing
      * lines. */
-    rec.flags = 0;
     if (dA >= 1) {
         projectVertexToScreen(0);
-        x1 = vtxScratch.vproj.x.v[0];
-        y1 = vtxScratch.vproj.y.v[0];
+        p1 = screenPoint(0);
     } else {
-        cutAtNearPlane(&rec, 0, 1); /* clip A against B -> NEAR_CUT_VTX -> rec.x1/y1 */
-        x1 = JOIN32(rec.x1, rec.x1h);
-        y1 = JOIN32(rec.y1, rec.y1h);
+        cutAtNearPlane(0, 1); /* clip A against B */
+        p1 = screenPoint(NEAR_CUT_VTX);
     }
     if (dB >= 1) {
         projectVertexToScreen(1);
-        x2 = vtxScratch.vproj.x.v[1];
-        y2 = vtxScratch.vproj.y.v[1];
+        p2 = screenPoint(1);
     } else {
-        cutAtNearPlane(&rec, 1, 0);
-        x2 = JOIN32(rec.x1, rec.x1h);
-        y2 = JOIN32(rec.y1, rec.y1h);
+        cutAtNearPlane(1, 0);
+        p2 = screenPoint(NEAR_CUT_VTX);
     }
-    rec.x1 = (int16)x1;
-    rec.x1h = HI16(x1);
-    rec.y1 = (int16)y1;
-    rec.y1h = HI16(y1);
-    rec.x2 = (int16)x2;
-    rec.x2h = HI16(x2);
-    rec.y2 = (int16)y2;
-    rec.y2h = HI16(y2);
-    rec.flags = 0;
-    clipLineSegment(&rec);
-    if (rec.flags & EDGE_HIDDEN) return; /* fully outside the viewport */
+    edge.flags = 0;
+    clipEdge(&edge, p1, p2);
+    if (edge.flags & EDGE_HIDDEN) return; /* fully outside the viewport */
 
     gfx_setColor((unsigned char)ln->color);
-    lineX1 = rec.x1;
-    lineY1 = rec.y1;
-    lineX2 = rec.x2;
-    lineY2 = rec.y2;
+    lineX1 = edge.x1;
+    lineY1 = edge.y1;
+    lineX2 = edge.x2;
+    lineY2 = edge.y2;
     drawClipLineGlobal();
 }
 

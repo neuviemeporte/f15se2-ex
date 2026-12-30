@@ -274,7 +274,7 @@ void blitScopeSymbol(int srcCol, int srcRow, int destX, int destY) {
     gaugeSpriteParams.dstY = (int16)(destY - 3);
     gaugeSpriteParams.width = 7;
     gaugeSpriteParams.height = 7;
-    gfx_blitSpriteClipped((int16 *)&gaugeSpriteParams);
+    gfx_blitSpriteClipped(&gaugeSpriteParams);
 }
 
 /* GL-only radar rotation: draw the base atlas frame (srcCol,srcRow) spun to angle16
@@ -301,10 +301,10 @@ void blitSprite(int destX, int destY, int srcX, int srcY, int spriteWidth, int s
     blitSpriteParams.transparent = (uint8)transparent;
     if (transparent != 0) {
         blitSpriteParams.flags = 1;
-        gfx_blitSpriteClipped((int16 *)&blitSpriteParams);
+        gfx_blitSpriteClipped(&blitSpriteParams);
     } else {
         blitSpriteParams.flags = 0x10;
-        gfx_blitSpriteOpaque((int16 *)&blitSpriteParams);
+        gfx_blitSpriteOpaque(&blitSpriteParams);
     }
 }
 

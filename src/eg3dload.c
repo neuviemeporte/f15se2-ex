@@ -105,7 +105,7 @@ static bool checkRegion() {
             }
         }
     }
-    bool shapesFound = groundWreckageObjectShape[0] < regionShapeCount && waterWreckShape[0] < regionShapeCount;
+    bool shapesFound = groundWreckageObjectShape < regionShapeCount && waterWreckShape < regionShapeCount;
     for (int i = 0; i < mapObjTotal; i++) {
         if ((size_t)(targetObjectTable[i].objectIdx & OBJECT_ID_MASK) >= regionShapeCount) shapesFound = false;
     }

@@ -682,6 +682,8 @@ add_behavior_test(shared_misc_behavior_tests)
 add_behavior_test(shared_picimpl_behavior_tests SOURCES ${SRC_DIR}/shared/picimpl.c)
 add_behavior_test(eg_stubs_behavior_tests LINK_CORE)
 add_behavior_test(eg3drast_internal_behavior_tests SOURCES ${SRC_DIR}/egdata.c ${SRC_DIR}/shared/globals.c)
+add_behavior_test(render_reference_behavior_tests SOURCES
+    ${SRC_DIR}/eg3drast.c ${SRC_DIR}/eg3dmath.c ${SRC_DIR}/egdata.c ${SRC_DIR}/shared/globals.c)
 add_behavior_test(start_behavior_tests LINK_CORE)
 add_behavior_test(pilot_save_behavior_tests LINK_CORE)
 add_behavior_test(mission_generator_behavior_tests LINK_CORE)

@@ -880,50 +880,50 @@ long calcMissionScore(int lastRecord) {
 }
 
 void showEventPopup(void) {
-    int spriteIdx;
+    int eventPic;
 
-    spriteIdx = missionTrackRecords[trackReplayPosition].type & STATUS_TYPE_MASK;
-    switch (spriteIdx) {
+    eventPic = missionTrackRecords[trackReplayPosition].type & STATUS_TYPE_MASK;
+    switch (eventPic) {
     case EVENT_TARGET_DESTROYED:
         if (targetObjectTable[missionTrackRecords[trackReplayPosition].arg & UNIT_ID_MASK].flags & TARGETF_BOAT) {
-            spriteIdx = POPUP_PIC_SHIP_DESTROYED;
+            eventPic = POPUP_PIC_SHIP_DESTROYED;
         } else {
-            spriteIdx = POPUP_PIC_RADAR_DESTROYED;
+            eventPic = POPUP_PIC_RADAR_DESTROYED;
         }
         break;
     case EVENT_UNARMED_TARGET_DESTROYED:
-        spriteIdx = POPUP_PIC_EXPLOSION;
+        eventPic = POPUP_PIC_EXPLOSION;
         break;
     case EVENT_AIRCRAFT_SHOT_DOWN:
-        spriteIdx = POPUP_PIC_PLANE_SHOT_DOWN;
+        eventPic = POPUP_PIC_PLANE_SHOT_DOWN;
         break;
     case EVENT_OBJECT_DESTROYED:
-        spriteIdx = POPUP_PIC_EXPLOSION;
+        eventPic = POPUP_PIC_EXPLOSION;
         break;
     case EVENT_HIT_BY_MISSILE:
-        spriteIdx = POPUP_PIC_HIT_BY_MISSILE;
+        eventPic = POPUP_PIC_HIT_BY_MISSILE;
         break;
     case EVENT_MISSION_START_END:
         if (trackReplayPosition == 0) {
-            spriteIdx = POPUP_PIC_TAKEOFF;
+            eventPic = POPUP_PIC_TAKEOFF;
         } else {
             if (commonInfo->landingType == LANDING_SAFE) {
                 doReplayRestart = 1;
-                spriteIdx = POPUP_PIC_LANDING;
+                eventPic = POPUP_PIC_LANDING;
             } else if (commonInfo->landingType == LANDING_CRASHED) {
                 doReplayRestart = 1;
-                spriteIdx = POPUP_PIC_CRASHED;
+                eventPic = POPUP_PIC_CRASHED;
             } else if (endSide == 0) {
                 doReplayRestart = 1;
-                spriteIdx = POPUP_PIC_CAPTURED;
+                eventPic = POPUP_PIC_CAPTURED;
             } else {
                 doReplayRestart = 1;
-                spriteIdx = POPUP_PIC_EJECTED;
+                eventPic = POPUP_PIC_EJECTED;
             }
         }
         break;
     case EVENT_RESUPPLIED:
-        spriteIdx = POPUP_PIC_REARMING;
+        eventPic = POPUP_PIC_REARMING;
         break;
     }
     if ((unsigned)(cellXToScreen(missionTrackRecords[trackReplayPosition].mapCellX) + mapViewX1) < 115 &&
@@ -942,6 +942,6 @@ void showEventPopup(void) {
         eventPicX = cellXToScreen(missionTrackRecords[trackReplayPosition].mapCellX) + mapViewX1 + 10;
         eventPicY = cellYToScreen(missionTrackRecords[trackReplayPosition].mapCellY) + mapViewY1 - 40;
     }
-    popupSpriteIdx = spriteIdx;
+    popupSpriteIdx = eventPic;
     eventPopupShown = 1; /* debriefPresent draws the icon on top of the map each frame */
 }

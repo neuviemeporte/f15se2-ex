@@ -42,7 +42,6 @@ extern struct WeaponSpec weaponSpecs[];
 extern int16 enNightMode;
 extern int totalEvents;
 extern uint8 joyAxes[];
-extern int spriteSheetBufPtr;
 extern int endSide;
 extern char enStringBuffer[];
 

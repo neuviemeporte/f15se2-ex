@@ -73,7 +73,7 @@ void selectPilot(int16 missionFlown) {
         updateHallfame();
     }
     gfx_setFadeSteps(4);
-    loadPic("ArmPiece.Pic", menuSpritesSeg);
+    loadPic("ArmPiece.Pic", spriteBitmapSegment);
     gfx_setFadeSteps(7);
     openShowPic("HiScore.Pic", screenBuf->page);
     drawPilotRoster();

@@ -715,7 +715,7 @@ void stepFlightModel(void) {
 
     arrestingWireSnagged = 0;
 
-    pitchLadderVisible[0] = ((abs(ourPitch)) - (abs(ourRoll) / 2) > 0x1000) ? 1 : 0;
+    pitchLadderVisible = ((abs(ourPitch)) - (abs(ourRoll) / 2) > 0x1000) ? 1 : 0;
 
     if (orientationDirty) {
         rebuildOrientation();

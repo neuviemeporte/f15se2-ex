@@ -183,6 +183,23 @@ void test_blitSprite() {
     gfx_blitSprite(&p);
     require(pagePixel(0, kLogicalWidth - 1, 70) == 9, "clipped sprite draws its visible columns");
 
+    // Clip window: the edges are inclusive, and cutting off the top left has to
+    // move on in the sheet too. The pixel that stays in place is (1,1) of it.
+    fillPageRaw(0, 3);
+    sp[(size_t)1 * sprite->pitch + 1] = 7;
+    p.dstX = 100; p.dstY = 80;
+    p.clipLeft = 101; p.clipTop = 81; p.clipRight = 102; p.clipBottom = 82;
+    gfx_blitSpriteClipped(&p);
+    require(pagePixel(0, 101, 81) == 7, "gfx_blitSpriteClipped keeps the sprite aligned when cutting off its top left");
+    require(pagePixel(0, 102, 82) == 9, "gfx_blitSpriteClipped draws the last row and column of the window");
+    require(pagePixel(0, 100, 81) == 3 && pagePixel(0, 101, 80) == 3 &&
+                pagePixel(0, 103, 82) == 3 && pagePixel(0, 102, 83) == 3,
+            "gfx_blitSpriteClipped draws nothing outside the window");
+    require(p.dstX == 100 && p.width == 4 && p.srcX == 0, "gfx_blitSpriteClipped leaves the descriptor alone");
+    p.dstY = 83;
+    gfx_blitSpriteClipped(&p);
+    require(pagePixel(0, 102, 83) == 3, "gfx_blitSpriteClipped skips a sprite that is all outside");
+
     gfx_freeSpriteBuf(handle);
 }
 

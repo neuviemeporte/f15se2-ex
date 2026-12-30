@@ -140,14 +140,10 @@ enum Eg3dRastInternalOriginalConstant : int {
     kDescendingLineBottom = 10,
     kRleDisplayListBytes = 16,
     kRleDisplayListTwoEdgeBytes = 32,
-    kClipMidpointPositive = 100,
-    kClipMidpointNegative = -100,
     kClipSliverX1 = -500,
     kClipSliverY1 = -300,
     kClipSliverX2 = 0,
     kClipSliverY2 = 120,
-    kClipInteriorA = 10,
-    kClipInteriorB = 20,
     kSortTieDepthHi = 1,
     kSortTieDepthLoExisting = 0x2000,
     kSortTieDepthLoNew = 0x1000,
@@ -390,31 +386,21 @@ int main() {
 
     clipMaxX = kClipMaxX;
     clipMaxY = kClipMaxY;
-    require(clipComputeOutcode(10, 10) == 0 &&
-                (clipComputeOutcode(-1, 10) & kClipLeftBit) &&
-                (clipComputeOutcode(kClipMaxX + 1, 10) & kClipRightBit) &&
-                (clipComputeOutcode(10, -1) & kClipBelowBit) &&
-                (clipComputeOutcode(10, kClipMaxY + 1) & kClipAboveBit),
-            "clipComputeOutcode reports the original left/right/top/bottom bits");
-    require(computeClipOutcode(10, 10) == 0 &&
-                (computeClipOutcode(-1, kClipMaxY + 1) & (kClipLeftBit | kClipAboveBit)),
-            "computeClipOutcode mirrors the 16-bit clipping helper");
-    require(clipPointInside(0, 0, 20, 0) == 1 &&
-                clipPointInside(20, 0, kClipMaxY, 0) == 1 &&
-                clipPointInside(20, 0, 20, 0) == 0,
-            "clipPointInside only accepts boundary points");
-    require(pointOnClipEdge(0, 20) == 1 &&
-                pointOnClipEdge(20, kClipMaxY) == 1 &&
-                pointOnClipEdge(20, 20) == 0,
-            "pointOnClipEdge recognizes exact clip rectangle edges");
-    {
-        int outY = 0;
-        clipNeedsSubdiv = 0;
-        require(clampToClipEdge(kClipLeftBit | kClipBelowBit, -100, -50, &outY) == 0 &&
-                    outY == 0 &&
-                    clipNeedsSubdiv == 0,
-                "clampToClipEdge snaps small left/top coordinates without subdivision");
-    }
+    require(windowOutcode(10, 10) == 0 &&
+                windowOutcode(-1, 10) == kClipLeftBit &&
+                windowOutcode(kClipMaxX + 1, 10) == kClipRightBit &&
+                windowOutcode(10, -1) == kClipBelowBit &&
+                windowOutcode(kHugeClipNegative, kClipMaxY + 1) == (kClipLeftBit | kClipAboveBit),
+            "windowOutcode reports the original left/right/top/bottom bits");
+    require(pointOnWindowBorder(0, 20) == 1 &&
+                pointOnWindowBorder(20, kClipMaxY) == 1 &&
+                pointOnWindowBorder(20, 20) == 0 &&
+                pointOnWindowBorder(0x10000, 20) == 0,
+            "pointOnWindowBorder recognizes exact window borders, in 32 bits");
+    require(limitRow(kClipLeftBit | kClipBelowBit, -50) == 0 &&
+                limitRow(kClipAboveBit, kHugeClipPositive) == kClipMaxY &&
+                limitRow(kClipLeftBit, 20) == 20,
+            "limitRow moves rows above and below to the window");
 
     resetRasterState();
     lineX1 = 2;
@@ -574,10 +560,10 @@ int main() {
                 edgeRunColor(6000) == colorLut[kEdgeRunFarColorIndex],
             "edgeRunColor preserves near/mid/far color bands");
 
-    require(erec(-1) == &g_erecTrash &&
-                erec(EREC_COUNT) == &g_erecTrash &&
-                erec(0) == reinterpret_cast<struct EdgeRec *>(scratchBuf),
-            "erec routes out-of-range edge indices to the trash record");
+    require(edgeAt(-1) == &trashEdge &&
+                edgeAt(MAX_EDGES) == &trashEdge &&
+                edgeAt(0) == edges,
+            "edgeAt routes out-of-range edge indices to the trash record");
 
     rleSrc[0] = 0;
     rleSrc[1] = 0xff;
@@ -667,7 +653,7 @@ int main() {
     }
 
     {
-        struct EdgeRec *rec = EREC(kPrimitiveEdgeIndex);
+        struct Edge *rec = edgeAt(kPrimitiveEdgeIndex);
         unsigned char primitiveStream[6] = {};
         resetDrawStubs();
         std::memset(rec, 0, sizeof(*rec));
@@ -756,15 +742,15 @@ int main() {
         resetDrawStubs();
         visiblePlanesLo = kVisibilityMaskLo;
         for (int idx = 0; idx < kFilledFaceVertexCount; ++idx) {
-            struct EdgeRec *rec = EREC(idx);
+            struct Edge *rec = edgeAt(idx);
             std::memset(rec, 0, sizeof(*rec));
             rec->x1 = 10 + idx * 5;
             rec->y1 = 10;
             rec->x2 = 15 + idx * 5;
             rec->y2 = 20;
             rec->flags = kClipAcceptedFlag;
-            rec->cv[0] = rec->x1;
-            rec->cv[2] = rec->y1;
+            rec->nearCut.x = rec->x1;
+            rec->nearCut.y = rec->y1;
         }
         renderPrimitiveCommand(&facePtr);
         require(facePtr == faceStream + sizeof(faceStream) &&
@@ -774,7 +760,7 @@ int main() {
     }
 
     {
-        struct EdgeRec *rec = EREC(kPrimitiveEdgeIndex);
+        struct Edge *rec = edgeAt(kPrimitiveEdgeIndex);
         unsigned char invisibleLineStream[6] = {};
         unsigned char *linePtr = invisibleLineStream;
         resetDrawStubs();
@@ -799,7 +785,7 @@ int main() {
     }
 
     {
-        struct EdgeRec *rec = EREC(kPrimitiveEdgeIndex);
+        struct Edge *rec = edgeAt(kPrimitiveEdgeIndex);
         unsigned char rleDisplayList[kRleDisplayListBytes] = {};
         unsigned char *tree = rleDisplayList + 1;
         unsigned char *coord = tree + 3; /* one edge uses two coord bytes plus the root/tree bytes. */
@@ -831,8 +817,8 @@ int main() {
     }
 
     {
-        struct EdgeRec *rec0 = EREC(0);
-        struct EdgeRec *rec1 = EREC(1);
+        struct Edge *rec0 = edgeAt(0);
+        struct Edge *rec1 = edgeAt(1);
         unsigned char rleDisplayList[kRleDisplayListTwoEdgeBytes] = {};
         unsigned char *tree = rleDisplayList + 1;
         unsigned char *coord = tree + 5; /* two shared edges: four coord bytes plus root/tree bytes. */
@@ -877,16 +863,16 @@ int main() {
     }
 
     {
-        struct EdgeRec rec = {};
+        struct Edge rec = {};
         resetRasterState();
         rec.x1 = 2;
         rec.y1 = kPrimitiveSpanMinY;
         rec.x2 = 7;
         rec.y2 = kPrimitiveSpanMaxY;
-        drawPrimitiveEdges(&rec);
+        addEdgeToSpans(&rec);
         require(dirtyRectMinY == kPrimitiveSpanMinY &&
                     dirtyRectMaxY == kPrimitiveSpanMaxY,
-                "drawPrimitiveEdges rasterizes visible primitive edges into the original span buffers");
+                "addEdgeToSpans rasterizes visible primitive edges into the original span buffers");
     }
 
     resetRasterState();
@@ -902,239 +888,77 @@ int main() {
             "flushSpanDirtyRect emits the dirty rows");
 
     {
-        struct EdgeRec rec = {};
+        struct Edge edge = {};
         resetRasterState();
-        rec.x1 = kClipOutsideLeftX;
-        rec.x1h = -1;
-        rec.y1 = kClipInsideY;
-        rec.x2 = kClipInsideX;
-        rec.y2 = kClipInsideY;
-        clipLineSegment(&rec);
-        require(!(rec.flags & kClipRejectedFlag) &&
-                    rec.x1 >= 0 &&
-                    rec.x1 <= kClipMaxX,
-                "clipLineSegment clips an original P1-left crossing onto the viewport");
+        clipEdge(&edge, {kClipInsideX, kClipInsideY}, {kPrimitiveX2, kPrimitiveY2});
+        require(edge.flags == 0 &&
+                    edge.x1 == kClipInsideX && edge.y1 == kClipInsideY &&
+                    edge.x2 == kPrimitiveX2 && edge.y2 == kPrimitiveY2,
+                "clipEdge copies an edge that is inside the window");
 
-        rec = {};
-        rec.x1 = kClipInsideX;
-        rec.y1 = kClipInsideY;
-        rec.x2 = kClipOutsideRightX;
-        rec.y2 = kClipInsideY;
-        clipLineSegment(&rec);
-        require(!(rec.flags & kClipRejectedFlag) &&
-                    rec.x2 >= 0 &&
-                    rec.x2 <= kClipMaxX,
-                "clipLineSegment clips an original P2-right crossing onto the viewport");
+        edge = {};
+        clipEdge(&edge, {kClipOutsideLeftX, kClipInsideY}, {kClipInsideX, kClipInsideY});
+        require(edge.flags == 0 &&
+                    edge.x1 == 0 && edge.y1 == kClipInsideY &&
+                    edge.x2 == kClipInsideX,
+                "clipEdge clips the first end to the left side");
 
-        rec = {};
-        rec.x1 = kClipInsideX;
-        rec.y1 = kClipOutsideTopY;
-        rec.y1h = -1;
-        rec.x2 = kClipOutsideRightX;
-        rec.y2 = kClipOutsideBottomY;
-        clipLineSegment(&rec);
-        require(!(rec.flags & kClipRejectedFlag) &&
-                    rec.x1 >= 0 &&
-                    rec.x1 <= kClipMaxX &&
-                    rec.x2 >= 0 &&
-                    rec.x2 <= kClipMaxX &&
-                    (rec.flags & kClipP2BoundaryFlag),
-                "clipLineSegment drives the original both-outside subdivision path");
+        edge = {};
+        clipEdge(&edge, {kClipInsideX, kClipInsideY}, {kClipOutsideRightX, kClipInsideY});
+        require(edge.flags == 0 &&
+                    edge.x1 == kClipInsideX &&
+                    edge.x2 == kClipMaxX && edge.y2 == kClipInsideY,
+                "clipEdge clips the second end to the right side");
 
-        rec = {};
-        rec.x1 = kClipOutsideLeftX;
-        rec.x1h = -1;
-        rec.y1 = kClipOutsideTopY;
-        rec.y1h = -1;
-        rec.x2 = kClipOutsideRightX;
-        rec.y2 = kClipOutsideTopY;
-        rec.y2h = -1;
-        clipLineSegment(&rec);
-        require((rec.flags & kClipRejectedFlag) != 0,
-                "clipLineSegment rejects original same-side invisible edges");
+        edge = {};
+        clipEdge(&edge, {kClipInsideX, kClipOutsideTopY}, {kClipOutsideRightX, kClipOutsideBottomY});
+        require(!(edge.flags & kClipRejectedFlag) &&
+                    pointOnWindowBorder(edge.x1, edge.y1) &&
+                    pointOnWindowBorder(edge.x2, edge.y2) &&
+                    edge.outsideY1 == 0 && edge.outsideY2 == kClipMaxY &&
+                    (edge.flags & kClipP2BoundaryFlag),
+                "clipEdge clips both ends of an edge across the window");
+
+        edge = {};
+        clipEdge(&edge, {kHugeClipNegative, kClipInsideY}, {kHugeClipPositive, kClipInsideY});
+        require(edge.flags == 0 &&
+                    edge.x1 == 0 && edge.x2 == kClipMaxX &&
+                    edge.y1 == kClipInsideY && edge.y2 == kClipInsideY,
+                "clipEdge clips ends that do not fit in 16 bits");
+
+        edge = {};
+        clipEdge(&edge, {kClipOutsideLeftX, kClipOutsideTopY}, {kClipOutsideRightX, kClipOutsideTopY});
+        require(edge.flags == kClipRejectedFlag,
+                "clipEdge leaves nothing of an edge above the window");
+
+        edge = {};
+        clipEdge(&edge, {kHugeClipNegative, kClipCrossY1}, {kClipOutsideLeftX, kClipCrossY2});
+        require(edge.flags == (kClipRejectedFlag | kClipP1BoundaryFlag) &&
+                    edge.x1 == 0 &&
+                    edge.y1 == kClipCrossY2 && edge.outsideY1 == kClipCrossY1,
+                "clipEdge keeps the rows of an edge beside the window");
     }
 
     {
-        int bx = kClipCrossLeftX;
-        int cx = -1;
-        int si = kClipCrossY1;
-        int dx = 0;
-        clipNeedsSubdiv = 0;
-        clipMidxLo = kClipCrossRightX;
-        clipMidxHi = 0;
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
-                    bx == 0 &&
-                    si == kClipCrossY1,
-                "clipMidpointSubdivide preserves original 16-bit edge hit during midpoint search");
+        unsigned char faceStream[] = {kFilledFaceOpcode, 2, 0, 1, kPrimitiveColorIndex};
+        unsigned char *facePtr = faceStream;
+        resetDrawStubs();
+        visiblePlanesLo = kVisibilityMaskLo;
+        for (int idx = 0; idx < 2; ++idx) {
+            *edgeAt(idx) = Edge{};
+            edgeAt(idx)->flags = EDGE_HIDDEN | EDGE_NEAR_CUT;
+            edgeAt(idx)->nearCut = {kClipInsideX + idx * 10, kClipOutsideTopY};
+        }
+        renderPrimitiveCommand(&facePtr);
+        require(g_lastDirtyYMin == kDirtyUnset, "a closing edge above the window draws nothing");
 
-        bx = 10;
-        cx = 0;
-        si = 10;
-        dx = 0;
-        clipNeedsSubdiv = 0;
-        clipMidxLo = 20;
-        clipMidxHi = 0;
-        clipMidyLo = 20;
-        clipMidyHi = 0;
-        require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
-                    bx == 10 &&
-                    si == 10,
-                "clipMidpointSubdivide preserves original 16-step interior convergence fallback");
-
-        long midpointNegative = kClipMidpointNegative;
-        long midpointPositive = kClipMidpointPositive;
-        bx = static_cast<int16>(midpointNegative);
-        cx = HI16(midpointNegative);
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 1;
-        clipMidxLo = static_cast<int16>(midpointPositive);
-        clipMidxHi = HI16(midpointPositive);
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        require(clipMidpointSubdivide(&bx, &cx, &si, &dx) != 0 &&
-                    bx == 0 &&
-                    cx == 0 &&
-                    si == kClipCrossY1,
-                "clipMidpointSubdivide preserves original 32-bit boundary acceptance");
-
-        bx = kClipInteriorA;
-        cx = 0;
-        si = kClipInteriorA;
-        dx = 0;
-        clipNeedsSubdiv = 1;
-        clipMidxLo = kClipInteriorB;
-        clipMidxHi = 0;
-        clipMidyLo = kClipInteriorB;
-        clipMidyHi = 0;
-        require(clipMidpointSubdivide(&bx, &cx, &si, &dx) == 0 &&
-                    bx == kClipInteriorA &&
-                    si == kClipInteriorA,
-                "clipMidpointSubdivide preserves original 32-step interior convergence fallback");
-
-        bx = kClipCrossRightX;
-        cx = 0;
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 0;
-        clipMidxLo = kClipCrossLeftX;
-        clipMidxHi = -1;
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipRightBit;
-        clipOutcode2 = kClipLeftBit;
-        require(clipLineMidpoint(&bx, &cx, &si, &dx) == 0 &&
-                    bx >= 0 &&
-                    bx <= kClipMaxX,
-                "clipLineMidpoint preserves original 16-bit crossing subdivision acceptance");
-
-        bx = kClipCrossLeftX;
-        cx = -1;
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 0;
-        clipMidxLo = kClipCrossLeftX - 20;
-        clipMidxHi = -1;
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = 0;
-        require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
-                "clipLineMidpoint preserves original 16-bit same-side exhaustion return");
-
-        bx = kClipCrossLeftX;
-        cx = -1;
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 0;
-        clipMidxLo = kClipCrossLeftX - 20;
-        clipMidxHi = -1;
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = kClipLeftBit;
-        require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
-                "clipLineMidpoint preserves original 16-bit shared-outcode rejection");
-
-        bx = static_cast<int16>(midpointNegative);
-        cx = HI16(midpointNegative);
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 1;
-        clipMidxLo = static_cast<int16>(midpointPositive);
-        clipMidxHi = HI16(midpointPositive);
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = kClipRightBit;
-        require(clipLineMidpoint(&bx, &cx, &si, &dx) == 0 &&
-                    bx == 0 &&
-                    si == kClipCrossY1,
-                "clipLineMidpoint preserves original 32-bit crossing acceptance");
-
-        bx = static_cast<int16>(midpointNegative);
-        cx = HI16(midpointNegative);
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 1;
-        clipMidxLo = static_cast<int16>(midpointNegative);
-        clipMidxHi = HI16(midpointNegative);
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = kClipLeftBit;
-        require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
-                "clipLineMidpoint preserves original 32-bit shared-outcode rejection");
-
-        bx = static_cast<int16>(midpointNegative);
-        cx = HI16(midpointNegative);
-        si = kClipCrossY1;
-        dx = 0;
-        clipNeedsSubdiv = 1;
-        clipMidxLo = static_cast<int16>(midpointNegative);
-        clipMidxHi = HI16(midpointNegative);
-        clipMidyLo = kClipCrossY1;
-        clipMidyHi = 0;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = 0;
-        require((clipLineMidpoint(&bx, &cx, &si, &dx) & kClipLeftBit) != 0,
-                "clipLineMidpoint preserves original 32-bit asymmetric-outcode exhaustion");
-
-        long hugePositive = kHugeClipPositive;
-        bx = static_cast<int16>(hugePositive);
-        cx = HI16(hugePositive);
-        si = static_cast<int16>(hugePositive);
-        dx = HI16(hugePositive);
-        clipNeedsSubdiv = 1;
-        clipMidxLo = static_cast<int16>(hugePositive);
-        clipMidxHi = HI16(hugePositive);
-        clipMidyLo = static_cast<int16>(hugePositive);
-        clipMidyHi = HI16(hugePositive);
-        clipOutcode1 = kClipRightBit | kClipAboveBit;
-        clipOutcode2 = kClipRightBit | kClipAboveBit;
-        require(clipLineMidpoint(&bx, &cx, &si, &dx) != 0,
-                "clipLineMidpoint preserves original 32-bit subdivision reject for far outside points");
-
-        struct EdgeRec subdivReject = {};
-        clipP1xLo = static_cast<int16>(midpointNegative);
-        clipP1xHi = HI16(midpointNegative);
-        clipP1yLo = kClipCrossY1;
-        clipP1yHi = 0;
-        clipP2xLo = static_cast<int16>(midpointNegative);
-        clipP2xHi = HI16(midpointNegative);
-        clipP2yLo = kClipCrossY2;
-        clipP2yHi = 0;
-        clipNeedsSubdiv = 1;
-        clipOutcode1 = kClipLeftBit;
-        clipOutcode2 = kClipLeftBit;
-        subdivReject.y1h = kClipCrossY1;
-        subdivReject.y2h = kClipCrossY2;
-        clipLineSubdivP1Outside(&subdivReject);
-        require((subdivReject.flags & kClipRejectedFlag) != 0 &&
-                    subdivReject.x1 == 0,
-                "clipLineSubdivP1Outside preserves original shared-outcode rejection");
+        facePtr = faceStream;
+        for (int idx = 0; idx < 2; ++idx) edgeAt(idx)->nearCut.y = kClipInsideY;
+        renderPrimitiveCommand(&facePtr);
+        require(g_lastDirtyYMin == kClipInsideY && g_lastDirtyYMax == kClipInsideY &&
+                    spanBuf.minX[kClipInsideY] == kClipInsideX &&
+                    spanBuf.maxX[kClipInsideY] == kClipInsideX + 10,
+                "a closing edge that was hidden does not hide that of the next face");
     }
 
     {
@@ -1359,7 +1183,7 @@ int main() {
     {
         unsigned char edgeStream[1 + 2 + 2] = {};
         unsigned char *edgePtr = edgeStream;
-        struct EdgeRec *rec = EREC(0);
+        struct Edge *rec = edgeAt(0);
         resetSceneState();
         edgeStream[0] = 1;
         writeLe16(edgeStream + 1, kVisibilityMaskLo);
@@ -1386,7 +1210,7 @@ int main() {
     {
         unsigned char edgeStream[1 + 2 + 2] = {};
         unsigned char *edgePtr = edgeStream;
-        struct EdgeRec *rec = EREC(0);
+        struct Edge *rec = edgeAt(0);
         resetSceneState();
         edgeStream[0] = 1;
         writeLe16(edgeStream + 1, kVisibilityMaskLo);
@@ -1520,11 +1344,11 @@ int main() {
         };
         resetSceneState();
         writeLe16(displayList + 2, kVisibilityMaskLo);
-        std::memset(EREC(kPrimitiveEdgeIndex), 0, sizeof(struct EdgeRec));
-        EREC(kPrimitiveEdgeIndex)->x1 = kPrimitiveX1;
-        EREC(kPrimitiveEdgeIndex)->y1 = kPrimitiveY1;
-        EREC(kPrimitiveEdgeIndex)->x2 = kPrimitiveX2;
-        EREC(kPrimitiveEdgeIndex)->y2 = kPrimitiveY2;
+        std::memset(edgeAt(kPrimitiveEdgeIndex), 0, sizeof(struct Edge));
+        edgeAt(kPrimitiveEdgeIndex)->x1 = kPrimitiveX1;
+        edgeAt(kPrimitiveEdgeIndex)->y1 = kPrimitiveY1;
+        edgeAt(kPrimitiveEdgeIndex)->x2 = kPrimitiveX2;
+        edgeAt(kPrimitiveEdgeIndex)->y2 = kPrimitiveY2;
         modelStreamPtr = reinterpret_cast<char *>(displayList);
         require(drawModelDisplayList() == 0 &&
                     g_drawClipLineCalls == 1,

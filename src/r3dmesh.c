@@ -267,7 +267,7 @@ int r3dmesh_decode(const uint8 *model, const uint8 *limit,
 enum {
     MAX_RENDER_MODE = 7,   /* curPaddingX/Y */
     MAX_MODEL_VERTS = 120, /* vtxCamX; its last slot is the near-clip vertex */
-    MAX_MODEL_EDGES = 160, /* edge records in scratchBuf */
+    MAX_MODEL_EDGES = 160, /* edges in eg3drast.c */
     MAX_LOD_DEPTH = 8
 };
 

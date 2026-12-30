@@ -2,6 +2,7 @@
 #include "r2d.h"
 #include "log.h"
 #include "inttype.h"
+#include "egdata.h"
 #include <SDL3/SDL.h>
 
 /* The radar ownship's on-scope footprint (320-space), matching the original 7x7
@@ -242,7 +243,13 @@ static int drawHudReticle(R2DImage *hd, float destX, float destY, int w, int h) 
     if (!hd || !r2d_vectorActive()) return 0;
     s = r2d_imageSurface(hd);
     if (!s) return 0;
-    return r2d_submitImageF(hd, 0, 0, s->w, s->h, destX, destY, (float)w, (float)h, 0);
+    /* Cut off where blitSprite does, so that it stays above the cockpit. */
+    float rowsShown = (float)(blitSpriteParams.clipBottom + 1) - destY;
+    int srcH = s->h;
+    if (rowsShown <= 0.0f) return 1;
+    if (rowsShown < (float)h) srcH = (int)((float)s->h * rowsShown / (float)h);
+    if (srcH <= 0) return 1;
+    return r2d_submitImageF(hd, 0, 0, s->w, srcH, destX, destY, (float)w, (float)h * (float)srcH / (float)s->h, 0);
 }
 
 int hdsprite_drawHudGunReticle(float destX, float destY) {

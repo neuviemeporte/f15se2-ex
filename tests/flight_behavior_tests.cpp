@@ -69,7 +69,7 @@ void resetFlight() {
     cockpitVisible = 0;
     frameTick = 1;
     missionFrameTick = 0;
-    missionDoneSignal[0] = 0;
+    missionDoneSignal = 0;
     difficulty = 1;
     ownAircraftFlags = PLAYERF_GEAR_UP;
     gearAutoRaiseArmed = 0;

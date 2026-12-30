@@ -174,36 +174,6 @@ int32 g_projInterpY[12];
 
 int16 objColorBase = 0;
 
-/* Working state for the midpoint-subdivide line clipper. The two
- * endpoints (P1, P2) and the midpoint accumulator each carry X and Y as
- * 32-bit fixed-point values, so every coordinate is a contiguous lo/hi word
- * pair. clipOutcode1/2 are the Cohen-Sutherland trivial-reject outcodes,
- * clipNeedsSubdiv selects the subdivide-vs-direct path, and clipSaved/
- * clipSaved2 are two 4-word save/restore quads used across recursive calls. */
-int16 clipP1xLo = 0;
-int16 clipP1xHi = 0;
-int16 clipP1yLo = 0;
-int16 clipP1yHi = 0;
-int16 clipP2xLo = 0;
-int16 clipP2xHi = 0;
-int16 clipP2yLo = 0;
-int16 clipP2yHi = 0;
-int16 clipMidxLo = 0;
-int16 clipMidxHi = 0;
-int16 clipMidyLo = 0;
-int16 clipMidyHi = 0;
-uint8 clipOutcode1 = 0;
-uint8 clipOutcode2 = 0;
-uint8 clipNeedsSubdiv = 0;
-int16 clipSavedxLo = 0;
-int16 clipSavedxHi = 0;
-int16 clipSavedyLo = 0;
-int16 clipSavedyHi = 0;
-int16 clipSaved2xLo = 0;
-int16 clipSaved2xHi = 0;
-int16 clipSaved2yLo = 0;
-int16 clipSaved2yHi = 0;
-
 /* Earth/sky horizon renderer (renderHorizonSky). horizonNegPitch is the negated view pitch used as
  * the line-projection multiplier; horizonEdgeX is the screen edge X the line
  * snaps to at top/bottom; horizonSkyColor/horizonGroundColor are the fill
@@ -310,12 +280,8 @@ int16 rotInputX = 0;
 /* skipSharedVertices: rotate the shared vertices as they are used, instead of all of them up front. */
 uint8 skipSharedVertices = 0;
 
-/* primRunCount/faceVtxCount: per-run element countdown counters driving the inner
-   draw loops. vtxSlotPhase: 0..2 phase counter selecting which of the two saved
-   coordinate sets the next primitive writes. */
+/* primRunCount: countdown of the primitives of a plane. */
 uint8 primRunCount = 0;
-uint8 faceVtxCount = 0;
-uint8 vtxSlotPhase = 0;
 
 /* edgeRunCount: element countdown counter for the secondary draw loop. */
 uint8 edgeRunCount = 0;
@@ -353,9 +319,10 @@ int16 lineX2 = 0;
 int16 lineY1 = 0;
 int16 lineY2 = 0;
 /* dirtyRectMinY/dirtyRectMaxY: the rows touched in spanBuf, handed to
-   gfx_dirtyRect after a primitive is drawn. */
-int16 dirtyRectMinY = -1;
-int16 dirtyRectMaxY = 0;
+   gfx_dirtyRect after a primitive is drawn. spanBuf starts out as zeros, so the
+   first resetScanlineSpans has to do all of it. */
+int16 dirtyRectMinY = 0;
+int16 dirtyRectMaxY = 219;
 
 /* frameTimingAccum: frame-rate timing accumulator (incremented per timer tick by
  * advanceTimerTick). */
@@ -395,7 +362,6 @@ struct PlayerWeapon playerWeapons[20] = {
     {"Special", "Equip", 0x26, 1},
 };
 struct R2DImage *g_eg2dBacking;
-uint8 scratchBuf[0x1040];
 
 /* For putting texts together, see egmsg.h */
 char stringBuffer[78];
@@ -442,9 +408,8 @@ int16 recentBlastSiteXPos;
 /* jetCoarsePosX and Y: position of the player in map units, see playerJetFinePosX */
 int16 jetCoarsePosX;
 
-/* The shape of a destroyed target on water. This and groundWreckageObjectShape are the first two bytes of the .wld file,
- * and only their first element is used */
-uint8 waterWreckShape[4];
+/* The shape of a destroyed target on water. This and groundWreckageObjectShape are the first two bytes of the .wld file */
+uint8 waterWreckShape;
 int16 recentBlastSiteYPos;
 int16 recentBlastSiteZPos;
 int16 jetCoarsePosY;
@@ -459,7 +424,7 @@ float g_hudProjYf = 0.0f;
 /* pilotViewXMap, pilotViewYMap and pilotViewZMap hold the camera position after ejection. */
 int16 pilotViewXMap;
 /* The shape of a destroyed target on land, see waterWreckShape */
-uint8 groundWreckageObjectShape[2];
+uint8 groundWreckageObjectShape;
 char hudMsgShown[80];
 int16 pilotViewYMap;
 int16 pilotViewZMap;
@@ -471,7 +436,7 @@ int16 mapDetailLevel;
 int16 curCombatMode;
 int16 slowestLevelAirspeed;
 int16 *curPaddingX;
-uint8 pitchLadderVisible[1];
+uint8 pitchLadderVisible;
 int16 *curPaddingY;
 
 int ticksOfFrame;
