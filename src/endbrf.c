@@ -72,6 +72,7 @@ struct SpriteParams spriteDotBlinkDef = {
     0, 298, 5, 0, 0, 0, 1, 1, 0, 199, 0, 310, 0x09, 0, {0, 0}};
 struct SpriteParams *spriteDotBlink = &spriteDotBlinkDef;
 
+/* clang-format off */
 MenuItem debriefMenuItems[2] = {
     {
         236, 150, 316, 159,      /* hit rect */
@@ -101,6 +102,7 @@ MenuItem debriefMenuItems[2] = {
         MENUSTATE_NORMAL,        /* state */
         MENUITEM_HAS_SPRITE | MENUITEM_SELECTABLE | MENUITEM_TYPE_EXIT /* flags */
     }};
+/* clang-format on */
 
 struct CursorBounds cursorBoundsDef = {
     0, 10,    /* stepX, stepY */

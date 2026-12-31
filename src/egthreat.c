@@ -371,10 +371,10 @@ static void steerObject(int16 planeIdx, int16 newPitch, int16 wantedCmd) {
     int16 tiltDelta;
 
     wantedCmd = clampRange(wantedCmd, (int16)(-aircraftTypes[planeSpec].maneuverability * 0x1000),
-                         aircraftTypes[planeSpec].maneuverability * 0x1000);
+                           aircraftTypes[planeSpec].maneuverability * 0x1000);
     wantedCmd = clampRange(wantedCmd - mapPlaneList[planeIdx].bank,
-                         (int16)(-aircraftTypes[planeSpec].maneuverability * 256),
-                         aircraftTypes[planeSpec].maneuverability * 256);
+                           (int16)(-aircraftTypes[planeSpec].maneuverability * 256),
+                           aircraftTypes[planeSpec].maneuverability * 256);
 
     if (mapPlaneList[planeIdx].flags & AIRCRAFTF_TAKEOFF) {
         if (mapPlaneList[planeIdx].speed < 150) {

@@ -1,7 +1,6 @@
 #ifndef F15_SE2_CONST
 #define F15_SE2_CONST
 
-
 /* Values of Game.theater, in the order of worldFiles[] and theaterFiles[]. */
 #define THEATER_LIBYA 0
 #define THEATER_PERSIAN_GULF 1
@@ -23,7 +22,6 @@
 #define SCREEN_HEIGHT 200
 #define SCREEN_MAXX (SCREEN_WIDTH - 1)
 #define SCREEN_MAXY (SCREEN_HEIGHT - 1)
-
 
 #define KEYCODE_ENTER 0xd
 #define KEYCODE_ESC 0x1b

@@ -70,7 +70,8 @@ static void joy_open(SDL_JoystickID id) {
     SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof(guid));
     SDL_snprintf(mapping, sizeof(mapping),
                  "%s,DOS Gameport Joystick,leftx:a0,lefty:a1,"
-                 "righttrigger:b0,lefttrigger:b1,x:b2,y:b3,", guid);
+                 "righttrigger:b0,lefttrigger:b1,x:b2,y:b3,",
+                 guid);
     if (SDL_AddGamepadMapping(mapping) < 0) {
         LogInfo(("joystick: DOS mapping failed: %s", SDL_GetError()));
         return;

@@ -40,13 +40,13 @@ struct SDL_Surface;
 #define TARGET_DAR (4.0f / 3.0f)
 
 typedef struct {
-    int   virtW, virtH;    /* virtual (authoring) resolution */
-    int   winW, winH;      /* real window framebuffer size in pixels */
-    float scaleX, scaleY;  /* window pixels per virtual pixel, per axis. Equal when
-                            * squarePixels; scaleY = scaleX * parY when aspect-
-                            * corrected (parY = (virtW/virtH)/TARGET_DAR, = 1.2 for
-                            * 320x200) so the box displays at TARGET_DAR. */
-    int   offX, offY;      /* top-left of the centred virtual box, window pixels */
+    int virtW, virtH;     /* virtual (authoring) resolution */
+    int winW, winH;       /* real window framebuffer size in pixels */
+    float scaleX, scaleY; /* window pixels per virtual pixel, per axis. Equal when
+                           * squarePixels; scaleY = scaleX * parY when aspect-
+                           * corrected (parY = (virtW/virtH)/TARGET_DAR, = 1.2 for
+                           * 320x200) so the box displays at TARGET_DAR. */
+    int offX, offY;       /* top-left of the centred virtual box, window pixels */
 } R2DMapping;
 
 /* Fit a virtW x virtH virtual box into a winW x winH window (uniform DS scale,

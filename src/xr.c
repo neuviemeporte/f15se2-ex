@@ -117,7 +117,7 @@ int xr_probe(void) {
     XrSystemGetInfo sgi;
     XrInstanceProperties ip;
     XrSystemProperties sp;
-    const char *exts[] = { XR_KHR_OPENGL_ENABLE_EXTENSION_NAME };
+    const char *exts[] = {XR_KHR_OPENGL_ENABLE_EXTENSION_NAME};
 
     if (!hasExtension(XR_KHR_OPENGL_ENABLE_EXTENSION_NAME)) {
         LogInfo(("OpenXR: no runtime with %s; VR off", XR_KHR_OPENGL_ENABLE_EXTENSION_NAME));
@@ -195,7 +195,7 @@ static int fillGlxBinding(XrGraphicsBindingOpenGLXlibKHR *b) {
     glXQueryContext(dpy, ctx, GLX_FBCONFIG_ID, &fbId);
     glXQueryContext(dpy, ctx, GLX_SCREEN, &screen);
     {
-        const int attrs[] = { GLX_FBCONFIG_ID, fbId, None };
+        const int attrs[] = {GLX_FBCONFIG_ID, fbId, None};
         cfgs = glXChooseFBConfig(dpy, screen, attrs, &n);
     }
     if (cfgs && n > 0) {
@@ -345,8 +345,7 @@ int xr_startSession(void) {
                           (PFN_xrVoidFunction *)&getReqs);
     SDL_zero(reqs);
     reqs.type = XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR;
-    if (!getReqs || !xrOk(getReqs(s_instance, s_system, &reqs),
-                          "xrGetOpenGLGraphicsRequirementsKHR") ||
+    if (!getReqs || !xrOk(getReqs(s_instance, s_system, &reqs), "xrGetOpenGLGraphicsRequirementsKHR") ||
         !fillGlxBinding(&binding)) {
         xr_shutdown();
         return 0;
@@ -495,9 +494,7 @@ static void closeFrame(SDL_Window *win) {
 
     if (win && s_fs.shouldRender) {
         SDL_GetWindowSizeInPixels(win, &w, &h);
-        if (w > 0 && h > 0 && (s_screen.handle && s_screen.w == w && s_screen.h == h
-                                   ? 1
-                                   : createChain(&s_screen, w, h)) &&
+        if (w > 0 && h > 0 && (s_screen.handle && s_screen.w == w && s_screen.h == h ? 1 : createChain(&s_screen, w, h)) &&
             blitWindowToScreen(w, h))
             s_haveImage = 1;
     }
@@ -570,8 +567,10 @@ static void recenter(XrTime time) {
         !(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) ||
         !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT))
         return;
-    x = loc.pose.orientation.x; y = loc.pose.orientation.y;
-    z = loc.pose.orientation.z; w = loc.pose.orientation.w;
+    x = loc.pose.orientation.x;
+    y = loc.pose.orientation.y;
+    z = loc.pose.orientation.z;
+    w = loc.pose.orientation.w;
     /* forward = R * (0,0,-1) */
     fx = -2.0f * (x * z + y * w);
     fz = -(1.0f - 2.0f * (x * x + y * y));
@@ -592,9 +591,11 @@ static void recenter(XrTime time) {
 /* Row-major rotation matrix of a quaternion. */
 static void quatToMatrix(const XrQuaternionf *q, float *m) {
     float x = q->x, y = q->y, z = q->z, w = q->w;
+    /* clang-format off */
     m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y - z * w);     m[2] = 2 * (x * z + y * w);
     m[3] = 2 * (x * y + z * w);     m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w);
     m[6] = 2 * (x * z - y * w);     m[7] = 2 * (y * z + x * w);     m[8] = 1 - 2 * (x * x + y * y);
+    /* clang-format on */
 }
 
 void xr_recenter(void) { s_recenterPending = 1; }
@@ -662,10 +663,12 @@ static void poseView(const XrPosef *p, float *m) {
     float r10 = 2 * (x * y + z * w), r11 = 1 - 2 * (x * x + z * z), r12 = 2 * (y * z - x * w);
     float r20 = 2 * (x * z - y * w), r21 = 2 * (y * z + x * w), r22 = 1 - 2 * (x * x + y * y);
     float px = p->position.x, py = p->position.y, pz = p->position.z;
+    /* clang-format off */
     m[0] = r00; m[4] = r10; m[8] = r20;  m[12] = -(r00 * px + r10 * py + r20 * pz);
     m[1] = r01; m[5] = r11; m[9] = r21;  m[13] = -(r01 * px + r11 * py + r21 * pz);
     m[2] = r02; m[6] = r12; m[10] = r22; m[14] = -(r02 * px + r12 * py + r22 * pz);
     m[3] = 0;   m[7] = 0;   m[11] = 0;   m[15] = 1;
+    /* clang-format on */
 }
 
 int xr_bindEye(int eye, float nearM, float farM, float *proj, float *view, int *w, int *h) {

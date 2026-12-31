@@ -85,16 +85,21 @@ int main(int argc, char *argv[]) {
     if (!setGamePath(getenv("F15SE2_DIR"))) goto shutdown;
     /* process cmdline args */
     for (int i = 1; i < argc; ++i) {
-        const char* optStr = argv[i];
-        if (strcmp(optStr, "--help") == 0) usage(0);
-        else if (strcmp(optStr, "--nointro") == 0) showIntro = 0;
-        else if (strcmp(optStr, "--verbose") == 0) log_set_verbose();
+        const char *optStr = argv[i];
+        if (strcmp(optStr, "--help") == 0)
+            usage(0);
+        else if (strcmp(optStr, "--nointro") == 0)
+            showIntro = 0;
+        else if (strcmp(optStr, "--verbose") == 0)
+            log_set_verbose();
         else if (strcmp(optStr, "--game") == 0) {
-            if (i + 1 >= argc) { printf("Option requires an argument: --game\n"); usage(1); }
+            if (i + 1 >= argc) {
+                printf("Option requires an argument: --game\n");
+                usage(1);
+            }
             if (!setGamePath(argv[i + 1])) goto shutdown;
             i++;
-        }
-        else {
+        } else {
             printf("Unrecognized option: '%s'\n", optStr);
             usage(1);
         }

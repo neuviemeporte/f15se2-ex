@@ -63,7 +63,7 @@ static void trackPlayer(int16 rocketNo, int16 quarryPosX, int16 quarryPosY, stru
                0x40 - difficulty * 12 >
                    abs(abs((int16)(t->newBearing - ourHeading) >> 8) - 0x40))))) {
             seekerLocked = (int16)projectileCanTrack(rocketNo, decoys[scan].mapX,
-                                             decoys[scan].mapY, scaledAltitude, t->mode);
+                                                     decoys[scan].mapY, scaledAltitude, t->mode);
             if (seekerLocked != 0) {
                 t->newBearing = seekerTargetBearing;
                 t->locked = 0;
@@ -101,8 +101,8 @@ static void trackAircraft(int16 rocketNo, struct MissileTrack *t) {
         if ((mapPlaneList[scan].flags & AIRCRAFTF_PRESENT) &&
             mapPlaneList[scan].speed != 0) {
             seekerLocked = (int16)projectileCanTrack(rocketNo, mapPlaneList[scan].mapX,
-                                             mapPlaneList[scan].mapY,
-                                             mapPlaneList[scan].alt, t->mode);
+                                                     mapPlaneList[scan].mapY,
+                                                     mapPlaneList[scan].alt, t->mode);
             if ((unsigned)acqRange < t->bestDist && seekerLocked != 0) {
                 t->newBearing = seekerTargetBearing;
                 t->bestDist = acqRange;
@@ -141,7 +141,7 @@ static void trackGroundTarget(int16 rocketNo, struct MissileTrack *t) {
     } else {
         scan = projectiles[rocketNo].targetLock;
         seekerLocked = (int16)projectileCanTrack(rocketNo, targetObjectTable[scan].mapX,
-                                         targetObjectTable[scan].mapY, 0, t->mode);
+                                                 targetObjectTable[scan].mapY, 0, t->mode);
         if (seekerLocked != 0) {
             t->newBearing = seekerTargetBearing;
             t->bestDist = acqRange;
@@ -184,17 +184,17 @@ static void steerMissile(int16 rocketNo, struct MissileTrack *t) {
         turnBy = t->newBearing - projectiles[rocketNo].heading;
         if (rocketNo < PROJECTILE_ENEMY_COUNT)
             turnBy = clampRange(turnBy, (int16)(-(difficulty + 1) << 8),
-                               (int16)((difficulty + 1) << 8));
+                                (int16)((difficulty + 1) << 8));
         turnBy = clampRange(turnBy, (int16)(-(weaponSpecs[t->specIndex].turnRate * 0x80)),
-                           weaponSpecs[t->specIndex].turnRate * 0x80);
+                            weaponSpecs[t->specIndex].turnRate * 0x80);
         projectiles[rocketNo].heading = (int16)(projectiles[rocketNo].heading + ((turnBy << 2) / framesPerSecond));
         projectiles[rocketNo].bank = (int16)(turnBy << 1);
         if (rocketNo < PROJECTILE_ENEMY_COUNT && t->bestDist < 0x400) {
             t->newBearing = computeBearing((int16)((t->bestAlt - projectiles[rocketNo].alt) >> 4), (int16)abs((int16)t->bestDist));
         } else {
             t->newBearing = computeBearing((int16)(((t->bestAlt - projectiles[rocketNo].alt) >> WORLD_COORD_SHIFT) +
-                                             (abs((int16)t->bestDist) > 0x140 ? abs((int16)t->bestDist) >> 3 : 0)),
-                                     (int16)abs((int16)t->bestDist));
+                                                   (abs((int16)t->bestDist) > 0x140 ? abs((int16)t->bestDist) >> 3 : 0)),
+                                           (int16)abs((int16)t->bestDist));
         }
         bear = t->newBearing - projectiles[rocketNo].pitch;
         bear = clampRange(bear, (int16)(-(weaponSpecs[t->specIndex].turnRate << 0xb)),
@@ -229,15 +229,17 @@ static void moveMissile(int16 rocketNo, const struct MissileTrack *t) {
     if (t->mode == WCLASS_FREE_FALL_BOMB) {
         flatRange /= 2;
         projectiles[rocketNo].alt += sinMul(projectiles[rocketNo].pitch,
-                                          (int16)((projectiles[rocketNo].speed << 7) / framesPerSecond));
+                                            (int16)((projectiles[rocketNo].speed << 7) / framesPerSecond));
     } else {
         projectiles[rocketNo].alt += sinMul(projectiles[rocketNo].pitch,
-                                          (int16)((int16)(projectiles[rocketNo].speed << 8) / framesPerSecond));
+                                            (int16)((int16)(projectiles[rocketNo].speed << 8) / framesPerSecond));
     }
     projectiles[rocketNo].fineX = (projectiles[rocketNo].fineX +
-                                 (int32)(((int64)sine(projectiles[rocketNo].heading) * flatRange) >> 15)) & 0x1FFFFF;
+                                   (int32)(((int64)sine(projectiles[rocketNo].heading) * flatRange) >> 15)) &
+                                  0x1FFFFF;
     projectiles[rocketNo].fineY = (projectiles[rocketNo].fineY -
-                                 (int32)(((int64)cosine(projectiles[rocketNo].heading) * flatRange) >> 15)) & 0x1FFFFF;
+                                   (int32)(((int64)cosine(projectiles[rocketNo].heading) * flatRange) >> 15)) &
+                                  0x1FFFFF;
     projectiles[rocketNo].mapX = (uint16)(projectiles[rocketNo].fineX >> WORLD_COORD_SHIFT);
     projectiles[rocketNo].mapY = (uint16)(projectiles[rocketNo].fineY >> WORLD_COORD_SHIFT);
     projectiles[rocketNo].ttl--;

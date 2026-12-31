@@ -51,8 +51,8 @@ void gfx_presentHiRes(void);
  * code stays free of r2d/SDL surface details. A
  * save-under maps 1:1 onto the same (x,y) in the image. */
 struct R2DImage;
-struct R2DImage *gfx_allocImage(int w, int h);  /* blank owned image; NULL on failure */
-void gfx_freeImage(struct R2DImage *img);        /* release; safe on NULL */
+struct R2DImage *gfx_allocImage(int w, int h); /* blank owned image; NULL on failure */
+void gfx_freeImage(struct R2DImage *img);      /* release; safe on NULL */
 /* Copy a w x h rect from page `srcPage` (srcX,srcY) into `img` at (dstX,dstY). */
 void gfx_captureToImage(struct R2DImage *img, int srcPage, int srcX, int srcY,
                         int dstX, int dstY, int w, int h);
@@ -72,8 +72,8 @@ void gfx_drawSpriteOpaque(int handle, int srcX, int srcY, int dstPage,
 struct R2DImage *gfx_spriteBufImage(int handle);
 
 /* ---- public draw API ---- */
-int gfx_allocSpriteBuf(void);                                                 /* alloc a sprite-sheet surface, returns a handle */
-void gfx_freeSpriteBuf(int handle);                                           /* release a sprite-sheet surface handle */
+int gfx_allocSpriteBuf(void);                                                        /* alloc a sprite-sheet surface, returns a handle */
+void gfx_freeSpriteBuf(int handle);                                                  /* release a sprite-sheet surface handle */
 void FAR CDECL gfx_fillDirty(struct PageDesc *params, const char *string);           /* clipped glyph variant (vertical window) */
 void FAR CDECL gfx_blitTransparent(struct PageDesc *params, const char *string);     /* clipped glyph variant (horizontal window) */
 void FAR CDECL gfx_blitVariant(struct PageDesc *params, const char *string);         /* clipped glyph variant (horizontal window) */
@@ -93,21 +93,21 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
 /* Writable pixels + stride of a page (its surface is the single back buffer), for
  * the egame HUD primitives that fill the page directly (eghudr fillSpanRect). */
 uint8 *gfx_pagePixels(int page, int *pitchOut);
-int FAR CDECL gfx_blitSprite(struct SpriteParams *spritePtr);                                                                     /* sprite blit */
-void FAR CDECL gfx_setBlitOffset2();                                                                                              /* setBlitOffset */
+int FAR CDECL gfx_blitSprite(struct SpriteParams *spritePtr); /* sprite blit */
+void FAR CDECL gfx_setBlitOffset2();                          /* setBlitOffset */
 void FAR CDECL gfx_setBlitOffset(int offset);
-int FAR CDECL gfx_getPresetOffset1();                                                                                             /* returns baked constant 0x5580 */
-int FAR CDECL gfx_getPresetOffset2();                                                                                             /* returns baked constant 0x1950 */
-int FAR CDECL gfx_getBlitOffset();                                                                                                /* returns live blitOffset */
-void FAR CDECL gfx_drawLine(uint16 x1, uint16 y1, uint16 x2, uint16 y2);                                                          /* drawLine (Bresenham) */
-void FAR CDECL gfx_setColor(int color);                                                                                           /* set fill/draw color */
-void FAR CDECL gfx_dirtyRect(int16 *spanBuf, int yMin, int yMax);                                                                 /* dirtyRect (reg-called: BX=spanBuf AX=yMin CX=yMax) */
-void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax);                                                 /* fill dirty spans */
-void FAR CDECL gfx_switchColor(struct PageDesc *pageDesc, int x1, int y1, int x2, int y2, int oldColor, int newColor);            /* replace color in rect */
-void FAR CDECL gfx_dacAnimate();                                                                                                  /* DAC palette animation */
-void FAR CDECL gfx_dacCycle();                                                                                                    /* DAC fire/colour-cycle animation */
-int FAR CDECL gfx_charWidth(uint16 ch, uint16 fontIdx);                                                                             /* setup font metrics */
-void FAR CDECL gfx_setMode13(void);          /* switch to 320x200 (lo-res) */
+int FAR CDECL gfx_getPresetOffset1();                                                                                  /* returns baked constant 0x5580 */
+int FAR CDECL gfx_getPresetOffset2();                                                                                  /* returns baked constant 0x1950 */
+int FAR CDECL gfx_getBlitOffset();                                                                                     /* returns live blitOffset */
+void FAR CDECL gfx_drawLine(uint16 x1, uint16 y1, uint16 x2, uint16 y2);                                               /* drawLine (Bresenham) */
+void FAR CDECL gfx_setColor(int color);                                                                                /* set fill/draw color */
+void FAR CDECL gfx_dirtyRect(int16 *spanBuf, int yMin, int yMax);                                                      /* dirtyRect (reg-called: BX=spanBuf AX=yMin CX=yMax) */
+void FAR CDECL gfx_dirtyRect2(const int16 *spanMinBuf, uint16 yMin, uint16 yMax);                                      /* fill dirty spans */
+void FAR CDECL gfx_switchColor(struct PageDesc *pageDesc, int x1, int y1, int x2, int y2, int oldColor, int newColor); /* replace color in rect */
+void FAR CDECL gfx_dacAnimate();                                                                                       /* DAC palette animation */
+void FAR CDECL gfx_dacCycle();                                                                                         /* DAC fire/colour-cycle animation */
+int FAR CDECL gfx_charWidth(uint16 ch, uint16 fontIdx);                                                                /* setup font metrics */
+void FAR CDECL gfx_setMode13(void);                                                                                    /* switch to 320x200 (lo-res) */
 void FAR CDECL gfx_setFadeSteps(int steps);
 int FAR CDECL gfx_calcRowAddr(int y, int x);
 int FAR CDECL gfx_getModecode();                                              /* returns 3 (MCGA) */

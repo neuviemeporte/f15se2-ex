@@ -100,8 +100,8 @@ static void initFlightState(void) {
         ourHeading = (int16)(((jetCoarsePosY - (waypoints[WAYPT_PRIMARY].mapY)) < 0x8000) ? BEARING_NORTH : BEARING_SOUTH);
     } else {
         ourHeading = (int16)((gameVars->theater == THEATER_DESERT_STORM)
-                                ? BEARING_NORTH
-                                : ((gameVars->theater & 1) ? BEARING_NORTH : BEARING_SOUTH));
+                                 ? BEARING_NORTH
+                                 : ((gameVars->theater & 1) ? BEARING_NORTH : BEARING_SOUTH));
     }
 
     if (targetObjectTable[targetData[0].baseIdx].flags & TARGETF_CARRIER) {
@@ -321,7 +321,7 @@ static void flyAutopilot(void) {
     int16 climbDiff, headingErr;
 
     headingErr = (demoMode != 0) ? (int16)(((missionFrameTick & 0xF) << 8) - 0x800)
-                                           : 0;
+                                 : 0;
 
     headingErr = (int16)(clampValue((int16)(headingErr - ourHeading + navBearingAngle), -5120, 0x1400) * 2);
 
@@ -935,7 +935,8 @@ int16 nearestSideHeading(int16 current, int16 aircraftHeading) {
 }
 
 int sideCameraTurnLimit(int maxStep, int16 pitch) {
-    enum { FULL_TURN_PITCH = 0x2000, HOLD_PITCH = 0x2aab };
+    enum { FULL_TURN_PITCH = 0x2000,
+           HOLD_PITCH = 0x2aab };
     int steepness = abs(pitch);
     if (steepness <= FULL_TURN_PITCH) return maxStep;
     if (steepness >= HOLD_PITCH) return 0;
@@ -951,7 +952,8 @@ int sideCameraTurnLimit(int maxStep, int16 pitch) {
 static ViewMode s_externalCamMode = VIEW_COCKPIT; /* view the followed heading belongs to */
 
 static int16 externalCameraHeading(void) {
-    enum { TURN_PER_SECOND = 0x8000, MAX_FRAME_MS = 100 }; /* 180deg/s, above any flown turn rate */
+    enum { TURN_PER_SECOND = 0x8000,
+           MAX_FRAME_MS = 100 }; /* 180deg/s, above any flown turn rate */
     static int16 heading;
     static uint64 lastNs;
     uint64 nowNs = timerNowNs();
@@ -1183,12 +1185,12 @@ static void updateCockpitForView(void) {
         if (curViewNo == VIEW_LEFT || curViewNo == VIEW_RIGHT || curViewNo == VIEW_REAR) {
             if (gfx_getModecode() == GFX_MODE_VGA) {
                 openShowPic(curViewNo == VIEW_LEFT ? "256Left.Pic" : curViewNo == VIEW_RIGHT ? "256Right.Pic"
-                                                                                     : "256Rear.Pic",
-                                 pageFront->page);
+                                                                                             : "256Rear.Pic",
+                            pageFront->page);
             } else {
                 openShowPic(curViewNo == VIEW_LEFT ? "Left.Pic" : curViewNo == VIEW_RIGHT ? "Right.Pic"
-                                                                                  : "Rear.Pic",
-                                 pageFront->page);
+                                                                                          : "Rear.Pic",
+                            pageFront->page);
             }
             pageFront->clipBottom = VIEW_BOTTOM;
         } else {

@@ -54,7 +54,7 @@ void resetMissionRuntimeState(void) {
     pageFront->clipBottom = VIEW_BOTTOM;
 }
 
-int egame_main(void) { /* GCOVR_EXCL_LINE: interactive entry point */
+int egame_main(void) {          /* GCOVR_EXCL_LINE: interactive entry point */
     resetMissionRuntimeState(); /* GCOVR_EXCL_LINE: reset body is covered directly */
     if (commonInfo->setupUseJoy != 1) {
         joyAxes[0] = joyAxes[1] = JOY_CENTER;

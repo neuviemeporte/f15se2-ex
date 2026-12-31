@@ -14,7 +14,7 @@
 struct SDL_Palette *gfx_getPalette(void);
 
 struct R2DImage {
-    SDL_Surface *surf;    /* INDEX8 backing store */
+    SDL_Surface *surf;     /* INDEX8 backing store */
     unsigned int cacheTex; /* backend texture cache (GLuint on GL); 0 = none */
     int cacheGen;          /* palette generation the cache was built for */
 };
@@ -42,12 +42,14 @@ void r2d_blit(SDL_Surface *src, int sx, int sy,
 
     /* Intersect the run [0,w) x [0,h) with both surfaces: column `col` reads
      * src(sx+col)/writes dst(dx+col), so valid cols satisfy both bounds. */
-    c0 = 0; c1 = w;
+    c0 = 0;
+    c1 = w;
     if (-sx > c0) c0 = -sx;
     if (-dx > c0) c0 = -dx;
     if (src->w - sx < c1) c1 = src->w - sx;
     if (dst->w - dx < c1) c1 = dst->w - dx;
-    r0 = 0; r1 = h;
+    r0 = 0;
+    r1 = h;
     if (-sy > r0) r0 = -sy;
     if (-dy > r0) r0 = -dy;
     if (src->h - sy < r1) r1 = src->h - sy;
@@ -101,7 +103,7 @@ R2DImage *r2d_imageFromSurface(SDL_Surface *surf) {
     if (!surf) return NULL;
     img = (R2DImage *)SDL_calloc(1, sizeof(*img));
     if (!img) return NULL;
-    img->surf = surf;   /* adopted; any format (INDEX8 or RGBA) */
+    img->surf = surf; /* adopted; any format (INDEX8 or RGBA) */
     return img;
 }
 
@@ -129,7 +131,7 @@ void r2d_computeMapping(int virtW, int virtH, int winW, int winH,
     float dispH = (float)virtH * parY;
     float sw = (float)winW / (float)virtW;
     float sh = (float)winH / dispH;
-    float s = sw < sh ? sw : sh;  /* uniform DS scale that fits the window */
+    float s = sw < sh ? sw : sh; /* uniform DS scale that fits the window */
     out->virtW = virtW;
     out->virtH = virtH;
     out->winW = winW;
@@ -231,12 +233,18 @@ int r2d_vectorActive(void) { return s_vectorFrame; }
 int r2d_hasNativeOverlay(void) { return r3d_overlay() != 0; }
 
 void r2d_submitLine(int x1, int y1, int x2, int y2, int color) {
-    if (r2d_vectorActive()) { r3d_overlay()->line(x1, y1, x2, y2, color); return; }
+    if (r2d_vectorActive()) {
+        r3d_overlay()->line(x1, y1, x2, y2, color);
+        return;
+    }
     if (s_swLine) s_swLine(x1, y1, x2, y2, color);
 }
 
 void r2d_submitPoint(int x, int y, int color) {
-    if (r2d_vectorActive()) { r3d_overlay()->point(x, y, color); return; }
+    if (r2d_vectorActive()) {
+        r3d_overlay()->point(x, y, color);
+        return;
+    }
     if (s_swPoint) s_swPoint(x, y, color);
 }
 
@@ -256,8 +264,14 @@ void r2d_submitQuadF(const float *xy, int color, int cx0, int cy0, int cx1, int 
  * gfx_drawLine clippers; used only for the software scope-line fallback. */
 static int csOutcode(int x, int y, int x0, int y0, int x1, int y1) {
     int c = 0;
-    if (x < x0) c |= 1; else if (x > x1) c |= 2;
-    if (y < y0) c |= 4; else if (y > y1) c |= 8;
+    if (x < x0)
+        c |= 1;
+    else if (x > x1)
+        c |= 2;
+    if (y < y0)
+        c |= 4;
+    else if (y > y1)
+        c |= 8;
     return c;
 }
 static int csClip(int *px1, int *py1, int *px2, int *py2,
@@ -270,14 +284,33 @@ static int csClip(int *px1, int *py1, int *px2, int *py2,
         if ((c1 | c2) == 0) break;
         if ((c1 & c2) != 0) return 0;
         oc = c1 ? c1 : c2;
-        if (oc & 8)      { cx = (int)(ax + (long)(bx - ax) * (y1 - ay) / (by - ay)); cy = y1; }
-        else if (oc & 4) { cx = (int)(ax + (long)(bx - ax) * (y0 - ay) / (by - ay)); cy = y0; }
-        else if (oc & 2) { cy = (int)(ay + (long)(by - ay) * (x1 - ax) / (bx - ax)); cx = x1; }
-        else             { cy = (int)(ay + (long)(by - ay) * (x0 - ax) / (bx - ax)); cx = x0; }
-        if (oc == c1) { ax = cx; ay = cy; c1 = csOutcode(ax, ay, x0, y0, x1, y1); }
-        else          { bx = cx; by = cy; c2 = csOutcode(bx, by, x0, y0, x1, y1); }
+        if (oc & 8) {
+            cx = (int)(ax + (long)(bx - ax) * (y1 - ay) / (by - ay));
+            cy = y1;
+        } else if (oc & 4) {
+            cx = (int)(ax + (long)(bx - ax) * (y0 - ay) / (by - ay));
+            cy = y0;
+        } else if (oc & 2) {
+            cy = (int)(ay + (long)(by - ay) * (x1 - ax) / (bx - ax));
+            cx = x1;
+        } else {
+            cy = (int)(ay + (long)(by - ay) * (x0 - ax) / (bx - ax));
+            cx = x0;
+        }
+        if (oc == c1) {
+            ax = cx;
+            ay = cy;
+            c1 = csOutcode(ax, ay, x0, y0, x1, y1);
+        } else {
+            bx = cx;
+            by = cy;
+            c2 = csOutcode(bx, by, x0, y0, x1, y1);
+        }
     }
-    *px1 = ax; *py1 = ay; *px2 = bx; *py2 = by;
+    *px1 = ax;
+    *py1 = ay;
+    *px2 = bx;
+    *py2 = by;
     return 1;
 }
 

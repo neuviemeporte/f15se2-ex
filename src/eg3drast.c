@@ -273,8 +273,8 @@ static int testVisibilityMask(unsigned char far **pp) {
 /* Per-vertex projection scratch. The depth is in vproj.in[], its high word .div
  * is the perspective divisor. The accessors take a byte offset (a vertex index * 4),
  * so >> 2 recovers the element index. */
-static int32 vtxCamX[121];    /* camera-space X numerator per vertex */
-static int32 vtxCamY[121];    /* camera-space Y numerator per vertex */
+static int32 vtxCamX[121];      /* camera-space X numerator per vertex */
+static int32 vtxCamY[121];      /* camera-space Y numerator per vertex */
 static int32 g_vtxXform[0x400]; /* shared-vertex transform cache */
 #define DW(off) g_vtxXform[(off) >> 2]
 #define VCAMX(bx) vtxCamX[(bx) >> 2]
@@ -766,7 +766,10 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
              * int coords are exact). blitOffset folds the viewport origin into
              * absolute 320-space. Software frames fall through to the span fill. */
             if (r2d_vectorActive()) {
-                struct { short ax, ay, bx, by; uint8 used; } eg[64];
+                struct {
+                    short ax, ay, bx, by;
+                    uint8 used;
+                } eg[64];
                 short ring[64 * 2];
                 int ne = 0, nv = 0, kk, cnt = countByte;
                 int bo = gfx_getBlitOffset();
@@ -776,8 +779,10 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
                     const struct Edge *rec = edgeAt(*rp++);
                     if (rec->flags & EDGE_HIDDEN) continue; /* rejected edge */
                     if (ne < 64) {
-                        eg[ne].ax = (short)(rec->x1 + vx); eg[ne].ay = (short)(rec->y1 + vy);
-                        eg[ne].bx = (short)(rec->x2 + vx); eg[ne].by = (short)(rec->y2 + vy);
+                        eg[ne].ax = (short)(rec->x1 + vx);
+                        eg[ne].ay = (short)(rec->y1 + vy);
+                        eg[ne].bx = (short)(rec->x2 + vx);
+                        eg[ne].by = (short)(rec->y2 + vy);
                         eg[ne].used = 0;
                         ne++;
                     }
@@ -786,23 +791,37 @@ static void renderPrimitiveCommand(unsigned char far **pp) {
                 if (ne >= 2) {
                     short curX = eg[0].bx, curY = eg[0].by;
                     eg[0].used = 1;
-                    ring[0] = eg[0].ax; ring[1] = eg[0].ay;
-                    ring[2] = curX;     ring[3] = curY;
+                    ring[0] = eg[0].ax;
+                    ring[1] = eg[0].ay;
+                    ring[2] = curX;
+                    ring[3] = curY;
                     nv = 2;
                     while (nv < 64) {
                         int found = -1;
                         short ox = 0, oy = 0;
                         for (kk = 0; kk < ne; kk++) {
                             if (eg[kk].used) continue;
-                            if (eg[kk].ax == curX && eg[kk].ay == curY) { found = kk; ox = eg[kk].bx; oy = eg[kk].by; break; }
-                            if (eg[kk].bx == curX && eg[kk].by == curY) { found = kk; ox = eg[kk].ax; oy = eg[kk].ay; break; }
+                            if (eg[kk].ax == curX && eg[kk].ay == curY) {
+                                found = kk;
+                                ox = eg[kk].bx;
+                                oy = eg[kk].by;
+                                break;
+                            }
+                            if (eg[kk].bx == curX && eg[kk].by == curY) {
+                                found = kk;
+                                ox = eg[kk].ax;
+                                oy = eg[kk].ay;
+                                break;
+                            }
                         }
                         if (found < 0) break;
                         eg[found].used = 1;
                         if (ox == ring[0] && oy == ring[1]) break; /* closed the loop */
-                        ring[nv * 2] = ox; ring[nv * 2 + 1] = oy;
+                        ring[nv * 2] = ox;
+                        ring[nv * 2 + 1] = oy;
                         nv++;
-                        curX = ox; curY = oy;
+                        curX = ox;
+                        curY = oy;
                     }
                 }
                 /* Clip the filled polygon to the MFD viewport rect (the edges were
@@ -1435,10 +1454,10 @@ static int transformAndCullObject(int relY, int relZ, int relX) {
 
 /* All positions here are Q8. For each camera axis: 0 = X, 1 = Y, 2 = depth. */
 static int32 tileOrigin[3], tileStepX[3], tileStepY[3];
-static int32 tileCenter[3];                 /* of the tile that tileOutsideView() checks next */
-static int32 tileNearLimit;                 /* the lowest depth at which a tile can be seen */
-static int32 tileSlopeX, tileSlopeY;        /* how much the view widens with the depth */
-static int32 tileMarginX, tileMarginY;      /* how far outside of it the tile's centre can be */
+static int32 tileCenter[3];            /* of the tile that tileOutsideView() checks next */
+static int32 tileNearLimit;            /* the lowest depth at which a tile can be seen */
+static int32 tileSlopeX, tileSlopeY;   /* how much the view widens with the depth */
+static int32 tileMarginX, tileMarginY; /* how far outside of it the tile's centre can be */
 
 /* Set up tileOutsideView() for a level: the centre of the cell at 0, 0 relative to
  * the camera, and for each size class how far its objects are from the centre of
@@ -1826,7 +1845,7 @@ static void queueObject(unsigned char far *p) {
 
 /* Add an object to the scene, if it is in view. */
 void far drawOrQueueObject(char far *model, int yaw, int pitch, int roll,
-                            int posX, int posY, int posZ) {
+                           int posX, int posY, int posZ) {
     unsigned char far *p;
     int opcode, cl;
 

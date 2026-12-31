@@ -19,13 +19,13 @@ namespace fs = std::filesystem;
 fs::path gamePath = ".";
 
 /* Sets the directory to read game assets from, default is current dir */
-bool setGamePath(const char* path) {
+bool setGamePath(const char *path) {
     if (!path) return true;
     gamePath = fs::path{path};
     if (!fs::is_directory(gamePath)) {
         const string msg = "Game asset directory does not exist: " + gamePath.string();
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Initialization failed",
-            msg.c_str(), NULL);
+                                 msg.c_str(), NULL);
         return false;
     }
     return true;
@@ -44,13 +44,13 @@ static string resolveCasePath(const char *filename, const bool require = false) 
 
     string upperCase{filename};
     std::transform(upperCase.begin(), upperCase.end(), upperCase.begin(),
-        [](unsigned char c){ return std::toupper(c); });
+                   [](unsigned char c) { return std::toupper(c); });
     const fs::path upperPath = gamePath / upperCase;
     if (fs::exists(upperPath)) return upperPath.string();
 
     string lowerCase{filename};
     std::transform(lowerCase.begin(), lowerCase.end(), lowerCase.begin(),
-        [](unsigned char c){ return std::tolower(c); });
+                   [](unsigned char c) { return std::tolower(c); });
     const fs::path lowerPath = gamePath / lowerCase;
     if (fs::exists(lowerPath)) return lowerPath.string();
 
@@ -173,80 +173,79 @@ bool verifyGameAssets() {
         string filename;
     };
     const vector<Asset> assets = {
-        { 0x5b2fc572u, "15flt.3d3" },
-        { 0xa50de190u, "256left.pic" },
-        { 0x841495b6u, "256pit.pic" },
-        { 0x33e50d27u, "256rear.pic" },
-        { 0xa39beb5du, "256right.pic" },
-        { 0x27aed3cbu, "adv.pic" },
-        { 0xe10c0debu, "armpiece.pic" },
-        { 0x762acc2eu, "ce.3d3" },
-        { 0xa6972872u, "ce.3dg" },
-        { 0xee653c88u, "ce.3dt" },
-        { 0x461674e6u, "ceurope.spr" },
-        { 0x00f70fa0u, "ce.wld" },
-        { 0x1b969861u, "cockpit.pic" },
-        { 0x0c4fde5du, "dbicons.spr" },
-        { 0x85991f0au, "death.pic" },
-        { 0xa37f389du, "desk.pic" },
-        { 0xd0352920u, "f15dgtl.bin" },
-        { 0x288c54e4u, "f15.spr" },
-        { 0xc514577du, "gulf.wld" },
-        { 0x75550216u, "hiscore.pic" },
-        { 0x87468c74u, "jp.3d3" },
-        { 0xa93ccb53u, "jp.3dg" },
-        { 0x239fb8d8u, "jp.3dt" },
-        { 0xb3983810u, "jp.spr" },
-        { 0xba3816a5u, "jp.wld" },
-        { 0x68dea723u, "labs.pic" },
-        { 0xf5953417u, "lb.3d3" },
-        { 0x8285cd40u, "lb.3dg" },
-        { 0x2288d8dcu, "lb.3dt" },
-        { 0x79c31481u, "left.pic" },
-        { 0xc328bfa9u, "libya.spr" },
-        { 0x2a665c40u, "libya.wld" },
-        { 0xc55bc1c2u, "me.3d3" },
-        { 0x7bf4b034u, "me.3dg" },
-        { 0x78115e59u, "me.3dt" },
-        { 0x8908355au, "medal.pic" },
-        { 0x4ac43598u, "me.spr" },
-        { 0xa3a9725cu, "me.wld" },
-        { 0x1016db22u, "nc.3d3" },
-        { 0x1fe3b150u, "nc.3dg" },
-        { 0xde682916u, "nc.3dt" },
-        { 0xbb30da11u, "ncape.spr" },
-        { 0x365a4956u, "nc.wld" },
-        { 0x91480d33u, "persian.spr" },
-        { 0x85a3fdcbu, "pg.3d3" },
-        { 0x99e5227eu, "pg.3dg" },
-        { 0xf792473bu, "pg.3dt" },
-        { 0x564d4d74u, "photo.3d3" },
-        { 0x7913a4e1u, "promo.pic" },
-        { 0x51000abeu, "rear.pic" },
-        { 0x47f25213u, "right.pic" },
-        { 0x83e54c92u, "title16.pic" },
-        { 0x030ac375u, "title640.pic" },
-        { 0x4111f8a1u, "vn.3d3" },
-        { 0xa4d9a08fu, "vn.3dg" },
-        { 0x655d8a0au, "vn.3dt" },
-        { 0x9876cd2eu, "vn.spr" },
-        { 0x22994f63u, "vn.wld" },
-        { 0x8035b7d3u, "wall.pic" },
+        {0x5b2fc572u, "15flt.3d3"},
+        {0xa50de190u, "256left.pic"},
+        {0x841495b6u, "256pit.pic"},
+        {0x33e50d27u, "256rear.pic"},
+        {0xa39beb5du, "256right.pic"},
+        {0x27aed3cbu, "adv.pic"},
+        {0xe10c0debu, "armpiece.pic"},
+        {0x762acc2eu, "ce.3d3"},
+        {0xa6972872u, "ce.3dg"},
+        {0xee653c88u, "ce.3dt"},
+        {0x461674e6u, "ceurope.spr"},
+        {0x00f70fa0u, "ce.wld"},
+        {0x1b969861u, "cockpit.pic"},
+        {0x0c4fde5du, "dbicons.spr"},
+        {0x85991f0au, "death.pic"},
+        {0xa37f389du, "desk.pic"},
+        {0xd0352920u, "f15dgtl.bin"},
+        {0x288c54e4u, "f15.spr"},
+        {0xc514577du, "gulf.wld"},
+        {0x75550216u, "hiscore.pic"},
+        {0x87468c74u, "jp.3d3"},
+        {0xa93ccb53u, "jp.3dg"},
+        {0x239fb8d8u, "jp.3dt"},
+        {0xb3983810u, "jp.spr"},
+        {0xba3816a5u, "jp.wld"},
+        {0x68dea723u, "labs.pic"},
+        {0xf5953417u, "lb.3d3"},
+        {0x8285cd40u, "lb.3dg"},
+        {0x2288d8dcu, "lb.3dt"},
+        {0x79c31481u, "left.pic"},
+        {0xc328bfa9u, "libya.spr"},
+        {0x2a665c40u, "libya.wld"},
+        {0xc55bc1c2u, "me.3d3"},
+        {0x7bf4b034u, "me.3dg"},
+        {0x78115e59u, "me.3dt"},
+        {0x8908355au, "medal.pic"},
+        {0x4ac43598u, "me.spr"},
+        {0xa3a9725cu, "me.wld"},
+        {0x1016db22u, "nc.3d3"},
+        {0x1fe3b150u, "nc.3dg"},
+        {0xde682916u, "nc.3dt"},
+        {0xbb30da11u, "ncape.spr"},
+        {0x365a4956u, "nc.wld"},
+        {0x91480d33u, "persian.spr"},
+        {0x85a3fdcbu, "pg.3d3"},
+        {0x99e5227eu, "pg.3dg"},
+        {0xf792473bu, "pg.3dt"},
+        {0x564d4d74u, "photo.3d3"},
+        {0x7913a4e1u, "promo.pic"},
+        {0x51000abeu, "rear.pic"},
+        {0x47f25213u, "right.pic"},
+        {0x83e54c92u, "title16.pic"},
+        {0x030ac375u, "title640.pic"},
+        {0x4111f8a1u, "vn.3d3"},
+        {0xa4d9a08fu, "vn.3dg"},
+        {0x655d8a0au, "vn.3dt"},
+        {0x9876cd2eu, "vn.spr"},
+        {0x22994f63u, "vn.wld"},
+        {0x8035b7d3u, "wall.pic"},
     };
     for (const Asset &a : assets) {
         const string pathStr = resolveCasePath(a.filename.c_str(), true);
         Uint32 crc = 0;
         if (pathStr.empty()) {
-            const string msg = "Could not find asset file " + a.filename
-                + " in game directory: " + gamePath.string();
+            const string msg = "Could not find asset file " + a.filename + " in game directory: " + gamePath.string();
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Initialization failed",
-                msg.c_str(), NULL);
+                                     msg.c_str(), NULL);
             return false;
         }
         if (!fileCrc32(pathStr, &crc)) {
             const string msg = "Could not read asset file " + pathStr;
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Initialization failed",
-                msg.c_str(), NULL);
+                                     msg.c_str(), NULL);
             return false;
         }
         if (crc != a.crc) {

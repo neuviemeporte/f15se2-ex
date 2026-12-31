@@ -91,7 +91,7 @@ STATIC_ASSERT(sizeof(struct WorldObject) == 16);
 #define CELL_SIZE 0x1000     /* width of a cell, at every level of detail */
 #define MAX_TILES 32         /* per level of a .3DT */
 #define OBJECT_KIND_COUNT 100
-#define MAX_WORLD_NAME 30       /* two of them and " at " have to fit stringBuffer */
+#define MAX_WORLD_NAME 30 /* two of them and " at " have to fit stringBuffer */
 
 /* The first target that comes from the .wld file. Start puts the primary and secondary target in 1 and 2 when they are
  * at a place that isn't in the list yet. */
@@ -253,8 +253,8 @@ struct Projectile {
      * in whole map units, truncating the per-step fraction; accumulating here and
      * deriving mapX/mapY (= fine>>5) keeps the sub-unit motion, so slow/oblique
      * flight doesn't stair-step. Wraps at 21 bits to mirror the uint16 map wrap. */
-    int32 fineX; // +0x18
-    int32 fineY; // +0x1C
+    int32 fineX;      // +0x18
+    int32 fineY;      // +0x1C
     int16 bombTarget; /* ground target locked when it was dropped (-1 = none); a near miss destroys it */
 };
 
@@ -371,7 +371,6 @@ struct TileObject {
 /* 20 fixed bytes + a near pointer (2 in DOS, wider in the 64-bit lint). */
 STATIC_ASSERT(sizeof(struct TileObject) == 20 + sizeof(void *));
 
-
 /* Entries of waypoints[] */
 #define WAYPT_START 0     /* halfway from the base to the primary target */
 #define WAYPT_PRIMARY 1   /* the primary target */
@@ -461,15 +460,15 @@ STATIC_ASSERT(sizeof(struct WeaponSlot) == 4);
  * The graphics overlay reads all fields by offset from the struct base address. */
 #pragma pack(1)
 struct SpriteParams {
-    int16 bufPtr;   /* +0x00 sprite buffer pointer */
-    int16 srcX;     /* +0x02 source X in sprite sheet */
-    int16 srcY;     /* +0x04 source Y in sprite sheet */
-    int16 page;     /* +0x06 target page */
-    int16 dstX;     /* +0x08 destination X */
-    int16 dstY;     /* +0x0A destination Y */
-    int16 width;    /* +0x0C blit width */
-    int16 height;   /* +0x0E blit height */
-    int16 clipTop;  /* +0x10 */
+    int16 bufPtr;      /* +0x00 sprite buffer pointer */
+    int16 srcX;        /* +0x02 source X in sprite sheet */
+    int16 srcY;        /* +0x04 source Y in sprite sheet */
+    int16 page;        /* +0x06 target page */
+    int16 dstX;        /* +0x08 destination X */
+    int16 dstY;        /* +0x0A destination Y */
+    int16 width;       /* +0x0C blit width */
+    int16 height;      /* +0x0E blit height */
+    int16 clipTop;     /* +0x10 */
     int16 clipBottom;  /* +0x12 */
     int16 clipLeft;    /* +0x14 */
     int16 clipRight;   /* +0x16 */

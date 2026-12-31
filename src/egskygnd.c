@@ -24,12 +24,12 @@ void drawHorizonGradient(int16 skyColor) {
     int16 ringIx;      // ring/loop index
     // The two endpoints of each ring's projected silhouette edge, one entry
     // per ring boundary. (rearX,rearY) and (foreX,foreY) are paired into quads.
-    int16 rearX[17];  // edge endpoint A, X screen coords
-    int16 rearY[17];  // edge endpoint A, Y screen coords
-    int16 foreX[17];  // edge endpoint B, X screen coords
-    int16 foreY[17];  // edge endpoint B, Y screen coords
-    int facePts[8];   // 4-point quad buffer for fillPolygon
-    int16 ringRad;    // ring radius temp
+    int16 rearX[17]; // edge endpoint A, X screen coords
+    int16 rearY[17]; // edge endpoint A, Y screen coords
+    int16 foreX[17]; // edge endpoint B, X screen coords
+    int16 foreY[17]; // edge endpoint B, Y screen coords
+    int facePts[8];  // 4-point quad buffer for fillPolygon
+    int16 ringRad;   // ring radius temp
 
     if (graphicsDetails < DETAIL_VGA) {
         drawFlatHorizon(skyColor);

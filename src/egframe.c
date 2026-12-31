@@ -121,7 +121,7 @@ static void initMissionState(void) {
     mapZoomLevel = 1;
     radarScopeRange = 1;
     tmp = startYDirection = (gameVars->theater == THEATER_DESERT_STORM) ? 1 : (gameVars->theater & 1) ? 1
-                                                                                                        : -1;
+                                                                                                      : -1;
 
     if (((targetObjectTable[targetData[0].baseIdx].flags) & TARGETF_CARRIER) != 0) {
         playerJetFinePosX -= (int32)(tmp * 0x80);

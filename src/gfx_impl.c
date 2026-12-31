@@ -75,7 +75,7 @@ static bool s_pace = false;
  * drawn into the page's upper-left, so it composites through whatever backend is
  * active. */
 static bool s_showFps = false;
-static int  s_fpsValue = 0;
+static int s_fpsValue = 0;
 
 /* Forward declarations for the page-surface model, used by gfx_videoShutdown
  * before their definitions further down. */
@@ -174,16 +174,20 @@ void gfx_shutdownSoftwareVideo(void) {
 }
 
 void gfx_setTextInputEnabled(bool enabled) {
-    if (enabled) SDL_StartTextInput(sdlWindow);
-    else SDL_StopTextInput(sdlWindow);
+    if (enabled)
+        SDL_StartTextInput(sdlWindow);
+    else
+        SDL_StopTextInput(sdlWindow);
 }
 
 /* Toggle borderless-desktop fullscreen (Alt+Enter). */
 void gfx_toggleFullscreen(void) {
     bool full = (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_FULLSCREEN) != 0;
     SDL_SetWindowFullscreen(sdlWindow, !full);
-    if (!full) SDL_HideCursor();
-    else SDL_ShowCursor();
+    if (!full)
+        SDL_HideCursor();
+    else
+        SDL_ShowCursor();
 }
 
 void gfx_videoShutdown(void) {
@@ -581,7 +585,10 @@ void gfx_presentSoftware(SDL_Surface *surf, int shake) {
     int win_w, win_h;
     SDL_FRect dst;
     int x;
-    if (s_directFB) { gfx_presentDirectFB(surf, shake); return; }
+    if (s_directFB) {
+        gfx_presentDirectFB(surf, shake);
+        return;
+    }
     if (!surf || !sdlRenderer) return;
     if (surf->format != SDL_PIXELFORMAT_INDEX8) return;
     /* Reuse the texture unless the image size changes. The title and the game
@@ -591,9 +598,9 @@ void gfx_presentSoftware(SDL_Surface *surf, int shake) {
         if (gfxSoftwarePresentTexture)
             SDL_DestroyTexture(gfxSoftwarePresentTexture);
         gfxSoftwarePresentTexture = SDL_CreateTexture(sdlRenderer,
-                                                       SDL_PIXELFORMAT_XRGB8888,
-                                                       SDL_TEXTUREACCESS_STREAMING,
-                                                       surf->w, surf->h);
+                                                      SDL_PIXELFORMAT_XRGB8888,
+                                                      SDL_TEXTUREACCESS_STREAMING,
+                                                      surf->w, surf->h);
         if (!gfxSoftwarePresentTexture) return;
         gfxSoftwarePresentTextureW = surf->w;
         gfxSoftwarePresentTextureH = surf->h;
@@ -718,7 +725,10 @@ static void gfx_fpsTick(void) {
     static int frames = 0;
     Uint64 now = SDL_GetTicks();
     frames++;
-    if (last == 0) { last = now; return; }
+    if (last == 0) {
+        last = now;
+        return;
+    }
     if (now - last >= 500) {
         s_fpsValue = (int)((Uint64)frames * 1000 / (now - last));
         frames = 0;
@@ -944,8 +954,10 @@ static void drawStringCore(struct PageDesc *params, const char *string,
                 uint8 bits = *glyph++ & columns;
                 for (col = 0; bits != 0; col++, bits = (uint8)(bits << 1)) {
                     if (!(bits & 0x80)) continue;
-                    if (submit) r2d_submitPoint(x + col, y + row, color);
-                    else dstRow[col] = (uint8)color;
+                    if (submit)
+                        r2d_submitPoint(x + col, y + row, color);
+                    else
+                        dstRow[col] = (uint8)color;
                 }
             }
         }
@@ -985,7 +997,10 @@ void FAR gfx_drawGlyphStrRot(const char *string, int fontIdx, int color,
     if (!bitmaps) return;
     for (ci = 0; string[ci] != 0 && ci < 256; ci++) {
         uint8 ch = (uint8)string[ci];
-        if (ch & 0x80) { color = ch & 0x7F; continue; } /* inline colour escape */
+        if (ch & 0x80) { /* inline colour escape */
+            color = ch & 0x7F;
+            continue;
+        }
         if (ch >= 0x20) {
             uint8 *glyph = bitmaps + (ch - 0x20) * (uint16)rowSize;
             for (row = 0; row < height; row++) {

@@ -60,7 +60,7 @@ struct Game {
     uint16 flightRealism;
     int16 rand;
     int16 missionScore; /* of the last mission, 0 for training. If not 0 the pilot can move up in the hall of fame */
-    int16 careerState; /* CAREER_* */
+    int16 careerState;  /* CAREER_* */
 };
 
 /* Values of careerState */

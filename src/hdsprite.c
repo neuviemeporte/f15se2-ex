@@ -208,7 +208,9 @@ int hdsprite_drawRadarBlip(int code, float cx, float cy) {
     int idx;
     R2DImage *hd;
     SDL_Surface *s;
-    idx = code == 1 ? 0 : code == 5 ? 1 : code == 7 ? 2 : -1;
+    idx = code == 1 ? 0 : code == 5 ? 1
+                      : code == 7   ? 2
+                                    : -1;
     if (idx < 0 || !r2d_vectorActive()) return 0;
     if (!tried[idx]) {
         tried[idx] = 1;
@@ -255,13 +257,19 @@ static int drawHudReticle(R2DImage *hd, float destX, float destY, int w, int h) 
 int hdsprite_drawHudGunReticle(float destX, float destY) {
     static R2DImage *img;
     static int tried;
-    if (!tried) { tried = 1; img = loadHudReticle("assets/flight/hud/gun-reticle.png"); }
+    if (!tried) {
+        tried = 1;
+        img = loadHudReticle("assets/flight/hud/gun-reticle.png");
+    }
     return drawHudReticle(img, destX, destY, HUD_GUNRETICLE_W, HUD_GUNRETICLE_H);
 }
 
 int hdsprite_drawHudAamSeeker(float destX, float destY) {
     static R2DImage *img;
     static int tried;
-    if (!tried) { tried = 1; img = loadHudReticle("assets/flight/hud/aam-seeker.png"); }
+    if (!tried) {
+        tried = 1;
+        img = loadHudReticle("assets/flight/hud/aam-seeker.png");
+    }
     return drawHudReticle(img, destX, destY, HUD_AAMSEEKER_W, HUD_AAMSEEKER_H);
 }

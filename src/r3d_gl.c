@@ -45,10 +45,10 @@
 static SDL_Window *s_win;
 static SDL_GLContext s_ctx;
 static int s_active;
-static int s_vr; /* an OpenXR session mirrors each present into the headset (xr.h) */
-static int s_vrEyes;     /* eyes to render this flight frame (xr_beginFrame); 0 = flat only */
-static int s_vrSkyIdx;   /* sky palette index for the eye clears */
-static float s_vrFarGl;  /* far depth gate in camera-space units, for the eye projection */
+static int s_vr;             /* an OpenXR session mirrors each present into the headset (xr.h) */
+static int s_vrEyes;         /* eyes to render this flight frame (xr_beginFrame); 0 = flat only */
+static int s_vrSkyIdx;       /* sky palette index for the eye clears */
+static float s_vrFarGl;      /* far depth gate in camera-space units, for the eye projection */
 static float s_vrHeadRot[9]; /* head orientation this frame (xr_headRotation, row-major) */
 static int s_vrViewPosZ;     /* scene viewPosZ (the tile walk reuses the global) */
 #ifdef F15_VR
@@ -182,11 +182,11 @@ static void addShowRect(int x, int y, int w, int h) {
     s_nShowRects++;
 }
 
-static float s_proj[16];     /* column-major GL projection for the active scene */
-static int s_sceneVp[4];     /* window-px viewport/scissor of the active 3D scene, for
-                              * re-establishing the scene state in gl_endScene */
-static float s_pixelScale;   /* letterbox scale: window pixels per 320-space pixel (point size) */
-static float s_vpW, s_vpH;   /* active 3D viewport size in window pixels (screen-span tests) */
+static float s_proj[16];   /* column-major GL projection for the active scene */
+static int s_sceneVp[4];   /* window-px viewport/scissor of the active 3D scene, for
+                            * re-establishing the scene state in gl_endScene */
+static float s_pixelScale; /* letterbox scale: window pixels per 320-space pixel (point size) */
+static float s_vpW, s_vpH; /* active 3D viewport size in window pixels (screen-span tests) */
 
 /* Deferred submission for the hybrid depth ordering (see gl_endScene). A real
  * z-buffer (GL_LEQUAL) resolves genuine occlusion painter's order alone got wrong
@@ -201,11 +201,11 @@ typedef struct {
     int16 combined[9];
     long camBase, camX, camY; /* camera-space origin axes (screen-X, screen-Y, depth) */
     int shade, colorBase, curLod;
-    int posZ;             /* object world altitude (0 = ground/sea), for wire ground test */
-    int sortHi, sortLo;   /* normalized origin depth (sort key, farthest = largest) */
-    int immediate;        /* flat ground/sea (posZ==0, no sort flag): drawn first/behind */
-    int shadow;           /* aircraft ground shadow: flattened onto the ground, drawn translucent */
-    int seq;              /* submission index; preserves walk order among immediate objects */
+    int posZ;           /* object world altitude (0 = ground/sea), for wire ground test */
+    int sortHi, sortLo; /* normalized origin depth (sort key, farthest = largest) */
+    int immediate;      /* flat ground/sea (posZ==0, no sort flag): drawn first/behind */
+    int shadow;         /* aircraft ground shadow: flattened onto the ground, drawn translucent */
+    int seq;            /* submission index; preserves walk order among immediate objects */
 } GlSub;
 #define GL_MAX_SUBS 4096
 static GlSub s_subs[GL_MAX_SUBS];
@@ -248,7 +248,8 @@ static void glColorIndex(int idx) {
 
 /* Distance-shaded point colour for the edge-run path (edgeRunColor, eg3drast.c). */
 static int glEdgeRunColor(int depthHi) {
-    int bx = depthHi > 5000 ? 8 : depthHi > 2500 ? 7 : 0xf;
+    int bx = depthHi > 5000 ? 8 : depthHi > 2500 ? 7
+                                                 : 0xf;
     return colorLut[bx];
 }
 
@@ -263,7 +264,7 @@ static int glEdgeRunColor(int depthHi) {
  * SCALE ~2.5, and the same curve also hits masts/beams (~7k) and ridges (~24k).
  * POW < 1 is the sublinear knee; SCALE sets overall thickness. */
 static const float WIRE_HW_SCALE = 2.5f;
-static const float WIRE_HW_POW   = 0.6f;
+static const float WIRE_HW_POW = 0.6f;
 
 /* A wire whose two endpoints sit at (nearly) the same WORLD altitude is a ground
  * feature — a road, a runway marking, an outline on a ship deck. Those must lie
@@ -272,7 +273,7 @@ static const float WIRE_HW_POW   = 0.6f;
  * A steeper wire (antenna, mast, building edge) keeps the camera-facing ribbon so
  * it reads as a line from any angle. WIRE_FLAT_VERT is the cutoff on |dot(lineDir,
  * worldUp)|: 0 = perfectly horizontal, 1 = vertical; below the cutoff we lay flat. */
-static const float WIRE_FLAT_VERT = 0.00030f;  /* lay flat when within ~17deg of horizontal */
+static const float WIRE_FLAT_VERT = 0.00030f; /* lay flat when within ~17deg of horizontal */
 
 /* Peek a shape's finest-LOD sort flag (the 0x40 bit on the body's first opcode).
  * drawOrQueueObject draws an object immediately (behind the sorted queue) only
@@ -282,7 +283,7 @@ static const float WIRE_FLAT_VERT = 0.00030f;  /* lay flat when within ~17deg of
 static int peekSortFlag(const uint8 *model, const uint8 *limit) {
     const uint8 *p = model;
     if (p >= limit) return 0;
-    p++; /* render-mode byte */
+    p++;                                       /* render-mode byte */
     while (p < limit && (p[0] & 0x80)) p += 3; /* descend to the finest LOD body */
     if (p >= limit) return 0;
     if ((p[0] & 0x60) == 0x60) p++; /* storeObjTransform byte precedes the opcode */
@@ -339,12 +340,19 @@ static int modelIsFlat(const char *model) {
                 if (Z < minz) minz = Z;
                 if (Z > maxz) maxz = Z;
             }
-            sx = maxx - minx; sy = maxy - miny; sz = maxz - minz;
-            smin = sx; if (sy < smin) smin = sy; if (sz < smin) smin = sz;
+            sx = maxx - minx;
+            sy = maxy - miny;
+            sz = maxz - minz;
+            smin = sx;
+            if (sy < smin) smin = sy;
+            if (sz < smin) smin = sz;
             flat = (smin <= GL_FLAT_SPAN);
         }
     }
-    if (s_flatN < 256) { s_flatPtr[s_flatN] = model; s_flatVal[s_flatN++] = (uint8)flat; }
+    if (s_flatN < 256) {
+        s_flatPtr[s_flatN] = model;
+        s_flatVal[s_flatN++] = (uint8)flat;
+    }
     return flat;
 }
 
@@ -375,10 +383,10 @@ static const int GL_HORIZON_IDX = 0x70; /* ground-at-horizon (earth side); see a
  * exponential curve — clearer up close, thickening with distance (EXP2 is the steeper,
  * more "atmospheric" of the two). Switch FOG_MODE to taste; tune the matching knob. */
 static const GLint FOG_MODE = GL_EXP;
-static const float FOG_NEAR_DIST = 0.0f;    /* GL_LINEAR: haze onset, vd_ forward-depth units */
-static const float FOG_FAR_DIST = 6000.0f;  /* GL_LINEAR: fully hazed (horizon) at this depth */
-static const float FOG_DENSITY = 0.0003f;   /* GL_EXP/EXP2: higher = haze closes in sooner */
-//static const float FOG_DENSITY = 0.0003f;   /* GL_EXP/EXP2: higher = haze closes in sooner */
+static const float FOG_NEAR_DIST = 0.0f;   /* GL_LINEAR: haze onset, vd_ forward-depth units */
+static const float FOG_FAR_DIST = 6000.0f; /* GL_LINEAR: fully hazed (horizon) at this depth */
+static const float FOG_DENSITY = 0.0003f;  /* GL_EXP/EXP2: higher = haze closes in sooner */
+// static const float FOG_DENSITY = 0.0003f;   /* GL_EXP/EXP2: higher = haze closes in sooner */
 
 /* Emit one vertex with its fog distance = its forward depth z (planar), bypassing GL's
  * eye-distance derivation. Falls back to a plain vertex if glFogCoordf is unavailable. */
@@ -452,10 +460,12 @@ static void buildProjection(int Wv, int Hv, int cx, int cy, float fGate) {
     float zb = -2.0f / (1.0f / dNear - 1.0f / fGate);
     float za = -1.0f - zb / dNear;
     float *m = s_proj;
+    /* clang-format off */
     m[0] = ax; m[4] = 0;  m[8]  = az; m[12] = 0;
     m[1] = 0;  m[5] = by; m[9]  = bz; m[13] = 0;
     m[2] = 0;  m[6] = 0;  m[10] = za; m[14] = zb;
     m[3] = 0;  m[7] = 0;  m[11] = 1;  m[15] = 0;
+    /* clang-format on */
 }
 
 /* Draw one sphere ring quad (4 screen-space points, viewport-local 320-space)
@@ -465,10 +475,14 @@ static void buildProjection(int Wv, int Hv, int cx, int cy, float fGate) {
  * horizon reads as a continuous gradient instead of solid stepped bands. */
 static void sphereQuadGrad(const float *pts, int palNear, int palFar) {
     glBegin(GL_QUADS);
-    glColorIndex(palNear); glVertex2f(pts[0], pts[1]);
-    glColorIndex(palNear); glVertex2f(pts[2], pts[3]);
-    glColorIndex(palFar);  glVertex2f(pts[4], pts[5]);
-    glColorIndex(palFar);  glVertex2f(pts[6], pts[7]);
+    glColorIndex(palNear);
+    glVertex2f(pts[0], pts[1]);
+    glColorIndex(palNear);
+    glVertex2f(pts[2], pts[3]);
+    glColorIndex(palFar);
+    glVertex2f(pts[4], pts[5]);
+    glColorIndex(palFar);
+    glVertex2f(pts[6], pts[7]);
     glEnd();
 }
 
@@ -533,10 +547,14 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
         foreY[ringIx] = (((i - j) * vAspectK) + viewCenterY) - i + j;
     }
     for (ringIx = 0; ringIx < 16; ringIx++) {
-        facePts[0] = rearX[ringIx];     facePts[1] = rearY[ringIx];
-        facePts[2] = foreX[ringIx];     facePts[3] = foreY[ringIx];
-        facePts[4] = foreX[ringIx + 1]; facePts[5] = foreY[ringIx + 1];
-        facePts[6] = rearX[ringIx + 1]; facePts[7] = rearY[ringIx + 1];
+        facePts[0] = rearX[ringIx];
+        facePts[1] = rearY[ringIx];
+        facePts[2] = foreX[ringIx];
+        facePts[3] = foreY[ringIx];
+        facePts[4] = foreX[ringIx + 1];
+        facePts[5] = foreY[ringIx + 1];
+        facePts[6] = rearX[ringIx + 1];
+        facePts[7] = rearY[ringIx + 1];
         /* sky ramp: blend this band's colour toward the next band's */
         sphereQuadGrad(facePts, 0x60 + ringIx, 0x60 + (ringIx < 15 ? ringIx + 1 : 15));
     }
@@ -557,10 +575,14 @@ static void glDrawSphere(float oLeft, float oRight, float oBottom, float oTop) {
         foreY[ringIx] = (((i - j) * vAspectK) + viewCenterY) - i + j;
     }
     for (ringIx = 0; ringIx < 16; ringIx++) {
-        facePts[0] = rearX[ringIx];     facePts[1] = rearY[ringIx];
-        facePts[2] = foreX[ringIx];     facePts[3] = foreY[ringIx];
-        facePts[4] = foreX[ringIx + 1]; facePts[5] = foreY[ringIx + 1];
-        facePts[6] = rearX[ringIx + 1]; facePts[7] = rearY[ringIx + 1];
+        facePts[0] = rearX[ringIx];
+        facePts[1] = rearY[ringIx];
+        facePts[2] = foreX[ringIx];
+        facePts[3] = foreY[ringIx];
+        facePts[4] = foreX[ringIx + 1];
+        facePts[5] = foreY[ringIx + 1];
+        facePts[6] = rearX[ringIx + 1];
+        facePts[7] = rearY[ringIx + 1];
         /* ground ramp: blend this band's colour toward the next band's */
         sphereQuadGrad(facePts, 0x70 + ringIx, 0x70 + (ringIx < 15 ? ringIx + 1 : 15));
     }
@@ -598,7 +620,7 @@ static void beginModelPass(void) {
  * sum_k m[3k + a] * rel_k; the head frame is H^T * camera, where H is the head
  * orientation re-expressed with +Z forward (OpenXR looks down -Z). */
 static void applyHeadRotation(void) {
-    static const float flip[3] = { 1.0f, 1.0f, -1.0f };
+    static const float flip[3] = {1.0f, 1.0f, -1.0f};
     float h[9], m[9];
     int a, b, k;
     xr_headRotation(s_vrHeadRot);
@@ -610,7 +632,8 @@ static void applyHeadRotation(void) {
             float v = 0.0f;
             for (b = 0; b < 3; b++) v += h[b * 3 + a] * m[3 * k + b];
             v = SDL_roundf(v);
-            viewRotMatrix[3 * k + a] = (int16)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
+            viewRotMatrix[3 * k + a] = (int16)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f
+                                                                                       : v);
         }
 }
 #endif
@@ -627,7 +650,7 @@ static void gl_beginSubScene(const R3DScene *s) {
 
     r3d_setObjCullWiden(1, 1, 1, 1); /* the MFD is inside the pillarboxed 4:3 UI box */
     beginScene(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
-                     (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
+               (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 
     vpTop = s->viewport->clipTop;
     vpBot = s->viewport->clipBottom;
@@ -689,7 +712,7 @@ static void gl_beginSubScene(const R3DScene *s) {
     s_nLine = 0;
     s_lineOverflow = 0;
     s_flatN = 0;
-    s_mainScene = 0; /* this is the MFD target sub-scene, not the main view */
+    s_mainScene = 0;     /* this is the MFD target sub-scene, not the main view */
     s_sceneRendered = 1; /* live 3D is now in the framebuffer; the present must not clear it */
 }
 
@@ -727,7 +750,7 @@ static void gl_beginScene(const R3DScene *s) {
      * sort reset. The GL submit reads viewRotMatrix / g_viewPos* indirectly via
      * r3d_objTransformFar. */
     beginScene(s->viewport, (int16)s->angleX, (int16)s->angleY, (int16)s->angleZ,
-                     (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
+               (int16)s->posX, (int16)s->posY, (int16)s->posZ, 0);
 #ifdef F15_VR
     if (s_vrEyes) applyHeadRotation();
 #endif
@@ -799,9 +822,9 @@ static void gl_beginScene(const R3DScene *s) {
             r3d_setObjCullWiden(win_w, gw, win_h, gh);
             /* Sphere ortho spanning the full window with the same central mapping:
              * window x=gx -> virtual 0, x=gx+gw -> virtual Wv (scale px/virtual). */
-            sphOrtho[0] = -(float)gx / scaleX;                                  /* left  */
-            sphOrtho[1] = sphOrtho[0] + (float)win_w / scaleX;                  /* right */
-            sphOrtho[3] = -((float)lby + (float)vpTop * scaleY) / scaleY;       /* top   */
+            sphOrtho[0] = -(float)gx / scaleX;                                            /* left  */
+            sphOrtho[1] = sphOrtho[0] + (float)win_w / scaleX;                            /* right */
+            sphOrtho[3] = -((float)lby + (float)vpTop * scaleY) / scaleY;                 /* top   */
             sphOrtho[2] = ((float)win_h - ((float)lby + (float)vpTop * scaleY)) / scaleY; /* bottom */
         } else {
             glViewport(gx, gy, gw, gh);
@@ -822,15 +845,21 @@ static void gl_beginScene(const R3DScene *s) {
                 r3d_setObjCullWiden(VR_CULL_WIDEN, 1, VR_CULL_WIDEN, 1);
             }
 #endif
-            sphOrtho[0] = 0.0f; sphOrtho[1] = (float)Wv;
-            sphOrtho[2] = (float)Hv; sphOrtho[3] = 0.0f;
+            sphOrtho[0] = 0.0f;
+            sphOrtho[1] = (float)Wv;
+            sphOrtho[2] = (float)Hv;
+            sphOrtho[3] = 0.0f;
         }
         if (s_wide && !s_vrEyes) {
-            s_sceneVp[0] = 0; s_sceneVp[1] = 0;
-            s_sceneVp[2] = win_w; s_sceneVp[3] = win_h;
+            s_sceneVp[0] = 0;
+            s_sceneVp[1] = 0;
+            s_sceneVp[2] = win_w;
+            s_sceneVp[3] = win_h;
         } else {
-            s_sceneVp[0] = gx; s_sceneVp[1] = gy;
-            s_sceneVp[2] = gw; s_sceneVp[3] = gh;
+            s_sceneVp[0] = gx;
+            s_sceneVp[1] = gy;
+            s_sceneVp[2] = gw;
+            s_sceneVp[3] = gh;
         }
     }
     glEnable(GL_SCISSOR_TEST);
@@ -921,7 +950,7 @@ static void gl_beginScene(const R3DScene *s) {
     s_subOverflow = 0;
     s_nLine = 0;
     s_lineOverflow = 0;
-    s_flatN = 0; /* model-flatness cache is per-frame (world data may reload) */
+    s_flatN = 0;     /* model-flatness cache is per-frame (world data may reload) */
     s_mainScene = 1; /* the out-the-window view: gl_endScene composites the page backdrop after it */
     s_sceneRendered = 1;
 }
@@ -1156,7 +1185,11 @@ static void drawSub(const GlSub *r) {
         sny = (float)viewRotMatrix[4];
         snz = (float)viewRotMatrix[5];
         ul = SDL_sqrtf(snx * snx + sny * sny + snz * snz);
-        if (ul > 1e-3f) { snx /= ul; sny /= ul; snz /= ul; }
+        if (ul > 1e-3f) {
+            snx /= ul;
+            sny /= ul;
+            snz /= ul;
+        }
         sox = (float)r->camBase / scaleDiv;
         soy = (float)r->camX / scaleDiv;
         soz = (float)r->camY / scaleDiv;
@@ -1175,7 +1208,9 @@ static void drawSub(const GlSub *r) {
                 if (dd > maxDd) maxDd = dd;
             }
             rs = (snz > 0.0f ? -GL_SHADOW_RAISE_FRAC : GL_SHADOW_RAISE_FRAC) * maxDd;
-            srvx = rs * snx; srvy = rs * sny; srvz = rs * snz;
+            srvx = rs * snx;
+            srvy = rs * sny;
+            srvz = rs * snz;
         }
     }
 
@@ -1198,8 +1233,12 @@ static void drawSub(const GlSub *r) {
                 /* Drop the vertex onto the ground plane along world-up, then lift the
                  * whole plane toward the camera so it clears the ground (no z-fight). */
                 float dd = (camX - sox) * snx + (camY - soy) * sny + (depth - soz) * snz;
-                camX -= dd * snx; camY -= dd * sny; depth -= dd * snz;
-                camX += srvx; camY += srvy; depth += srvz;
+                camX -= dd * snx;
+                camY -= dd * sny;
+                depth -= dd * snz;
+                camX += srvx;
+                camY += srvy;
+                depth += srvz;
             }
             vx_[i] = camX;
             vy_[i] = camY;
@@ -1278,7 +1317,7 @@ static void drawSub(const GlSub *r) {
         for (k = 0; k < f->nEdges && n <= R3DMESH_MAX_FACE_EDGES; k++) {
             deg = s_nbrN[cur];
             int next = (deg >= 1 && s_nbr[cur][0] != prev) ? s_nbr[cur][0]
-                     : (deg >= 2)                          ? s_nbr[cur][1]
+                       : (deg >= 2)                        ? s_nbr[cur][1]
                                                            : -1;
             if (next < 0 || next == ring[0]) break;
             ring[n++] = next;
@@ -1319,18 +1358,30 @@ static void drawSub(const GlSub *r) {
         float uy = (float)viewRotMatrix[4];
         float uz = (float)viewRotMatrix[5];
         float ul = SDL_sqrtf(ux * ux + uy * uy + uz * uz);
-        if (ul > 1e-3f) { ux /= ul; uy /= ul; uz /= ul; }
+        if (ul > 1e-3f) {
+            ux /= ul;
+            uy /= ul;
+            uz /= ul;
+        }
         for (i = 0; i < l->nLines; i++) {
             MeshEdge *e = &l->edges[l->lines[i].edge];
             float ax, ay, az, bx, by, bz, lx, ly, lz, len;
             if (e->va >= l->nVerts || e->vb >= l->nVerts) continue;
-            ax = vx_[e->va]; ay = vy_[e->va]; az = vd_[e->va] * 65536.0f;
-            bx = vx_[e->vb]; by = vy_[e->vb]; bz = vd_[e->vb] * 65536.0f;
-            lx = bx - ax; ly = by - ay; lz = bz - az;
+            ax = vx_[e->va];
+            ay = vy_[e->va];
+            az = vd_[e->va] * 65536.0f;
+            bx = vx_[e->vb];
+            by = vy_[e->vb];
+            bz = vd_[e->vb] * 65536.0f;
+            lx = bx - ax;
+            ly = by - ay;
+            lz = bz - az;
             len = SDL_sqrtf(lx * lx + ly * ly + lz * lz);
             if (len < 1.0f) continue;
             float dx, dy, dz, vert;
-            dx = lx / len; dy = ly / len; dz = lz / len;
+            dx = lx / len;
+            dy = ly / len;
+            dz = lz / len;
             vert = ux * dx + uy * dy + uz * dz;
             if (vert < 0.0f) vert = -vert; /* 0 = horizontal, 1 = vertical */
 
@@ -1350,7 +1401,9 @@ static void drawSub(const GlSub *r) {
                 float gz = ux * dy - uy * dx;
                 float gl = SDL_sqrtf(gx * gx + gy * gy + gz * gz);
                 if (gl < 1e-3f) continue;
-                gx = gx / gl * hw; gy = gy / gl * hw; gz = gz / gl * hw;
+                gx = gx / gl * hw;
+                gy = gy / gl * hw;
+                gz = gz / gl * hw;
                 /* Per-line bias so two crossing wires on the same model (both coplanar
                  * with the ground/deck) are ordered by draw order, not left to z-fight. */
                 paintBias();
@@ -1363,16 +1416,28 @@ static void drawSub(const GlSub *r) {
             } else {
                 /* CAMERA-FACING: per-end normalize(cross(lineDir, ray)) * hw. */
                 float pax, pay, paz, pbx, pby, pbz, pl;
-                pax = ly * az - lz * ay; pay = lz * ax - lx * az; paz = lx * ay - ly * ax;
+                pax = ly * az - lz * ay;
+                pay = lz * ax - lx * az;
+                paz = lx * ay - ly * ax;
                 pl = SDL_sqrtf(pax * pax + pay * pay + paz * paz);
                 if (pl < 1e-3f) continue;
-                pax = pax / pl * hw; pay = pay / pl * hw; paz = paz / pl * hw;
-                pbx = ly * bz - lz * by; pby = lz * bx - lx * bz; pbz = lx * by - ly * bx;
+                pax = pax / pl * hw;
+                pay = pay / pl * hw;
+                paz = paz / pl * hw;
+                pbx = ly * bz - lz * by;
+                pby = lz * bx - lx * bz;
+                pbz = lx * by - ly * bx;
                 pl = SDL_sqrtf(pbx * pbx + pby * pby + pbz * pbz);
                 if (pl < 1e-3f) continue;
-                pbx = pbx / pl * hw; pby = pby / pl * hw; pbz = pbz / pl * hw;
+                pbx = pbx / pl * hw;
+                pby = pby / pl * hw;
+                pbz = pbz / pl * hw;
                 /* keep the two ends' offsets consistent so the quad doesn't twist */
-                if (pax * pbx + pay * pby + paz * pbz < 0.0f) { pbx = -pbx; pby = -pby; pbz = -pbz; }
+                if (pax * pbx + pay * pby + paz * pbz < 0.0f) {
+                    pbx = -pbx;
+                    pby = -pby;
+                    pbz = -pbz;
+                }
                 paintBias(); /* per-line bias: overlapping wires order by draw order */
                 glBegin(GL_QUADS);
                 fogVertex(ax + pax, ay + pay, (az + paz) / 65536.0f);
@@ -1559,12 +1624,21 @@ static void drawVrDome(float farGl) {
     u[2] = (float)viewRotMatrix[5];
     ul = SDL_sqrtf(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
     if (ul < 1e-3f) return;
-    u[0] /= ul; u[1] /= ul; u[2] /= ul;
+    u[0] /= ul;
+    u[1] /= ul;
+    u[2] /= ul;
     /* two horizontal axes: e = normalize(up x forward), f = up x e */
-    e[0] = u[1]; e[1] = -u[0]; e[2] = 0.0f;
+    e[0] = u[1];
+    e[1] = -u[0];
+    e[2] = 0.0f;
     el = SDL_sqrtf(e[0] * e[0] + e[1] * e[1]);
-    if (el < 1e-3f) { e[0] = 1.0f; e[1] = 0.0f; el = 1.0f; }
-    e[0] /= el; e[1] /= el;
+    if (el < 1e-3f) {
+        e[0] = 1.0f;
+        e[1] = 0.0f;
+        el = 1.0f;
+    }
+    e[0] /= el;
+    e[1] /= el;
     f[0] = u[1] * e[2] - u[2] * e[1];
     f[1] = u[2] * e[0] - u[0] * e[2];
     f[2] = u[0] * e[1] - u[1] * e[0];
@@ -1573,7 +1647,8 @@ static void drawVrDome(float farGl) {
         sky[k] = SDL_atanf((float)horizonSkyRadiuses[k] / 256.0f);
         gnd[k] = k == 0 ? 0.0f
                         : SDL_atanf(((float)s_vrViewPosZ / (float)((16 - k) * 0x20) -
-                                     (float)s_vrViewPosZ / 0x200) / 256.0f);
+                                     (float)s_vrViewPosZ / 0x200) /
+                                    256.0f);
     }
     sky[16] = gnd[16] = SDL_PI_F * 0.5f;
 
@@ -1654,7 +1729,8 @@ static void gl_endScene(void) {
     qsort(s_subs, s_nSub, sizeof(GlSub), subCmp);
 
 #ifdef F15_VR
-    if (s_mainScene && s_vrEyes) renderVrEyes();
+    if (s_mainScene && s_vrEyes)
+        renderVrEyes();
     else
 #endif
         replayScene();
@@ -1779,7 +1855,7 @@ static struct {
     float scaleX, scaleY; /* window px per virtual (320-space) px, per axis */
     float shake;          /* explosion screen-shake, already scaled to window px */
     int winW, winH;
-    float lineW;          /* native HUD line width */
+    float lineW; /* native HUD line width */
 } s_ov;
 
 static void overlaySetContext(int virtW, int virtH, int shakeOffset) {
@@ -1868,10 +1944,14 @@ static void overlay2DState(void) {
 static void capLineEnds(float ax, float ay, float bx, float by, float w) {
     float hw = w * 0.5f;
     glBegin(GL_QUADS);
-    glVertex2f(ax - hw, ay - hw); glVertex2f(ax + hw, ay - hw);
-    glVertex2f(ax + hw, ay + hw); glVertex2f(ax - hw, ay + hw);
-    glVertex2f(bx - hw, by - hw); glVertex2f(bx + hw, by - hw);
-    glVertex2f(bx + hw, by + hw); glVertex2f(bx - hw, by + hw);
+    glVertex2f(ax - hw, ay - hw);
+    glVertex2f(ax + hw, ay - hw);
+    glVertex2f(ax + hw, ay + hw);
+    glVertex2f(ax - hw, ay + hw);
+    glVertex2f(bx - hw, by - hw);
+    glVertex2f(bx + hw, by - hw);
+    glVertex2f(bx + hw, by + hw);
+    glVertex2f(bx - hw, by + hw);
     glEnd();
 }
 
@@ -1883,8 +1963,10 @@ static void gl_drawLine(int x1, int y1, int x2, int y2, int color) {
     c = pal->colors[color & 0xff];
     overlay2DState();
     glColor3ub(c.r, c.g, c.b);
-    ax = ovMapX((float)x1 + 0.5f); ay = ovMapY((float)y1 + 0.5f);
-    bx = ovMapX((float)x2 + 0.5f); by = ovMapY((float)y2 + 0.5f);
+    ax = ovMapX((float)x1 + 0.5f);
+    ay = ovMapY((float)y1 + 0.5f);
+    bx = ovMapX((float)x2 + 0.5f);
+    by = ovMapY((float)y2 + 0.5f);
     glLineWidth(s_ov.lineW);
     glBegin(GL_LINES);
     glVertex2f(ax, ay);
@@ -1949,7 +2031,7 @@ static void gl_drawRect(int x0, int y0, int x1, int y1, int color) {
  * submitted UNCLIPPED and scissored to the MFD rect (clipX0,clipY0)-(clipX1,clipY1),
  * half-open, so a face crossing the border fills correctly with a crisp edge. */
 static void gl_drawPoly(const short *xy, int n, int color,
-                    int clipX0, int clipY0, int clipX1, int clipY1) {
+                        int clipX0, int clipY0, int clipX1, int clipY1) {
     SDL_Palette *pal = gfx_getPalette();
     SDL_Color c;
     int k;
@@ -1990,7 +2072,7 @@ static void gl_drawQuadF(const float *xy, int color, int cx0, int cy0, int cx1, 
  * widthScale multiplies the base per-virtual-pixel line width: the radar/MFD uses
  * 0.5 (thin scope look), the HUD target box 1.0 (full weight, matching gl_drawLine). */
 static void gl_drawScopeLine(float x1, float y1, float x2, float y2, int color,
-                         int cx0, int cy0, int cx1, int cy1, float widthScale) {
+                             int cx0, int cy0, int cx1, int cy1, float widthScale) {
     SDL_Palette *pal = gfx_getPalette();
     SDL_Color c;
     float w;
@@ -2042,7 +2124,7 @@ static void fitContainSquare(float *x0, float *y0, float *x1, float *y1, int src
  * may differ from the source size (a scaled HD sprite). key<0 opaque (blend off,
  * index 0 drawn as its colour); key>=0 transparent on index 0 (baked alpha). */
 static void gl_drawImage(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
-                     int dstX, int dstY, int dstW, int dstH, int key) {
+                         int dstX, int dstY, int dstW, int dstH, int key) {
     SDL_Palette *pal = gfx_getPalette();
     SDL_Surface *surf = r2d_imageSurface(img);
     GLuint itex;
@@ -2085,10 +2167,14 @@ static void gl_drawImage(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
         y1q = y0 + SDL_floorf((float)dstH * s_ov.scaleY + 0.5f);
     }
     glBegin(GL_QUADS);
-    glTexCoord2f(u0, v0); glVertex2f(x0, y0);
-    glTexCoord2f(u1, v0); glVertex2f(x1q, y0);
-    glTexCoord2f(u1, v1); glVertex2f(x1q, y1q);
-    glTexCoord2f(u0, v1); glVertex2f(x0, y1q);
+    glTexCoord2f(u0, v0);
+    glVertex2f(x0, y0);
+    glTexCoord2f(u1, v0);
+    glVertex2f(x1q, y0);
+    glTexCoord2f(u1, v1);
+    glVertex2f(x1q, y1q);
+    glTexCoord2f(u0, v1);
+    glVertex2f(x0, y1q);
     glEnd();
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
@@ -2100,7 +2186,7 @@ static void gl_drawImage(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
  * smoothly instead of stepping. Texcoords are inset half a source texel so NEAREST
  * still can't bleed across a sprite-sheet cell boundary without the quad snapping. */
 static void gl_drawImageF(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
-                      float dstX, float dstY, float dstW, float dstH, int key) {
+                          float dstX, float dstY, float dstW, float dstH, int key) {
     SDL_Palette *pal = gfx_getPalette();
     SDL_Surface *surf = r2d_imageSurface(img);
     GLuint itex;
@@ -2132,10 +2218,14 @@ static void gl_drawImageF(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
     if (surf->format != SDL_PIXELFORMAT_INDEX8)
         fitContainSquare(&x0, &y0, &x1q, &y1q, imgW, imgH);
     glBegin(GL_QUADS);
-    glTexCoord2f(u0, v0); glVertex2f(x0, y0);
-    glTexCoord2f(u1, v0); glVertex2f(x1q, y0);
-    glTexCoord2f(u1, v1); glVertex2f(x1q, y1q);
-    glTexCoord2f(u0, v1); glVertex2f(x0, y1q);
+    glTexCoord2f(u0, v0);
+    glVertex2f(x0, y0);
+    glTexCoord2f(u1, v0);
+    glVertex2f(x1q, y0);
+    glTexCoord2f(u1, v1);
+    glVertex2f(x1q, y1q);
+    glTexCoord2f(u0, v1);
+    glVertex2f(x0, y1q);
     glEnd();
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
@@ -2148,16 +2238,16 @@ static void gl_drawImageF(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
  * both axes so the icon stays rigid (square) as it turns rather than shearing with
  * the non-square 320x200 pixel aspect. */
 static void gl_drawImageRot(R2DImage *img, int srcX, int srcY, int imgW, int imgH,
-                        float cx, float cy, float dstW, float dstH,
-                        float angleRad, int key) {
+                            float cx, float cy, float dstW, float dstH,
+                            float angleRad, int key) {
     SDL_Palette *pal = gfx_getPalette();
     SDL_Surface *surf = r2d_imageSurface(img);
     GLuint itex;
     float u0, v0, u1, v1, hu, hv;
     float dcx, dcy, hw, hh, cs, sn;
     /* corner offsets (device px, y-down): TL, TR, BR, BL — matching the texcoords */
-    static const float cxoff[4] = { -1.0f,  1.0f,  1.0f, -1.0f };
-    static const float cyoff[4] = { -1.0f, -1.0f,  1.0f,  1.0f };
+    static const float cxoff[4] = {-1.0f, 1.0f, 1.0f, -1.0f};
+    static const float cyoff[4] = {-1.0f, -1.0f, 1.0f, 1.0f};
     float u[4], vtc[4];
     int k;
     if (!surf || !pal) return;
@@ -2179,10 +2269,14 @@ static void gl_drawImageRot(R2DImage *img, int srcX, int srcY, int imgW, int img
     v0 = (float)srcY / (float)surf->h + hv;
     u1 = (float)(srcX + imgW) / (float)surf->w - hu;
     v1 = (float)(srcY + imgH) / (float)surf->h - hv;
-    u[0] = u0; vtc[0] = v0;
-    u[1] = u1; vtc[1] = v0;
-    u[2] = u1; vtc[2] = v1;
-    u[3] = u0; vtc[3] = v1;
+    u[0] = u0;
+    vtc[0] = v0;
+    u[1] = u1;
+    vtc[1] = v0;
+    u[2] = u1;
+    vtc[2] = v1;
+    u[3] = u0;
+    vtc[3] = v1;
     dcx = ovMapX(cx);
     dcy = ovMapY(cy);
     hw = dstW * s_ov.scaleX * 0.5f;
@@ -2222,10 +2316,14 @@ static void drawImageWindowFitH(R2DImage *img, float leftWinX) {
     x1q = x0 + dw;
     y1q = (float)s_ov.winH;
     glBegin(GL_QUADS);
-    glTexCoord2f(0.0f, 0.0f); glVertex2f(x0, 0.0f);
-    glTexCoord2f(1.0f, 0.0f); glVertex2f(x1q, 0.0f);
-    glTexCoord2f(1.0f, 1.0f); glVertex2f(x1q, y1q);
-    glTexCoord2f(0.0f, 1.0f); glVertex2f(x0, y1q);
+    glTexCoord2f(0.0f, 0.0f);
+    glVertex2f(x0, 0.0f);
+    glTexCoord2f(1.0f, 0.0f);
+    glVertex2f(x1q, 0.0f);
+    glTexCoord2f(1.0f, 1.0f);
+    glVertex2f(x1q, y1q);
+    glTexCoord2f(0.0f, 1.0f);
+    glVertex2f(x0, y1q);
     glEnd();
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
@@ -2325,7 +2423,10 @@ static void composePageBackdrop(SDL_Surface *page, int shakeOffset) {
     if (!s_pageTex || key != s_pageKey || w != s_pageTexW || h != s_pageTexH) {
         int x, y, pitch;
         const uint8 *src;
-        if (!ensureRgbaScratch(w * h * 4)) { s_nShowRects = 0; return; }
+        if (!ensureRgbaScratch(w * h * 4)) {
+            s_nShowRects = 0;
+            return;
+        }
         src = (const uint8 *)page->pixels;
         pitch = page->pitch;
         {
@@ -2417,10 +2518,14 @@ static void composePageBackdrop(SDL_Surface *page, int shakeOffset) {
         float x0 = (float)lbx - shake, y0 = (float)lby;
         float x1 = (float)(lbx + qw) - shake, y1 = (float)(lby + qh);
         glBegin(GL_QUADS);
-        glTexCoord2f(0, 0); glVertex2f(x0, y0);
-        glTexCoord2f(1, 0); glVertex2f(x1, y0);
-        glTexCoord2f(1, 1); glVertex2f(x1, y1);
-        glTexCoord2f(0, 1); glVertex2f(x0, y1);
+        glTexCoord2f(0, 0);
+        glVertex2f(x0, y0);
+        glTexCoord2f(1, 0);
+        glVertex2f(x1, y0);
+        glTexCoord2f(1, 1);
+        glVertex2f(x1, y1);
+        glTexCoord2f(0, 1);
+        glVertex2f(x0, y1);
         glEnd();
     }
 

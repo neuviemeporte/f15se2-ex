@@ -58,14 +58,27 @@ static inline void xr_headRotation(float *m) { (void)m; }
 static inline void xr_recenter(void) {}
 static inline int xr_bindEye(int eye, float nearM, float farM, float *proj, float *view, int *w,
                              int *h) {
-    (void)eye; (void)nearM; (void)farM; (void)proj; (void)view; (void)w; (void)h;
+    (void)eye;
+    (void)nearM;
+    (void)farM;
+    (void)proj;
+    (void)view;
+    (void)w;
+    (void)h;
     return 0;
 }
 static inline void xr_releaseEye(int eye) { (void)eye; }
 static inline void xr_setScreen(float x, float y, float dist, float w, float h) {
-    (void)x; (void)y; (void)dist; (void)w; (void)h;
+    (void)x;
+    (void)y;
+    (void)dist;
+    (void)w;
+    (void)h;
 }
-static inline int xr_presentWindow(struct SDL_Window *win) { (void)win; return 0; }
+static inline int xr_presentWindow(struct SDL_Window *win) {
+    (void)win;
+    return 0;
+}
 static inline void xr_idle(void) {}
 #endif
 

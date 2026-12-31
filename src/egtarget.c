@@ -249,11 +249,11 @@ void updateTargetsAndDrawObjects(void) {
                 }
                 if (scaledAltitude != CARRIER_DECK_ALTITUDE || deckAltitude == CARRIER_DECK_ALTITUDE) {
                     drawAircraftShadow(
-                                    aircraftTypes[mapPlaneList[objIndex].spec].viewModelId[(screenProjectedDist > planeFineDepth) ? 0 : 1],
-                                    mapPlaneList[objIndex].worldX, mapPlaneList[objIndex].worldY,
-                                    deckAltitude, mapPlaneList[objIndex].heading,
-                                    mapPlaneList[objIndex].pitch, mapPlaneList[objIndex].bank,
-                                    (int16)(2 - signOf(depthShift)));
+                        aircraftTypes[mapPlaneList[objIndex].spec].viewModelId[(screenProjectedDist > planeFineDepth) ? 0 : 1],
+                        mapPlaneList[objIndex].worldX, mapPlaneList[objIndex].worldY,
+                        deckAltitude, mapPlaneList[objIndex].heading,
+                        mapPlaneList[objIndex].pitch, mapPlaneList[objIndex].bank,
+                        (int16)(2 - signOf(depthShift)));
                 }
             }
 
@@ -314,8 +314,8 @@ void updateTargetsAndDrawObjects(void) {
 
     if ((uint16)scaledAltitude < 1000 && nightMode == 0) {
         drawAircraftShadow(((ownAircraftFlags & PLAYERF_GEAR_UP) == 0) + MODEL_F15,
-                        (int32)playerJetFinePosX, DRAW_WORLD_SIZE - playerJetFinePosY,
-                        surfaceGroundHeight, ourHeading, ourPitch, ourRoll, 2);
+                           (int32)playerJetFinePosX, DRAW_WORLD_SIZE - playerJetFinePosY,
+                           surfaceGroundHeight, ourHeading, ourPitch, ourRoll, 2);
     }
 }
 
@@ -416,7 +416,9 @@ static long roundToTargetDist2(int trackNo, int planeSlot) {
     long seg2 = vx * vx + vy * vy + vz * vz;
     long cx, cy, cz;
     if (seg2 == 0) {
-        cx = ax; cy = ay; cz = az;
+        cx = ax;
+        cy = ay;
+        cz = az;
     } else {
         /* project the previous endpoint (a - v) onto the segment, clamped */
         long dot = -((ax - vx) * vx + (ay - vy) * vy + (az - vz) * vz);

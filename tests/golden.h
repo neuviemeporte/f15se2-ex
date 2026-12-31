@@ -54,8 +54,10 @@ static inline bool golden_missingInCi(SDL_Surface *surf, const char *name, const
     if (!test_running_in_ci()) return false;
     const bool png = path.size() > 4 && path.compare(path.size() - 4, 4, ".png") == 0;
     const std::string actual = std::string(name) + (png ? ".actual.png" : ".actual.bmp");
-    if (png) SDL_SavePNG(surf, actual.c_str());
-    else SDL_SaveBMP(surf, actual.c_str());
+    if (png)
+        SDL_SavePNG(surf, actual.c_str());
+    else
+        SDL_SaveBMP(surf, actual.c_str());
     std::fprintf(stderr, "golden_check(%s): missing or unreadable golden %s; wrote %s\n",
                  name, path.c_str(), actual.c_str());
     return true;

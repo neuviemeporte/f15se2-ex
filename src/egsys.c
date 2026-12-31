@@ -33,8 +33,8 @@
 #define NS_PER_SEC 1000000000ULL
 #define SIM_OBJ_MAX 20
 #define PROJ_MAX 12
-#define PLAYER_PROJ_FIRST 8 /* slots below are threat shots */
-#define OBJ_TELEPORT_GUARD 0x2000 /* world units/axis; a real step moves << this */
+#define PLAYER_PROJ_FIRST 8         /* slots below are threat shots */
+#define OBJ_TELEPORT_GUARD 0x2000   /* world units/axis; a real step moves << this */
 #define SEEKER_TELEPORT_GUARD 0x400 /* seeker units/axis; a lock switch jumps >> a tracking step */
 
 /* The authoritative sim state the camera is derived from each renderView(). We
@@ -1435,8 +1435,8 @@ static void camApplyInterp(const CamSnapshot *p, const CamSnapshot *n, int64 num
     /* Gun-reticle vertical trim tracks the roll pose; snap it across the gimbal
      * flip with the pose (else it would swing through centre for one frame). */
     flightPathPitchOffset = (int16)(angleSnaps(p->roll, n->roll)
-                                  ? n->rollPitchTrim
-                                  : lerpLinear(p->rollPitchTrim, n->rollPitchTrim, num, den));
+                                        ? n->rollPitchTrim
+                                        : lerpLinear(p->rollPitchTrim, n->rollPitchTrim, num, den));
     /* Seeker head: snap on a lock switch (a large one-step jump), tween otherwise. */
     if (iabs32(n->aamSeekerX - p->aamSeekerX) >= SEEKER_TELEPORT_GUARD ||
         iabs32(n->aamSeekerY - p->aamSeekerY) >= SEEKER_TELEPORT_GUARD) {

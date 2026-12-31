@@ -300,9 +300,9 @@ void handleControls(uint16 scanCode) {
         fireCooldown = 4;
     }
 
-    switchIndicatorColor(LAMP_GEAR, (ownAircraftFlags & PLAYERF_GEAR_UP) ? COLOR_RED
-                                    : (currentSpeedKnots < 250 || (frameTick & 1))   ? COLOR_GREEN
-                                    : COLOR_LIGHTGREEN);
+    switchIndicatorColor(LAMP_GEAR, (ownAircraftFlags & PLAYERF_GEAR_UP)           ? COLOR_RED
+                                    : (currentSpeedKnots < 250 || (frameTick & 1)) ? COLOR_GREEN
+                                                                                   : COLOR_LIGHTGREEN);
 
     switchIndicatorColor(LAMP_BRAKES, (ownAircraftFlags & PLAYERF_BRAKES) ? COLOR_YELLOW : COLOR_GREEN);
 }
