@@ -67,6 +67,7 @@ extern unsigned int shapeDataSize;
 extern int16 tileFileSignature;
 extern uint16 tileCounts[];
 extern uint16 tileObjectCounts[5][32];
+extern int16 tileObjectReach[5][8];
 extern size_t coordCountX;
 extern size_t coordCountY;
 extern size_t coordCountZ;

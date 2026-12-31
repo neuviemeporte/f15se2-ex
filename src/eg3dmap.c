@@ -1,6 +1,7 @@
 /* eg3dmap.c - map objects (finding, replacing and hitting them), the terrain of the map displays, and drawing a 3D scene */
 #include "eg3dcam.h"
 #include "eg3dgrid.h"
+#include "eg3dload.h"
 #include "eg3dmap.h"
 #include "eg3dproj.h"
 #include "eg3dvp.h"
@@ -116,6 +117,7 @@ void replaceTileObject(struct TileObject *rec, int16 value, char tag) {
     rec->flag = tag;
     memcpy(&addedTileList[tileItemsUsed++], &rec->lod, 8);
     rec->entry->shape |= TILESHAPE_REPLACED;
+    extendTileReach(rec->lod, rec->entry, world3dData + value);
 }
 
 int16 findReplacedTileObject(int16 lod, int16 subIndex, int16 tileX, int16 tileY) {

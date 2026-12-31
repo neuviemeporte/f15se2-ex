@@ -590,22 +590,30 @@ static void rasterizeEdge(void) {
         x = (uint16)x2;
         if (x > *maxX) *maxX = (uint16)x;
     } else if (deltaY < deltaX) {
-        /* shallow: only the first and last x of each row matter */
-        error = -((deltaX + 1) >> 1);
-        if (x < *minX) *minX = (uint16)x;
-        for (count = deltaX; count > 0; count--) {
-            error += deltaY;
-            if (error >= 0) {
-                if (x > *maxX) *maxX = (uint16)x;
-                error -= deltaX;
-                minX += step;
-                maxX += step;
-                x++;
-                if (x < *minX) *minX = (uint16)x;
-            } else {
-                x++;
+        /* shallow: only the first and last x of each row matter, so go from row to row */
+        int rowWidth = deltaX / deltaY, remainder = deltaX % deltaY;
+        int firstWidth = (deltaX + 1) >> 1;
+        unsigned next = x + firstWidth / deltaY;
+        error = firstWidth % deltaY;
+        if (error != 0) {
+            next++;
+            error -= deltaY;
+        }
+        for (count = deltaY; count > 0; count--) {
+            if (x < *minX) *minX = (uint16)x;
+            if (next - 1 > *maxX) *maxX = (uint16)(next - 1);
+            minX += step;
+            maxX += step;
+            x = next;
+            next += rowWidth;
+            error += remainder;
+            if (error > 0) {
+                error -= deltaY;
+                next++;
             }
         }
+        if (x < *minX) *minX = (uint16)x;
+        x = (uint16)x1 + (unsigned)deltaX;
         if (x > *maxX) *maxX = (uint16)x;
     } else {
         /* steep: one x per row */
@@ -1418,6 +1426,77 @@ static int transformAndCullObject(int relY, int relZ, int relX) {
     return objDistance > cullDistances[0];
 }
 
+/* ---- Skipping whole terrain tiles ----
+ * The cells of a level are all the same size, so in camera space every step from
+ * one to the next is the same too, and the centre of each only takes additions.
+ * The margins cover everything that can be on a tile: only tiles where
+ * transformAndCullObject would reject every object are skipped. */
+#define TILE_CULL_SLACK 16 /* for what is rounded off along the way */
+
+/* All positions here are Q8. For each camera axis: 0 = X, 1 = Y, 2 = depth. */
+static int32 tileOrigin[3], tileStepX[3], tileStepY[3];
+static int32 tileCenter[3];                 /* of the tile that tileOutsideView() checks next */
+static int32 tileNearLimit;                 /* the lowest depth at which a tile can be seen */
+static int32 tileSlopeX, tileSlopeY;        /* how much the view widens with the depth */
+static int32 tileMarginX, tileMarginY;      /* how far outside of it the tile's centre can be */
+
+/* Set up tileOutsideView() for a level: the centre of the cell at 0, 0 relative to
+ * the camera, and for each size class how far its objects are from the centre of
+ * their tile (-1 = there are none). */
+void far beginTileCulling(int relX, int relY, int relZ, const int16 *reach) {
+    const int16 *m = viewRotMatrix;
+    int shift = halfScaleRender ^ 1;
+    int axis, sizeClass;
+
+    for (axis = 0; axis < 3; axis++) {
+        tileOrigin[axis] = (int32)((imul16(m[axis], relX) >> 7) + (imul16(m[axis + 3], relZ) >> 7) +
+                                   (imul16(m[axis + 6], relY) >> 7));
+        tileStepX[axis] = (int32)m[axis] * (CELL_SIZE >> 7);
+        tileStepY[axis] = (int32)m[axis + 6] * (CELL_SIZE >> 7);
+    }
+
+    /* the limits of transformAndCullObject */
+    tileSlopeX = ((0x140 >> shift) * g_cullWidenNumX + g_cullWidenDenX - 1) / g_cullWidenDenX;
+    tileSlopeY = 0x100 >> shift;
+    if (cockpitVisible) tileSlopeY = (tileSlopeY * 9) >> 4;
+    tileSlopeY = (tileSlopeY * g_cullWidenNumY + g_cullWidenDenY - 1) / g_cullWidenDenY;
+
+    tileNearLimit = 0x7fff;
+    tileMarginX = tileMarginY = 0;
+    for (sizeClass = 0; sizeClass < 8; sizeClass++) {
+        int32 distance = reach[sizeClass], margin;
+        if (distance < 0) continue;
+        margin = nearClipDistances[sizeClass] - distance;
+        if (margin < tileNearLimit) tileNearLimit = margin;
+        margin = distance * 0x100 + (distance + curPaddingX[sizeClass] + 1) * tileSlopeX;
+        if (margin > tileMarginX) tileMarginX = margin;
+        margin = distance * 0x100 + (distance + curPaddingY[sizeClass] + 1) * tileSlopeY;
+        if (margin > tileMarginY) tileMarginY = margin;
+    }
+    tileNearLimit = (tileNearLimit - TILE_CULL_SLACK) * 0x100;
+    tileMarginX += TILE_CULL_SLACK * 0x100;
+    tileMarginY += TILE_CULL_SLACK * 0x100;
+}
+
+/* Go to the tile this many cells away. */
+void far seekTile(int cellsX, int cellsY) {
+    int axis;
+    for (axis = 0; axis < 3; axis++)
+        tileCenter[axis] = tileOrigin[axis] + tileStepX[axis] * cellsX + tileStepY[axis] * cellsY;
+}
+
+/* Whether nothing on the tile can be in view. Goes on to the next tile in the row. */
+int far tileOutsideView(void) {
+    int32 x = tileCenter[0], y = tileCenter[1], depth = tileCenter[2];
+    tileCenter[0] = x + tileStepX[0];
+    tileCenter[1] = y + tileStepX[1];
+    tileCenter[2] = depth + tileStepX[2];
+    if (depth < tileNearLimit) return 1;
+    depth = (depth < 0 ? -depth : depth) >> 8;
+    if ((x < 0 ? -x : x) - tileMarginX > depth * tileSlopeX) return 1;
+    return (y < 0 ? -y : y) - tileMarginY > depth * tileSlopeY;
+}
+
 /* findVisiblePlanes: compute the direction to the viewer (objDir*),
  * then read the model's planes and find the ones that face the viewer
  * (visiblePlanesLo/Hi). Advances *pp
@@ -1572,6 +1651,16 @@ int far rotateSharedVerticesFar(void) {
     return 0;
 }
 
+/* Draw the vertex in slot 0 as a point. */
+static void drawVertexPoint(int color) {
+    int x, y;
+    gfx_setColor((unsigned char)color);
+    projectVertexToScreen(0);
+    x = (int16)vtxScratch.vproj.x.v[0];
+    y = (int16)vtxScratch.vproj.y.v[0];
+    if (windowOutcode(x, y) == 0) gfx_drawLine((uint16)x, (uint16)y, (uint16)x, (uint16)y);
+}
+
 /* A model that is a single point (MODELTYPE_POINT). */
 static void drawPointObject(unsigned char far *p) {
     if (camTransYHi < 1) return;
@@ -1579,11 +1668,7 @@ static void drawPointObject(unsigned char far *p) {
     VCAMX(0) = (int32)g_camBaseX;
     VCAMY(0) = (int32)JOIN32(camTransXLo, camTransXHi);
     p++; /* skip opcode */
-    gfx_setColor((unsigned char)(colorLut[*p++] + objShade));
-    projectVertexToScreen(0);
-    lineX1 = lineX2 = (int16)vtxScratch.vproj.x.v[0];
-    lineY1 = lineY2 = (int16)vtxScratch.vproj.y.v[0];
-    drawClipLineGlobal();
+    drawVertexPoint(colorLut[*p] + objShade);
 }
 
 /* Distance-shaded point colour for the edge-run path. */
@@ -1625,11 +1710,7 @@ static void drawPointCloud(unsigned char far *p) {
             if (dHi >= 1) {
                 VCAMX(0) = (int32)(DW(0x004 + ref) + g_camBaseX);
                 VCAMY(0) = (int32)(DW(0x25c + ref) + JOIN32(camTransXLo, camTransXHi));
-                gfx_setColor((unsigned char)edgeRunColor(dHi));
-                projectVertexToScreen(0);
-                lineX1 = lineX2 = (int16)vtxScratch.vproj.x.v[0];
-                lineY1 = lineY2 = (int16)vtxScratch.vproj.y.v[0];
-                drawClipLineGlobal();
+                drawVertexPoint(edgeRunColor(dHi));
             }
         } while (--edgeRunCount != 0);
     }

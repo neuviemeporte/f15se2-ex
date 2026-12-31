@@ -286,7 +286,80 @@ int r2d_vectorActive(void) { return 0; }
 void r2d_submitPoly(const short *, int, int, int, int, int, int) {}
 int FAR CDECL gfx_getBlitOffset() { return 0; }
 
+uint32 g_randomState = 1;
+
+int randomAround(int limit) {
+    g_randomState = g_randomState * 1103515245u + 12345u;
+    return static_cast<int>((g_randomState >> 8) % (2u * limit + 1)) - limit;
+}
+
+// A tile may only be skipped if transformAndCullObject would reject everything on it.
+void testTileCulling() {
+    static int16 paddingX[8] = {2, 44, 172, 344, 685, 1368, 2736, 5472};
+    static int16 paddingY[8] = {4, 83, 325, 650, 1297, 2590, 5179, 10358};
+    int skipped = 0, visible = 0, lost = 0, needless = 0;
+
+    resetSceneState();
+    curPaddingX = paddingX;
+    curPaddingY = paddingY;
+    cullDistances[0] = 0x7fff;
+    for (int view = 0; view < 3000; view++) {
+        int16 reach[8];
+        const int relX = randomAround(0x800), relY = randomAround(0x800);
+        const int relZ = view % 2 ? -(randomAround(0x3000) + 0x3000) : -(randomAround(0x200) + 0x200);
+        buildRotationMatrix(viewRotMatrix, randomAround(0x7fff), randomAround(0x7fff), randomAround(0x7fff));
+        g_viewPosFracX = static_cast<int16>(randomAround(0x180));
+        g_viewPosFracY = static_cast<int16>(randomAround(0x180));
+        g_viewPosFracZ = static_cast<int16>(randomAround(0x180));
+        halfScaleRender = view % 7 == 0;
+        cockpitVisible = view % 3 != 0;
+        if (view % 5 == 0) r3d_setObjCullWiden(1920, 1440, 1080, 1000);
+        else if (view % 5 == 1) r3d_setObjCullWiden(4, 1, 4, 1);
+        else r3d_setObjCullWiden(1, 1, 1, 1);
+        for (int i = 0; i < 8; i++) reach[i] = static_cast<int16>(randomAround(3) < 1 ? -1 : randomAround(1200) + 1200);
+        reach[view & 7] = static_cast<int16>(randomAround(1200) + 1200);
+
+        beginTileCulling(relX, relY, relZ, reach);
+        for (int cellY = -7; cellY <= 7; cellY++) {
+            seekTile(-7, cellY);
+            for (int cellX = -7; cellX <= 7; cellX++) {
+                const int tileX = relX + cellX * CELL_SIZE, tileY = relY + cellY * CELL_SIZE;
+                const bool outside = tileOutsideView() != 0;
+                bool anyVisible = false;
+                // drawn tiles are never farther away than this
+                if (static_cast<double>(tileX) * tileX + static_cast<double>(tileY) * tileY +
+                        static_cast<double>(relZ) * relZ >= 0x7800 * static_cast<double>(0x7800)) continue;
+                for (int i = 0; i < 12; i++) {
+                    objSizeClass = static_cast<uint8>((view + i) & 7);
+                    const int limit = reach[objSizeClass];
+                    if (limit < 0) continue;
+                    // on the edge of what the tile can reach, along one, two or three axes
+                    const int part = i % 3 == 0 ? limit : i % 3 == 1 ? limit * 7 / 10 : limit * 5 / 10;
+                    const int x = randomAround(1) < 0 ? -part : part;
+                    const int y = i % 3 == 0 ? 0 : (randomAround(1) < 0 ? -part : part);
+                    const int z = i % 3 != 2 ? 0 : (randomAround(1) < 0 ? -part : part);
+                    // beyond 16 bits the position wraps, and the object would be seen on the wrong side
+                    if (tileX + x != static_cast<int16>(tileX + x) || tileY + y != static_cast<int16>(tileY + y)) continue;
+                    if (!transformAndCullObject(tileY + y, relZ + z, tileX + x)) anyVisible = true;
+                }
+                if (outside) skipped++;
+                if (anyVisible) visible++;
+                if (outside && anyVisible) lost++;
+                if (!outside && !anyVisible) needless++;
+            }
+        }
+    }
+    r3d_setObjCullWiden(1, 1, 1, 1);
+    halfScaleRender = 0;
+    cockpitVisible = 0;
+    g_viewPosFracX = g_viewPosFracY = g_viewPosFracZ = 0;
+    std::cout << "tiles: " << skipped << " skipped, " << visible << " visible, " << needless << " kept without need\n";
+    require(lost == 0, "tileOutsideView never skips a tile with something in view");
+    require(visible > 10000 && skipped > 3 * needless, "tileOutsideView skips most of the tiles out of view");
+}
+
 int main() {
+    testTileCulling();
     int16 matrixA[9] = {};
     int16 matrixB[9] = {};
     int16 matrixR[9] = {};
@@ -1270,9 +1343,16 @@ int main() {
         resetSceneState();
         modelStreamPtr = reinterpret_cast<char *>(pointStream);
         drawSceneObject();
-        require(g_drawClipLineCalls == 1 &&
+        require(g_gfxDrawLineCalls == 1 &&
                     g_lastGfxColor == colorLut[kPrimitiveColorIndex],
-                "processSceneObject dispatches the original point opcode through sceneObjPoint");
+                "drawSceneObject draws a point model");
+
+        resetSceneState();
+        modelStreamPtr = reinterpret_cast<char *>(pointStream);
+        g_camBaseX = 0x7fffffff; // far to the right of the window
+        drawSceneObject();
+        require(g_gfxDrawLineCalls == 0,
+                "drawSceneObject doesn't draw a point outside the window");
     }
 
     {
@@ -1288,7 +1368,7 @@ int main() {
         DW(0x4b4) = static_cast<long>(kSceneDepthHi) << 16;
         modelStreamPtr = reinterpret_cast<char *>(edgeRunStream);
         drawSceneObject();
-        require(g_drawClipLineCalls == 1,
+        require(g_gfxDrawLineCalls == 1,
                 "processSceneObject dispatches the original edge-run opcode through sceneObjEdgeRun");
     }
 

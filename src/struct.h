@@ -88,6 +88,7 @@ STATIC_ASSERT(sizeof(struct WorldObject) == 16);
 #define WORLDOBJECT_SIZE 16
 #define MAX_WORLD_OBJECTS 75
 #define MAX_REGION_SHAPES 97 /* in a .3D3; installTargetPhotoModels() adds two target shapes */
+#define CELL_SIZE 0x1000     /* width of a cell, at every level of detail */
 #define MAX_TILES 32         /* per level of a .3DT */
 #define OBJECT_KIND_COUNT 100
 #define MAX_WORLD_NAME 30       /* two of them and " at " have to fit stringBuffer */

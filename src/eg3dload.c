@@ -12,6 +12,7 @@
 #include "comm.h"
 #include "r3dmesh.h"
 
+#include <SDL3/SDL_stdinc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +34,9 @@ unsigned int shapeDataSize = 0;
 int16 tileFileSignature = SIGNATURE_3DT;
 uint16 tileCounts[5] = {32, 32, 32, 32, 32};
 uint16 tileObjectCounts[5][32] = {{0}};
+/* How far objects of each size class are from the centre of their tile, at each level
+ * of detail; -1 if there are none. */
+int16 tileObjectReach[5][8];
 /* Where each part of the last photo file starts. The file gives photoEntries offsets,
    then photoPartOffsets[photoEntries] gets the terminating size; section sizes are the
    successive differences photoPartOffsets[i+1] - photoPartOffsets[i]. */
@@ -93,6 +97,27 @@ static bool loadFailed(const char *msg) {
     return false;
 }
 
+/* Take an object on a tile into account in tileObjectReach. */
+void extendTileReach(int lod, const struct TileSceneObject *object, const char *model) {
+    int16 *reach = &tileObjectReach[lod][*model & 7];
+    float x = object->x, y = object->y, z = object->z;
+    float distance = SDL_ceilf(SDL_sqrtf(x * x + y * y + z * z));
+    if (distance > 0x7fff) distance = 0x7fff;
+    if (distance > *reach) *reach = (int16)distance;
+}
+
+static void measureTiles() {
+    memset(tileObjectReach, 0xff, sizeof(tileObjectReach));
+    for (int lod = 0; lod < 5; lod++) {
+        for (int tile = 0; tile < tileCounts[lod]; tile++) {
+            const struct TileSceneObject *object = terrainTileStarts[lod][tile];
+            for (int i = 0; i < tileObjectCounts[lod][tile]; i++, object++) {
+                extendTileReach(lod, object, world3dData + regionShapeOffsets[object->shape & OBJECT_ID_MASK]);
+            }
+        }
+    }
+}
+
 /* The tile, object and world files name each other's entries. */
 static bool checkRegion() {
     for (int lod = 0; lod < 5; lod++) {
@@ -127,6 +152,7 @@ static bool checkRegion() {
 
 bool load3DAll() {
     if (!load3DG() || !load3DT(regionFileName) || !load3D3(regionFileName) || !checkRegion()) return false;
+    measureTiles();
     return true;
 }
 

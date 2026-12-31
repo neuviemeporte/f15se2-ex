@@ -22,6 +22,11 @@ void shiftLongRightInPlace(int count, long *ptr);
 int FAR fillPolygon(int pointCount, int *points, int edgeColor);
 int FAR drawFlatHorizon(int skyColor);
 int FAR transformAndCullObjectFar(int relX, int relY, int relZ);
+/* Skip the terrain tiles that are out of view: beginTileCulling() for each level of
+ * detail, then go along each row of cells with seekTile() and tileOutsideView(). */
+void FAR beginTileCulling(int relX, int relY, int relZ, const int16 *reach);
+void FAR seekTile(int cellsX, int cellsY);
+int FAR tileOutsideView(void);
 int FAR advanceModelPointerLod();
 int FAR renderSortedListFar();
 int FAR findVisiblePlanesFar();

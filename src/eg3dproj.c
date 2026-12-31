@@ -85,16 +85,6 @@ static int lodEyeFracQ8(int level, int fracQ8) {
  * setViewPosition clears the frac state, so it re-applies these). */
 static int16 s_lodViewFracX, s_lodViewFracY, s_lodViewFracZ;
 
-/* Bounds test mirroring lookupGridCell's own clamp (LOD 4 uses a +2 origin offset).
-   Used by the detail-4 extended-radius walk so it never samples off-grid. */
-static int gridTileInBounds(int lod, int col, int row) {
-    if (lod == 4) {
-        col += 2;
-        row += 2;
-    }
-    return col >= 0 && row >= 0 && col < lodGridDim[lod] && row < lodGridDim[lod];
-}
-
 /* Render every scene object in one grid tile at (tileX+ofsX, tileY+ofsY).
    Mirrors the full-detail tile branch of drawTerrainObjects' main loop; used only by
    the extended-radius sampling below. Tiles whose camera-space distance would
@@ -253,22 +243,34 @@ void drawTerrainObjects(int16 heading, int16 pitch, int32 worldX, int32 worldY, 
                    extends draw distance and fills the directional gaps the sparse
                    pattern leaves around the original range (which otherwise show as
                    objects vanishing then reappearing through their LODs as you
-                   approach). Off-grid and Q16-unsafe tiles are skipped in
-                   renderGridTile; far tiles still cull inside drawOrQueueObject. */
+                   approach). Q16-unsafe tiles are skipped in renderGridTile;
+                   far tiles still cull inside drawOrQueueObject. */
                 if (graphicsDetails >= 4) {
                     const int radius = 7;
+                    /* lookupGridCell puts the origin of level 4 2 cells further on */
+                    const int firstCell = (mapDetailLevel == 4) ? -2 : 0;
+                    const int lastCell = firstCell + lodGridDim[mapDetailLevel] - 1;
+                    const int left = (tileX - radius < firstCell) ? firstCell - tileX : -radius;
+                    const int right = (tileX + radius > lastCell) ? lastCell - tileX : radius;
+                    const int top = (tileY - radius < firstCell) ? firstCell - tileY : -radius;
+                    const int bottom = (tileY + radius > lastCell) ? lastCell - tileY : radius;
                     int gx, gy;
-                    for (gy = -radius; gy <= radius; gy++) {
-                        for (gx = -radius; gx <= radius; gx++) {
-                            if (gridTileInBounds(mapDetailLevel, tileX + gx, tileY + gy)) {
+                    beginTileCulling((int)(CELL_SIZE / 2 - fracX), (int)(CELL_SIZE / 2 - fracY), -objLocalZ,
+                                     tileObjectReach[mapDetailLevel]);
+                    for (gy = top; gy <= bottom; gy++) {
+                        seekTile(left, gy);
+                        for (gx = left; gx <= right; gx++) {
+                            if (!tileOutsideView())
                                 renderGridTile(mapDetailLevel, tileX, tileY, gx, gy, fracX, fracY);
-                            }
                         }
                     }
                 }
             }
         }
     }
+    /* 0x400 hides faces, which is only meant for the farthest tiles. How many of the
+     * others were drawn last depends on the view. */
+    if (graphicsDetails >= 4) objColorBase = 0;
 }
 
 uint32 scaleCoordToLod(int16 level, uint32 coord) {
